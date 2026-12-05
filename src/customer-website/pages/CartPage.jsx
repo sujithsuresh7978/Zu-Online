@@ -58,7 +58,7 @@ export default function CartPage({
 
   if (cartItemsList.length === 0) {
     return (
-      <main className="app-container" style={{ maxWidth: 680, paddingTop: 24, paddingBottom: 95 }}>
+      <main className="app-container" style={{ paddingTop: 24, paddingBottom: 95 }}>
         <Link to="/food" className="nav-btn" style={{ display: 'inline-flex', marginBottom: 16 }}>
           <ArrowLeft size={15} /> Back to Food
         </Link>
@@ -107,7 +107,7 @@ export default function CartPage({
         </div>
       )}
 
-      <main className="app-container" style={{ maxWidth: 640, paddingTop: 14 }}>
+      <main className="app-container" style={{ paddingTop: 14 }}>
         {/* Cart Items White Card */}
         <section className="panel-card" style={{ padding: 16 }}>
           {cartItemsList.map((item) => (

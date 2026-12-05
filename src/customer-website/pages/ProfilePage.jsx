@@ -203,7 +203,7 @@ export default function ProfilePage({
   // Sub-view Header helper
   if (view !== 'menu') {
     return (
-      <main className="app-container" style={{ maxWidth: 680, paddingBottom: 95, paddingTop: 18 }}>
+      <main className="app-container" style={{ paddingBottom: 95, paddingTop: 18 }}>
         <button
           type="button"
           className="nav-btn"
@@ -552,7 +552,7 @@ export default function ProfilePage({
 
   // MAIN REFERENCE PROFILE VIEW
   return (
-    <main className="app-container" style={{ maxWidth: 680, paddingBottom: 95, paddingTop: 18 }}>
+    <main className="app-container" style={{ paddingBottom: 95, paddingTop: 18 }}>
       {toastMsg && (
         <div className="y-savings-strip" style={{ borderRadius: 12, marginBottom: 14, fontWeight: 700 }}>
           <CheckCircle2 size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />

@@ -13,6 +13,7 @@
   --slate-200: #e2e8f0;
   --slate-100: #f1f5f9;
   --white: #ffffff;
+  --surface: #ffffff;
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
@@ -27,6 +28,13 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -44,9 +52,10 @@ select {
 }
 
 .app-container {
-  max-width: 1120px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 20px 60px;
+  padding: 0 clamp(14px, 2.5vw, 36px) 60px;
 }
 
 /* Header */
@@ -61,9 +70,10 @@ select {
 }
 
 .header-inner {
-  max-width: 1120px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 12px 20px;
+  padding: 12px clamp(14px, 2.5vw, 36px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -393,8 +403,8 @@ select {
 .banner-content {
   position: relative;
   z-index: 2;
-  padding: 32px 36px;
-  max-width: 640px;
+  padding: 24px 56px;
+  max-width: 780px;
 }
 
 .banner-tag {
@@ -1457,8 +1467,10 @@ select {
 .y-hero-inner {
   position: relative;
   z-index: 2;
-  max-width: 1120px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
+  padding: 0 clamp(4px, 1.5vw, 20px);
 }
 
 .y-hero-topbar {
@@ -1687,7 +1699,8 @@ select {
 }
 
 .y-backbar-inner {
-  max-width: 640px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -1705,7 +1718,8 @@ select {
 }
 
 .y-addr-subbar {
-  max-width: 640px;
+  width: 100%;
+  max-width: 100%;
   margin: 8px auto 0;
   display: flex;
   align-items: center;
@@ -2405,7 +2419,34 @@ select {
   --slate-500: #94a3b8;
   --slate-200: #23314a;
   --slate-100: #182336;
-  --white: #111c2d;
+  --white: #ffffff;
+  --surface: #111c2d;
+}
+
+[data-theme="dark"] .auth-card,
+[data-theme="dark"] .panel-card,
+[data-theme="dark"] .cart-panel,
+[data-theme="dark"] .category-card,
+[data-theme="dark"] .food-card,
+[data-theme="dark"] .deal-mini-card,
+[data-theme="dark"] .detail-subcard,
+[data-theme="dark"] .p-hero-card,
+[data-theme="dark"] .p-stats-row,
+[data-theme="dark"] .p-list-group,
+[data-theme="dark"] .z-detail-row,
+[data-theme="dark"] .fcat-chip-card,
+[data-theme="dark"] .cat-food-row,
+[data-theme="dark"] .nav-btn,
+[data-theme="dark"] .btn-secondary {
+  background: var(--surface);
+  color: var(--slate-900);
+  border-color: var(--slate-200);
+}
+
+[data-theme="dark"] .nav-btn.active {
+  background: var(--sky-500);
+  border-color: var(--sky-500);
+  color: #ffffff;
 }
 
 [data-theme="dark"] body {
@@ -2629,8 +2670,8 @@ select {
 }
 
 .sb-content-area {
-  padding: 20px 22px 48px;
-  max-width: 1180px;
+  padding: 20px clamp(14px, 2vw, 28px) 48px;
+  max-width: 100%;
   width: 100%;
 }
 
@@ -3245,9 +3286,10 @@ select {
   }
 }
 
-/* Compact Food Banner (Reduced width & sleek height) */
+/* Compact Food Banner (Full-width sleek strip) */
 .compact-food-banner-wrap {
-  max-width: 740px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
 }
 
@@ -3256,16 +3298,16 @@ select {
 }
 
 .compact-food-banner-wrap .banner-carousel {
-  min-height: 118px;
-  border-radius: 18px;
+  min-height: 112px;
+  border-radius: 16px;
 }
 
 .compact-food-banner-wrap .banner-content {
-  padding: 16px 24px;
+  padding: 14px 56px;
 }
 
 .compact-food-banner-wrap .banner-title {
-  font-size: 19px;
+  font-size: clamp(16px, 2.2vw, 22px);
   margin-bottom: 4px;
 }
 
@@ -3400,4 +3442,48 @@ select {
 .cat-food-shop-right:hover {
   background: var(--sky-100);
   border-color: var(--sky-500);
+}
+
+/* ===================================================
+   Universal Mobile Screen Optimization (320px - 640px)
+   =================================================== */
+@media (max-width: 640px) {
+  .y-hero-wrapper {
+    padding: 12px 12px 16px;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+  }
+
+  .y-hero-banner-grid {
+    grid-template-columns: 1.2fr 0.8fr;
+    min-height: 124px;
+    margin-top: 12px;
+  }
+
+  .y-hero-food-img {
+    width: 108px;
+    height: 108px;
+  }
+
+  .z-shops-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .compact-food-banner-wrap .banner-content {
+    padding: 12px 46px;
+  }
+
+  .compact-food-banner-wrap .banner-dots {
+    right: 14px;
+    bottom: 8px;
+  }
+
+  .cat-food-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cat-food-shop-right {
+    justify-content: space-between;
+  }
 }

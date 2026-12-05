@@ -148,7 +148,7 @@ export default function CheckoutPage({
 
   if (cartItemsList.length === 0) {
     return (
-      <main className="app-container" style={{ maxWidth: 640, paddingTop: 24 }}>
+      <main className="app-container" style={{ paddingTop: 24 }}>
         <div className="panel-card" style={{ textAlign: 'center', padding: 32 }}>
           <p className="section-subtitle">Your cart is empty.</p>
           <Link to="/food" className="btn-primary" style={{ marginTop: 12 }}>
@@ -171,7 +171,7 @@ export default function CheckoutPage({
         </div>
       </div>
 
-      <main className="app-container" style={{ maxWidth: 640, paddingTop: 16 }}>
+      <main className="app-container" style={{ paddingTop: 16 }}>
         {/* Expandable Order Summary Card (Screenshot 2) */}
         <section className="panel-card" style={{ padding: 0, overflow: 'hidden' }}>
           <div

@@ -43,7 +43,7 @@ export default function GamesPage({ user, onUpdateUser }) {
   };
 
   return (
-    <main className="app-container" style={{ maxWidth: 640, paddingBottom: 95 }}>
+    <main className="app-container" style={{ paddingBottom: 95 }}>
       <div style={{ marginTop: 18 }}>
         <Link to="/" className="nav-btn" style={{ display: 'inline-flex' }}>
           <ArrowLeft size={15} /> Back to Home
