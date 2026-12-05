@@ -33,19 +33,113 @@ const KEYS = {
 };
 
 export const AVAILABLE_PERMISSIONS = [
-  { id: 'dashboard', label: 'Dashboard Overview' },
-  { id: 'cod', label: 'Cash On Delivery View' },
-  { id: 'unassigned', label: 'Unassigned Orders' },
-  { id: 'orders', label: 'Orders Management' },
-  { id: 'push', label: 'Push Notification' },
-  { id: 'delivery', label: 'Delivery Boys' },
-  { id: 'restaurant', label: 'Vendors / Restaurants & Categories' },
-  { id: 'food', label: 'Food & Offer Banners' },
-  { id: 'zone', label: 'Zones & Radius' },
-  { id: 'accounts', label: 'Settlements & Accounts' },
-  { id: 'employees', label: 'Employees & Working Time' },
-  { id: 'customers', label: 'Customers, Support & Reviews' },
-  { id: 'terms', label: 'Terms & Conditions' },
+  {
+    id: 'dashboard',
+    label: 'Dashboard Overview',
+    subPermissions: [{ id: 'view_kpis', label: 'View KPI Cards' }],
+  },
+  {
+    id: 'cod',
+    label: 'Cash On Delivery View',
+    subPermissions: [
+      { id: 'view_cod', label: 'View COD Table' },
+      { id: 'receive_cod', label: 'Mark Cash Received' },
+    ],
+  },
+  {
+    id: 'unassigned',
+    label: 'Unassigned Orders',
+    subPermissions: [{ id: 'assign_unassigned', label: 'Assign Riders' }],
+  },
+  {
+    id: 'orders',
+    label: 'Orders Management',
+    subPermissions: [
+      { id: 'view_orders', label: 'View Order Details' },
+      { id: 'edit_status', label: 'Change Order Status' },
+      { id: 'assign_rider', label: 'Assign / Unassign Rider' },
+      { id: 'chat_call', label: 'Direct Call & 3-Party Chat' },
+      { id: 'replace_items', label: 'Edit / Replace Order Items' },
+    ],
+  },
+  {
+    id: 'push',
+    label: 'Push Notification',
+    subPermissions: [{ id: 'send_push', label: 'Send Push Alerts' }],
+  },
+  {
+    id: 'delivery',
+    label: 'Delivery Boys',
+    subPermissions: [
+      { id: 'details_only', label: 'Basic Details Only' },
+      { id: 'working_time', label: 'View Working Time & Duty' },
+      { id: 'sensitive_docs', label: 'View DL / ID Docs' },
+      { id: 'add_rider', label: 'Add New Delivery Boy' },
+    ],
+  },
+  {
+    id: 'category',
+    label: 'Category & Subcategories',
+    subPermissions: [
+      { id: 'create_category', label: 'Create Food Category & Time' },
+      { id: 'add_subcategory', label: 'Add Subcategories' },
+      { id: 'service_categories', label: 'Manage App Services' },
+    ],
+  },
+  {
+    id: 'restaurant',
+    label: 'Vendor / Restaurant',
+    subPermissions: [
+      { id: 'view_vendors', label: 'View Assigned Vendors' },
+      { id: 'add_vendor', label: 'Add New Vendor' },
+      { id: 'toggle_open', label: 'Open / Close Shop' },
+    ],
+  },
+  {
+    id: 'food',
+    label: 'Food & Offer Banners',
+    subPermissions: [
+      { id: 'view_menu', label: 'View Menu Items' },
+      { id: 'add_food', label: 'Add / Edit Food Items' },
+      { id: 'manage_banners', label: 'Manage Offer Banners' },
+    ],
+  },
+  {
+    id: 'zone',
+    label: 'Zones & Radius',
+    subPermissions: [
+      { id: 'view_zones', label: 'View Zones' },
+      { id: 'edit_zones', label: 'Add / Edit Zone Radius' },
+    ],
+  },
+  {
+    id: 'accounts',
+    label: 'Settlements & Accounts',
+    subPermissions: [{ id: 'view_accounts', label: 'View Financial Summary' }],
+  },
+  {
+    id: 'employees',
+    label: 'Employees & Working Time',
+    subPermissions: [
+      { id: 'view_employees', label: 'View Staff & Attendance' },
+      { id: 'manage_employees', label: 'Create & Edit Staff Access' },
+    ],
+  },
+  {
+    id: 'customers',
+    label: 'Customers, Support & Reviews',
+    subPermissions: [
+      { id: 'customer_directory', label: 'Customer Directory' },
+      { id: 'wallet_refund', label: 'Add Wallet & Issue Refunds' },
+      { id: 'support_tickets', label: 'Support Tickets' },
+      { id: 'reviews', label: 'Customer Reviews' },
+    ],
+  },
+  {
+    id: 'terms',
+    label: 'Terms & Conditions',
+    subPermissions: [{ id: 'edit_terms', label: 'Add & Edit Terms' }],
+  },
 ];
 
 export const DEFAULT_EMPLOYEES = [
@@ -55,21 +149,9 @@ export const DEFAULT_EMPLOYEES = [
     name: 'Sujith (Super Admin)',
     roleTitle: 'Founder & Super Admin',
     password: 'admin123',
-    permissions: [
-      'dashboard',
-      'cod',
-      'unassigned',
-      'orders',
-      'push',
-      'delivery',
-      'restaurant',
-      'food',
-      'zone',
-      'accounts',
-      'employees',
-      'customers',
-      'terms',
-    ],
+    permissions: AVAILABLE_PERMISSIONS.map((p) => p.id),
+    subPermissions: {},
+    assignedShopIds: [], // empty = all shops
     isSuperAdmin: true,
   },
   {
@@ -78,7 +160,13 @@ export const DEFAULT_EMPLOYEES = [
     name: 'Marketing & Food Staff',
     roleTitle: 'Orders & Banners Ops',
     password: 'staff123',
-    permissions: ['orders', 'food'],
+    permissions: ['orders', 'food', 'delivery'],
+    subPermissions: {
+      orders: ['view_orders', 'edit_status', 'chat_call'],
+      food: ['view_menu', 'manage_banners'],
+      delivery: ['details_only'],
+    },
+    assignedShopIds: ['shop-1'], // Only sees Spice Hub Kitchen!
     isSuperAdmin: false,
   },
 ];
@@ -323,4 +411,19 @@ export function getSavedPushNotifications() {
 
 export function savePushNotifications(list) {
   safeWrite(KEYS.PUSH_NOTIFICATIONS, list);
+}
+
+export function getAllowedSubPerms(emp, mainId) {
+  const permDef = AVAILABLE_PERMISSIONS.find((p) => p.id === mainId);
+  const allSubs = (permDef?.subPermissions || []).map((s) => s.id);
+  if (!emp) return [];
+  if (emp.isSuperAdmin) return allSubs;
+  if (!(emp.permissions || []).includes(mainId)) return [];
+  const subMap = emp.subPermissions;
+  if (!subMap || !Array.isArray(subMap[mainId])) return allSubs;
+  return subMap[mainId];
+}
+
+export function hasSubPermission(emp, mainId, subId) {
+  return getAllowedSubPerms(emp, mainId).includes(subId);
 }

@@ -67,7 +67,12 @@ export default function OrdersSection({
   onSendOrderChat,
   onSelectCustomerFromOrder,
   headingTitle = 'All Orders',
+  subPerms = ['view_orders', 'edit_status', 'assign_rider', 'chat_call', 'replace_items'],
 }) {
+  const canEditStatus = subPerms.includes('edit_status');
+  const canAssignRider = subPerms.includes('assign_rider');
+  const canChatCall = subPerms.includes('chat_call');
+  const canReplaceItems = subPerms.includes('replace_items');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [showFilters, setShowFilters] = useState(false);
@@ -566,56 +571,62 @@ export default function OrdersSection({
                   </div>
 
                   {/* Order Status & Rider Assign/Unassign */}
-                  <div className="order-controls-row">
-                    <div>
-                      <label className="form-label">Order Status Pipeline</label>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {ORDER_STATUSES.map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            className={`ym-status-pill ${getStatusBadgeClass(st)}`}
-                            style={{
-                              border: activeOrder.status === st ? '2px solid #0f172a' : '1px solid transparent',
-                              cursor: 'pointer',
-                              padding: '6px 11px',
-                            }}
-                            onClick={() => onUpdateOrder(activeOrder.id, { status: st })}
-                          >
-                            {st}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                  {(canEditStatus || canAssignRider) && (
+                    <div className="order-controls-row">
+                      {canEditStatus && (
+                        <div>
+                          <label className="form-label">Order Status Pipeline</label>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {ORDER_STATUSES.map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                className={`ym-status-pill ${getStatusBadgeClass(st)}`}
+                                style={{
+                                  border: activeOrder.status === st ? '2px solid #0f172a' : '1px solid transparent',
+                                  cursor: 'pointer',
+                                  padding: '6px 11px',
+                                }}
+                                onClick={() => onUpdateOrder(activeOrder.id, { status: st })}
+                              >
+                                {st}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
-                    <div>
-                      <label className="form-label">Assign / Unassign Delivery Boy</label>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <select
-                          className="form-input"
-                          style={{ width: 'auto', minWidth: 220, padding: '7px 10px', fontSize: 13 }}
-                          value={activeOrder.deliveryBoyId || ''}
-                          onChange={(e) => onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value })}
-                        >
-                          <option value="">-- Select Delivery Boy --</option>
-                          {deliveryBoys.map((db) => (
-                            <option key={db.id} value={db.id}>
-                              {db.name} ({db.zone})
-                            </option>
-                          ))}
-                        </select>
-                        {activeOrder.deliveryBoyId && (
-                          <button
-                            type="button"
-                            className="danger-btn"
-                            onClick={() => onUpdateOrder(activeOrder.id, { deliveryBoyId: '' })}
-                          >
-                            Unassign
-                          </button>
-                        )}
-                      </div>
+                      {canAssignRider && (
+                        <div>
+                          <label className="form-label">Assign / Unassign Delivery Boy</label>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <select
+                              className="form-input"
+                              style={{ width: 'auto', minWidth: 220, padding: '7px 10px', fontSize: 13 }}
+                              value={activeOrder.deliveryBoyId || ''}
+                              onChange={(e) => onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value })}
+                            >
+                              <option value="">-- Select Delivery Boy --</option>
+                              {deliveryBoys.map((db) => (
+                                <option key={db.id} value={db.id}>
+                                  {db.name} ({db.zone})
+                                </option>
+                              ))}
+                            </select>
+                            {activeOrder.deliveryBoyId && (
+                              <button
+                                type="button"
+                                className="danger-btn"
+                                onClick={() => onUpdateOrder(activeOrder.id, { deliveryBoyId: '' })}
+                              >
+                                Unassign
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Smart Order Products Editor (COD vs Online Paid Rules!) */}
                   <div className="detail-subcard" style={{ marginTop: 14, background: '#f8fafc' }}>
@@ -648,25 +659,27 @@ export default function OrdersSection({
                               </div>
                             </div>
 
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button
-                                type="button"
-                                className="nav-btn"
-                                style={{ padding: '5px 10px', fontSize: 12 }}
-                                onClick={() => setReplacingItemId(replacingItemId === it.id ? null : it.id)}
-                              >
-                                <RefreshCw size={12} /> Replace (Unavailable)
-                              </button>
-                              {isCod && (
+                            {canReplaceItems && (
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 <button
                                   type="button"
-                                  className="danger-btn"
-                                  onClick={() => handleCodRemoveItem(activeOrder, it.id)}
+                                  className="nav-btn"
+                                  style={{ padding: '5px 10px', fontSize: 12 }}
+                                  onClick={() => setReplacingItemId(replacingItemId === it.id ? null : it.id)}
                                 >
-                                  <Trash2 size={12} />
+                                  <RefreshCw size={12} /> Replace (Unavailable)
                                 </button>
-                              )}
-                            </div>
+                                {isCod && (
+                                  <button
+                                    type="button"
+                                    className="danger-btn"
+                                    onClick={() => handleCodRemoveItem(activeOrder, it.id)}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {replacingItemId === it.id && (
@@ -702,7 +715,7 @@ export default function OrdersSection({
                     })}
 
                     {/* COD Only: Add Any New Product */}
-                    {isCod && (
+                    {canReplaceItems && isCod && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                         <select
                           className="form-input"
@@ -733,7 +746,8 @@ export default function OrdersSection({
                   </div>
 
                   {/* 3-Party Direct In-App Chat (Customer / Shop / Delivery Boy) */}
-                  <div className="detail-subcard" style={{ marginTop: 14 }}>
+                  {canChatCall && (
+                    <div className="detail-subcard" style={{ marginTop: 14 }}>
                     <div className="detail-heading" style={{ marginBottom: 10 }}>
                       <MessageSquare size={14} /> Direct In-App Message / Chat (Customer, Shop & Delivery Boy)
                     </div>
@@ -795,6 +809,7 @@ export default function OrdersSection({
                       </button>
                     </form>
                   </div>
+                  )}
                 </>
               );
             })()}

@@ -4,13 +4,14 @@ import { PhoneCall } from 'lucide-react';
 export default function RestaurantsSection({
   shops,
   zones,
-  categories,
   selectedVertical,
   onToggleShopOpen,
   onAddShop,
-  onAddCategory,
-  onToggleCategory,
+  subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
+  isShopScoped = false,
 }) {
+  const canAddVendor = subPerms.includes('add_vendor');
+  const canToggleOpen = subPerms.includes('toggle_open');
   const [subTab, setSubTab] = useState('default');
 
   // Full Restaurant Onboarding Fields
@@ -102,25 +103,34 @@ export default function RestaurantsSection({
 
   return (
     <div>
-      <h1 className="section-title">Restaurant & Service Onboarding</h1>
+      <h1 className="section-title">
+        Vendor / Restaurant Management
+      </h1>
+      {isShopScoped && (
+        <p className="section-subtitle" style={{ marginBottom: 10 }}>
+          Showing only the specific shop(s) assigned to your staff account.
+        </p>
+      )}
       <div className="subtab-bar">
-        {[
-          { id: 'default', label: `All Restaurants (${shops.length})` },
-          { id: 'add_shop', label: 'Add Restaurant (Full Setup)' },
-          { id: 'app_cats', label: 'App Service Categories' },
-        ].map((st) => (
+        <button
+          type="button"
+          className={`nav-btn ${subTab === 'default' ? 'active' : ''}`}
+          onClick={() => setSubTab('default')}
+        >
+          {isShopScoped ? `Assigned Shops (${shops.length})` : `All Restaurants (${shops.length})`}
+        </button>
+        {canAddVendor && (
           <button
-            key={st.id}
             type="button"
-            className={`nav-btn ${subTab === st.id ? 'active' : ''}`}
-            onClick={() => setSubTab(st.id)}
+            className={`nav-btn ${subTab === 'add_shop' ? 'active' : ''}`}
+            onClick={() => setSubTab('add_shop')}
           >
-            {st.label}
+            Add Restaurant (Full Setup)
           </button>
-        ))}
+        )}
       </div>
 
-      {subTab === 'default' && (
+      {(subTab === 'default' || !canAddVendor) && (
         <div className="panel-card">
           {shops.map((shop) => (
             <div key={shop.id} className="banner-list-item" style={{ alignItems: 'flex-start' }}>
@@ -147,13 +157,15 @@ export default function RestaurantsSection({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-                <button
-                  type="button"
-                  className={shop.isOpen ? 'nav-btn active' : 'danger-btn'}
-                  onClick={() => onToggleShopOpen(shop.id)}
-                >
-                  {shop.isOpen ? 'OPEN (Turn OFF)' : 'CLOSED (Turn ON)'}
-                </button>
+                {canToggleOpen && (
+                  <button
+                    type="button"
+                    className={shop.isOpen ? 'nav-btn active' : 'danger-btn'}
+                    onClick={() => onToggleShopOpen(shop.id)}
+                  >
+                    {shop.isOpen ? 'OPEN (Turn OFF)' : 'CLOSED (Turn ON)'}
+                  </button>
+                )}
                 {shop.phone && (
                   <a href={`tel:${shop.phone}`} className="nav-btn" style={{ textDecoration: 'none', padding: '5px 10px', fontSize: 12 }}>
                     <PhoneCall size={12} /> Call Shop
@@ -165,7 +177,7 @@ export default function RestaurantsSection({
         </div>
       )}
 
-      {subTab === 'add_shop' && (
+      {subTab === 'add_shop' && canAddVendor && (
         <div className="panel-card" style={{ maxWidth: 720 }}>
           <h3 style={{ marginBottom: 6 }}>New Restaurant Onboarding Procedure</h3>
           <p className="section-subtitle" style={{ marginBottom: 16 }}>
@@ -278,61 +290,6 @@ export default function RestaurantsSection({
               Complete Shop Onboarding
             </button>
           </form>
-        </div>
-      )}
-
-      {subTab === 'app_cats' && (
-        <div className="admin-grid" style={{ marginTop: 0 }}>
-          <div className="panel-card">
-            <h3 style={{ marginBottom: 12 }}>Add Future App Category</h3>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!catName.trim()) return;
-                const slug = catName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                onAddCategory({
-                  id: `${slug}-${Date.now()}`,
-                  name: catName.trim(),
-                  description: catDesc.trim() || 'Coming soon on zu online',
-                  icon: catIcon.trim() || '✨',
-                  route: `/${slug}`,
-                  isActive: false,
-                  badge: 'Coming Soon',
-                });
-                setCatName('');
-                setCatDesc('');
-              }}
-            >
-              <div className="form-group">
-                <label className="form-label">Category Name</label>
-                <input type="text" className="form-input" value={catName} onChange={(e) => setCatName(e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Icon</label>
-                <input type="text" className="form-input" value={catIcon} onChange={(e) => setCatIcon(e.target.value)} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Description</label>
-                <input type="text" className="form-input" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
-              </div>
-              <button type="submit" className="btn-primary">Add Category</button>
-            </form>
-          </div>
-
-          <div className="panel-card">
-            <h3 style={{ marginBottom: 12 }}>Service Categories ({categories.length})</h3>
-            {categories.map((cat) => (
-              <div key={cat.id} className="banner-list-item">
-                <div>
-                  <b>{cat.icon} {cat.name}</b>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{cat.description}</div>
-                </div>
-                <button type="button" className="nav-btn" onClick={() => onToggleCategory(cat.id)}>
-                  {cat.isActive ? 'Open Now' : 'Coming Soon'}
-                </button>
-              </div>
-            ))}
-          </div>
         </div>
       )}
     </div>

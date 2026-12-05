@@ -47,6 +47,7 @@ export default function FoodPage({
   const categoryMatchedFoods = selectedCategoryObj
     ? foodItems.filter((item) => {
         if (!openShopIds.has(item.shopId)) return false;
+        if (item.isAvailable === false) return false;
         const matchesCat =
           item.foodCategoryId === selectedCategoryObj.id ||
           (item.category || '').toLowerCase() === selectedCategoryObj.name.toLowerCase() ||
@@ -65,6 +66,7 @@ export default function FoodPage({
   const highlightedFoods = foodItems.filter(
     (item) =>
       openShopIds.has(item.shopId) &&
+      item.isAvailable !== false &&
       (item.isTwoEuro || item.isTopOffer) &&
       (item.name.toLowerCase().includes(query.toLowerCase()) ||
         item.restaurant.toLowerCase().includes(query.toLowerCase()))
@@ -199,12 +201,11 @@ export default function FoodPage({
         <div className="fcat-strip">
           {sortedCategories.map((cat) => {
             const isSelected = selectedFoodCatId === cat.id;
-            const isEnded = cat._hasTime && !cat._inWindow;
             return (
               <button
                 key={cat.id}
                 type="button"
-                className={`fcat-chip-card ${isSelected ? 'selected' : ''} ${isEnded ? 'ended' : ''}`}
+                className={`fcat-chip-card ${isSelected ? 'selected' : ''}`}
                 onClick={() => {
                   if (isSelected) {
                     setSelectedFoodCatId(null);
@@ -223,11 +224,6 @@ export default function FoodPage({
                   )}
                 </div>
                 <div className="fcat-name">{cat.name}</div>
-                {cat._hasTime && (
-                  <span className={`fcat-time-tag ${cat._inWindow ? 'live' : 'off'}`}>
-                    {cat._inWindow ? 'Active Now' : `${cat.startTime}-${cat.endTime}`}
-                  </span>
-                )}
               </button>
             );
           })}

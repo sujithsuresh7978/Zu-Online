@@ -1089,6 +1089,43 @@ select {
   margin-top: 4px;
 }
 
+.perm-module-box {
+  border: 1px solid var(--sky-200);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.perm-module-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--sky-50);
+}
+
+.perm-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--sky-100);
+}
+
+.perm-sub-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  cursor: pointer;
+}
+
 /* Horizontal €2 Foods & Top Offers Strip */
 .horizontal-strip {
   display: flex;
@@ -3349,11 +3386,6 @@ select {
   border-color: var(--sky-500);
   background: var(--sky-50);
   box-shadow: 0 6px 16px rgba(14, 165, 233, 0.22);
-}
-
-.fcat-chip-card.ended {
-  opacity: 0.65;
-  filter: grayscale(0.35);
 }
 
 .fcat-avatar-wrap {

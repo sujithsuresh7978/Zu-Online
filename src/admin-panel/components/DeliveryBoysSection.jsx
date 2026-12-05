@@ -17,7 +17,11 @@ export default function DeliveryBoysSection({
   zones,
   onAddDeliveryBoy,
   onToggleRiderDuty,
+  subPerms = ['details_only', 'working_time', 'sensitive_docs', 'add_rider'],
 }) {
+  const canWorkingTime = subPerms.includes('working_time');
+  const canSensitiveDocs = subPerms.includes('sensitive_docs');
+  const canAddRider = subPerms.includes('add_rider');
   const [subTab, setSubTab] = useState('default');
 
   // Rider Onboarding Fields (Driving Licence, Aadhaar/Passport, Photo, Passport Photo)
@@ -73,28 +77,34 @@ export default function DeliveryBoysSection({
 
   return (
     <div>
-      <h1 className="section-title">Delivery Boys & Working Time</h1>
+      <h1 className="section-title">
+        {canWorkingTime ? 'Delivery Boys & Working Time' : 'Delivery Boys (Basic Details)'}
+      </h1>
       <div className="subtab-bar">
         <button
           type="button"
           className={`nav-btn ${subTab === 'default' ? 'active' : ''}`}
           onClick={() => setSubTab('default')}
         >
-          Riders & Working Time ({deliveryBoys.length})
+          {canWorkingTime ? `Riders & Working Time (${deliveryBoys.length})` : `Rider Details (${deliveryBoys.length})`}
         </button>
-        <button
-          type="button"
-          className={`nav-btn ${subTab === 'add' ? 'active' : ''}`}
-          onClick={() => setSubTab('add')}
-        >
-          Add Delivery Boy
-        </button>
+        {canAddRider && (
+          <button
+            type="button"
+            className={`nav-btn ${subTab === 'add' ? 'active' : ''}`}
+            onClick={() => setSubTab('add')}
+          >
+            Add Delivery Boy
+          </button>
+        )}
       </div>
 
-      {subTab === 'default' ? (
+      {subTab === 'default' || !canAddRider ? (
         <div className="panel-card">
           <p className="section-subtitle" style={{ marginBottom: 14 }}>
-            No fixed on/off shift limits — Admin can see live duty status and total working time for each rider.
+            {canWorkingTime
+              ? 'No fixed on/off shift limits — Admin can see live duty status and total working time for each rider.'
+              : 'Viewing basic delivery rider contact, vehicle, and zone details.'}
           </p>
           {deliveryBoys.map((db) => (
             <div key={db.id} className="banner-list-item" style={{ alignItems: 'flex-start' }}>
@@ -116,20 +126,27 @@ export default function DeliveryBoysSection({
                     {db.name} <span style={{ color: '#0284c7' }}>({db.id})</span>
                   </div>
                   <div style={{ fontSize: 12, color: '#475569' }}>
-                    {db.vehicle} • Zone: <b>{db.zone}</b> • DL: <code>{db.drivingLicence || '-'}</code>
+                    {db.vehicle} • Zone: <b>{db.zone}</b>
+                    {canSensitiveDocs ? (
+                      <> • DL: <code>{db.drivingLicence || '-'}</code></>
+                    ) : null}
                   </div>
-                  <div style={{ fontSize: 12, color: '#475569' }}>
-                    {db.idProofType || 'ID'}: <code>{db.idProofNumber || '-'}</code>
-                  </div>
+                  {canSensitiveDocs && (
+                    <div style={{ fontSize: 12, color: '#475569' }}>
+                      {db.idProofType || 'ID'}: <code>{db.idProofNumber || '-'}</code>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
                     <span className={`status-badge ${db.isOnDuty ? 'open' : 'soon'}`}>
                       {db.isOnDuty ? 'ON DUTY' : 'OFF DUTY'}
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#0369a1', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Clock size={13} />
-                      Working Time: {formatWorkedDuration(db.totalWorkedMinutes, db.dutyStartedAt, db.isOnDuty)}
-                    </span>
-                    {db.idPhoto && (
+                    {canWorkingTime && (
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#0369a1', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Clock size={13} />
+                        Working Time: {formatWorkedDuration(db.totalWorkedMinutes, db.dutyStartedAt, db.isOnDuty)}
+                      </span>
+                    )}
+                    {canSensitiveDocs && db.idPhoto && (
                       <a href={db.idPhoto} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#0284c7', fontWeight: 700 }}>
                         View ID Photo
                       </a>
@@ -139,13 +156,15 @@ export default function DeliveryBoysSection({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-                <button
-                  type="button"
-                  className={db.isOnDuty ? 'danger-btn' : 'nav-btn active'}
-                  onClick={() => onToggleRiderDuty(db.id)}
-                >
-                  {db.isOnDuty ? 'Clock Off Duty' : 'Clock On Duty'}
-                </button>
+                {canWorkingTime && (
+                  <button
+                    type="button"
+                    className={db.isOnDuty ? 'danger-btn' : 'nav-btn active'}
+                    onClick={() => onToggleRiderDuty(db.id)}
+                  >
+                    {db.isOnDuty ? 'Clock Off Duty' : 'Clock On Duty'}
+                  </button>
+                )}
                 <a href={`tel:${db.phone}`} className="nav-btn" style={{ textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}>
                   <PhoneCall size={13} /> {db.phone}
                 </a>

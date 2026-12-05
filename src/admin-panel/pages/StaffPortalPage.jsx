@@ -25,8 +25,9 @@ import {
   Eye,
   EyeOff,
   RefreshCw,
+  Layers,
 } from 'lucide-react';
-import { AVAILABLE_PERMISSIONS } from '../../shared/services/storage';
+import { AVAILABLE_PERMISSIONS, getAllowedSubPerms } from '../../shared/services/storage';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 import OrdersSection from '../components/OrdersSection';
 import CodSettlementSection from '../components/CodSettlementSection';
@@ -34,7 +35,7 @@ import RestaurantsSection from '../components/RestaurantsSection';
 import DeliveryBoysSection from '../components/DeliveryBoysSection';
 import EmployeesSection from '../components/EmployeesSection';
 import CustomerProfileModal from '../components/CustomerProfileModal';
-import FoodCategoriesSection from '../components/FoodCategoriesSection';
+import CategoryManagerSection from '../components/CategoryManagerSection';
 
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -43,7 +44,8 @@ const ADMIN_NAV = [
   { id: 'orders', label: 'Orders', icon: ShoppingBag },
   { id: 'push', label: 'Push Notification', icon: Bell },
   { id: 'delivery', label: 'Delivery Boy', icon: Bike },
-  { id: 'restaurant', label: 'Vendor & Category', icon: Store },
+  { id: 'category', label: 'Category', icon: Layers },
+  { id: 'restaurant', label: 'Vendor', icon: Store },
   { id: 'food', label: 'Food & Banners', icon: UtensilsCrossed },
   { id: 'zone', label: 'Zone', icon: MapIcon },
   { id: 'accounts', label: 'Settlements', icon: Wallet },
@@ -68,6 +70,7 @@ export default function StaffPortalPage({
   onStaffLogin,
   onStaffLogout,
   onAddEmployee,
+  onUpdateEmployee,
   onDeleteEmployee,
   orders,
   onUpdateOrder,
@@ -413,18 +416,35 @@ export default function StaffPortalPage({
     setSelectedCustomer(matched);
   };
 
-  const unassignedOrders = orders.filter(
+  const isShopScoped =
+    Boolean(currentEmployee) &&
+    !currentEmployee.isSuperAdmin &&
+    Array.isArray(currentEmployee.assignedShopIds) &&
+    currentEmployee.assignedShopIds.length > 0;
+  const allowedShopSet = isShopScoped ? new Set(currentEmployee.assignedShopIds) : null;
+  const scopedShops = allowedShopSet ? shops.filter((s) => allowedShopSet.has(s.id)) : shops;
+  const scopedOrders = allowedShopSet ? orders.filter((o) => allowedShopSet.has(o.shopId)) : orders;
+  const scopedFoodItems = allowedShopSet ? foodItems.filter((f) => allowedShopSet.has(f.shopId)) : foodItems;
+
+  const ordersSubPerms = getAllowedSubPerms(currentEmployee, 'orders');
+  const deliverySubPerms = getAllowedSubPerms(currentEmployee, 'delivery');
+  const categorySubPerms = getAllowedSubPerms(currentEmployee, 'category');
+  const restaurantSubPerms = getAllowedSubPerms(currentEmployee, 'restaurant');
+  const foodSubPerms = getAllowedSubPerms(currentEmployee, 'food');
+  const empSubPerms = getAllowedSubPerms(currentEmployee, 'employees');
+
+  const unassignedOrders = scopedOrders.filter(
     (o) => !o.deliveryBoyId && !['Delivered', 'Cancelled'].includes(o.status)
   );
-  const codPendingAmount = orders
+  const codPendingAmount = scopedOrders
     .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD') && !o.codReceivedDate)
     .reduce((s, o) => s + Number(o.total || 0), 0);
 
-  const totalRevenue = orders.reduce((s, o) => s + Number(o.total || 0), 0);
-  const totalGst = orders.reduce((s, o) => s + Number(o.gst || 0), 0);
-  const totalPlatformFees = orders.reduce((s, o) => s + Number(o.platformFee || 0), 0);
-  const totalDeliveryFees = orders.reduce((s, o) => s + Number(o.deliveryFee || 0), 0);
-  const codTotal = orders
+  const totalRevenue = scopedOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const totalGst = scopedOrders.reduce((s, o) => s + Number(o.gst || 0), 0);
+  const totalPlatformFees = scopedOrders.reduce((s, o) => s + Number(o.platformFee || 0), 0);
+  const totalDeliveryFees = scopedOrders.reduce((s, o) => s + Number(o.deliveryFee || 0), 0);
+  const codTotal = scopedOrders
     .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD'))
     .reduce((s, o) => s + Number(o.total || 0), 0);
   const onlineTotal = totalRevenue - codTotal;
@@ -523,7 +543,7 @@ export default function StaffPortalPage({
               <div className="categories-grid">
                 <div className="sb-kpi-card" onClick={() => setActiveTab('orders')}>
                   <div className="sb-kpi-label">Total Orders</div>
-                  <div className="sb-kpi-value">{orders.length}</div>
+                  <div className="sb-kpi-value">{scopedOrders.length}</div>
                 </div>
                 <div className="sb-kpi-card" onClick={() => setActiveTab('unassigned')}>
                   <div className="sb-kpi-label">Unassigned Orders</div>
@@ -544,7 +564,7 @@ export default function StaffPortalPage({
           {/* 2. CASH ON DELIVERY VIEW (Exact Reference Table!) */}
           {activeTab === 'cod' && (
             <CodSettlementSection
-              orders={orders}
+              orders={scopedOrders}
               currentEmployee={currentEmployee}
               onMarkCodReceived={onMarkCodReceived}
             />
@@ -554,29 +574,31 @@ export default function StaffPortalPage({
           {activeTab === 'unassigned' && (
             <OrdersSection
               orders={unassignedOrders}
-              shops={shops}
-              foodItems={foodItems}
+              shops={scopedShops}
+              foodItems={scopedFoodItems}
               deliveryBoys={deliveryBoys}
               selectedVertical={selectedVertical}
               onUpdateOrder={onUpdateOrder}
               onSendOrderChat={onSendOrderChat}
               onSelectCustomerFromOrder={openCustomerFromOrder}
               headingTitle="Unassigned Orders"
+              subPerms={ordersSubPerms}
             />
           )}
 
           {/* 4. ALL ORDERS */}
           {activeTab === 'orders' && (
             <OrdersSection
-              orders={orders}
-              shops={shops}
-              foodItems={foodItems}
+              orders={scopedOrders}
+              shops={scopedShops}
+              foodItems={scopedFoodItems}
               deliveryBoys={deliveryBoys}
               selectedVertical={selectedVertical}
               onUpdateOrder={onUpdateOrder}
               onSendOrderChat={onSendOrderChat}
               onSelectCustomerFromOrder={openCustomerFromOrder}
               headingTitle="All Orders"
+              subPerms={ordersSubPerms}
             />
           )}
 
@@ -654,38 +676,58 @@ export default function StaffPortalPage({
               zones={zones}
               onAddDeliveryBoy={onAddDeliveryBoy}
               onToggleRiderDuty={onToggleRiderDuty}
+              subPerms={deliverySubPerms}
             />
           )}
 
-          {/* 7. VENDOR / RESTAURANT & CATEGORIES */}
+          {/* 7. DEDICATED CATEGORY & SUBCATEGORY MANAGER */}
+          {activeTab === 'category' && (
+            <CategoryManagerSection
+              foodCategories={foodCategories}
+              onAddFoodCategory={onAddFoodCategory}
+              onUpdateFoodCategory={onUpdateFoodCategory}
+              onDeleteFoodCategory={onDeleteFoodCategory}
+              categories={categories}
+              onAddCategory={onAddCategory}
+              onToggleCategory={onToggleCategory}
+              subPerms={categorySubPerms}
+            />
+          )}
+
+          {/* 8. VENDOR / RESTAURANT */}
           {activeTab === 'restaurant' && (
             <RestaurantsSection
-              shops={shops}
+              shops={scopedShops}
               zones={zones}
-              categories={categories}
               selectedVertical={selectedVertical}
               onToggleShopOpen={onToggleShopOpen}
               onAddShop={onAddShop}
-              onAddCategory={onAddCategory}
-              onToggleCategory={onToggleCategory}
+              subPerms={restaurantSubPerms}
+              isShopScoped={isShopScoped}
             />
           )}
 
           {/* 8. FOOD & BANNERS */}
-          {activeTab === 'food' && (
+          {activeTab === 'food' && (() => {
+            const canViewMenu = foodSubPerms.includes('view_menu');
+            const canAddFood = foodSubPerms.includes('add_food');
+            const canBanners = foodSubPerms.includes('manage_banners');
+            const foodTabs = [
+              canViewMenu && { id: 'default', label: `Menu Items (${scopedFoodItems.length})` },
+              canAddFood && { id: 'add_food', label: 'Add Food Item' },
+              canBanners && { id: 'banners', label: `Banners & Offers (${banners.length})` },
+            ].filter(Boolean);
+            const effectiveSub = foodTabs.some((t) => t.id === subTab) ? subTab : foodTabs[0]?.id || 'default';
+
+            return (
             <div>
               <h1 className="sb-page-heading">Food Menu & Offer Banners</h1>
               <div className="subtab-bar">
-                {[
-                  { id: 'default', label: `Menu Items (${foodItems.length})` },
-                  { id: 'add_food', label: 'Add Food Item' },
-                  { id: 'food_cats', label: `Food Categories & Time (${foodCategories.length})` },
-                  { id: 'banners', label: `Banners & Offers (${banners.length})` },
-                ].map((st) => (
+                {foodTabs.map((st) => (
                   <button
                     key={st.id}
                     type="button"
-                    className={`nav-btn ${subTab === st.id ? 'active' : ''}`}
+                    className={`nav-btn ${effectiveSub === st.id ? 'active' : ''}`}
                     onClick={() => setSubTab(st.id)}
                   >
                     {st.label}
@@ -693,9 +735,9 @@ export default function StaffPortalPage({
                 ))}
               </div>
 
-              {subTab === 'default' && (
+              {effectiveSub === 'default' && canViewMenu && (
                 <div className="panel-card">
-                  {foodItems.map((item) => (
+                  {scopedFoodItems.map((item) => (
                     <div key={item.id} className="banner-list-item">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         {item.image ? (
@@ -711,20 +753,22 @@ export default function StaffPortalPage({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
-                          Upload 500×500
-                          <input
-                            type="file"
-                            accept="image/*"
-                            style={{ display: 'none' }}
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const cropped = await cropImageTo500x500(file);
-                              onUpdateFoodImage(item.id, cropped);
-                            }}
-                          />
-                        </label>
+                        {canAddFood && (
+                          <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
+                            Upload 500×500
+                            <input
+                              type="file"
+                              accept="image/*"
+                              style={{ display: 'none' }}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const cropped = await cropImageTo500x500(file);
+                                onUpdateFoodImage(item.id, cropped);
+                              }}
+                            />
+                          </label>
+                        )}
                         <span className="status-badge open">{item.category}</span>
                       </div>
                     </div>
@@ -732,14 +776,14 @@ export default function StaffPortalPage({
                 </div>
               )}
 
-              {subTab === 'add_food' && (
+              {effectiveSub === 'add_food' && canAddFood && (
                 <div className="panel-card" style={{ maxWidth: 520 }}>
                   <h3 style={{ marginBottom: 12 }}>Add Food Item (Auto 500×500 Image Crop)</h3>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!foodName.trim() || !foodPrice) return;
-                      const shop = shops.find((s) => s.id === foodShopId) || shops[0];
+                      const shop = scopedShops.find((s) => s.id === foodShopId) || scopedShops[0] || shops[0];
                       const chosenCat = foodCategories.find((c) => c.id === foodCatId);
                       onAddFoodItem({
                         id: `f-${Date.now()}`,
@@ -794,7 +838,7 @@ export default function StaffPortalPage({
                     <div className="form-group">
                       <label className="form-label">Shop</label>
                       <select className="form-input" value={foodShopId} onChange={(e) => setFoodShopId(e.target.value)}>
-                        {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        {scopedShops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -838,16 +882,7 @@ export default function StaffPortalPage({
                 </div>
               )}
 
-              {subTab === 'food_cats' && (
-                <FoodCategoriesSection
-                  foodCategories={foodCategories}
-                  onAddFoodCategory={onAddFoodCategory}
-                  onUpdateFoodCategory={onUpdateFoodCategory}
-                  onDeleteFoodCategory={onDeleteFoodCategory}
-                />
-              )}
-
-              {subTab === 'banners' && (
+              {effectiveSub === 'banners' && canBanners && (
                 <div className="admin-grid" style={{ marginTop: 0 }}>
                   <div className="panel-card">
                     <h3 style={{ marginBottom: 12 }}>Publish Shop / Company Offer Banner</h3>
@@ -927,7 +962,8 @@ export default function StaffPortalPage({
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {/* 9. ZONE */}
           {activeTab === 'zone' && (
@@ -1042,9 +1078,12 @@ export default function StaffPortalPage({
           {activeTab === 'employees' && (
             <EmployeesSection
               employees={employees}
+              shops={shops}
               empWorkLogs={empWorkLogs}
               onAddEmployee={onAddEmployee}
+              onUpdateEmployee={onUpdateEmployee}
               onDeleteEmployee={onDeleteEmployee}
+              subPerms={empSubPerms}
             />
           )}
 

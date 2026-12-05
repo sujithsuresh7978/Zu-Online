@@ -271,6 +271,17 @@ function AppCoordinator() {
     saveEmployees(updated);
   };
 
+  const handleUpdateEmployee = (empId, patch) => {
+    const updated = employees.map((e) => (e.id === empId ? { ...e, ...patch } : e));
+    setEmployees(updated);
+    saveEmployees(updated);
+    if (staffSession && staffSession.id === empId) {
+      const updatedSession = { ...staffSession, ...patch };
+      setStaffSession(updatedSession);
+      saveStaffSession(updatedSession);
+    }
+  };
+
   const handleDeleteEmployee = (id) => {
     const updated = employees.filter((e) => e.id !== id);
     setEmployees(updated);
@@ -552,6 +563,7 @@ function AppCoordinator() {
         onStaffLogin={handleStaffLogin}
         onStaffLogout={handleStaffLogout}
         onAddEmployee={handleAddEmployee}
+        onUpdateEmployee={handleUpdateEmployee}
         onDeleteEmployee={handleDeleteEmployee}
         orders={orders}
         onUpdateOrder={handleUpdateOrder}
