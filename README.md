@@ -1,52 +1,75 @@
-# zu online — Multi-Service Super App & Admin Portal
+# zu online — Multi-Service Super App & RBAC Admin Portal (`v1.2.0`)
 
-A Sky-Blue themed **React + Vite** multi-service super app inspired by Zomato, Swiggy, and Bolt, featuring a customer mobile-first PWA and a separate Role-Based Access Control (RBAC) Office Admin Portal.
+A modern, full-width responsive **Sky-Blue** React + Vite multi-service delivery & lifestyle super app featuring:
+1. **Customer Web & PWA Application (`/`)** — fast food discovery, smart time-sorted categories, cart, coupons, wallet, live order tracking, and Dark/Light/System theme support.
+2. **Separate Office Admin & Staff Portal (`/staff`)** — Role-Based Access Control (RBAC) with granular sub-permissions, shop-scoped staff access, 3-party order chat/call, COD settlement ledger, and rider/vendor onboarding.
 
-## Key Features
+> Built & maintained by **Sujith Suresh** (`@sujithsuresh7978`) • Version history in [CHANGELOG.md](./CHANGELOG.md)
 
-### Customer Web App (`/`)
-- **Animated Splash Screen & OTP Sign-In** with editable per-category Terms & Conditions
-- **Auto Location Detection** (GPS / Network IP fallback / 1-Tap areas)
-- **Unified Sky-Blue Hero** with auto-scrolling Shop & Company Offer banners
-- **Scalable Service Categories** (`Food` live now; `Grocery`, `Pharmacy`, `Mobile Carwash & Repair`, `Taxi`, `Job Application`, `Job Hiring`, `Room Booking & Rental`, `Second Sale` upcoming)
-- **Zomato-Style Food Discovery & Shop Menus** (`€2 Deals`, filters, closed shops auto-sorted to bottom, Shop Special Mentions)
-- **Cart, Coupons, GST/Fees, Tip & Checkout** (Cash on Delivery & Online Payment simulation + Savings Celebration popup)
-- **Profile, Wallet, Orders, Support, Reviews & Dark/Light/System Theme Mode**
-- **Installable PWA** with Mobile Bottom Navigation (`Home`, `Wallet`, `zu fresh`, `Games`, `Profile`)
+---
 
-### Separate Office Admin Portal (`/staff`)
-- **Split-Screen Admin & Staff Sign-In** with Role-Based Access Control (RBAC)
-- **All Orders Table** (`Pending` Red, `Shop Accept` Yellow, `Boy Accept` Orange, `Pickup` Blue, `Delivered` Green) with CSV Export, Print/Share Invoice, 3-Party Direct Call & In-App Chat (`Customer`, `Shop`, `Delivery Boy`), and COD vs Online Paid item replacement rules
-- **Cash On Delivery Settlement View** (`Receive` / `Received` tracking)
-- **Restaurant & Rider Onboarding** (500×500 auto-cropped food images, FSSAI/GST, Driving Licence/ID proof, Zone Radius, Employee Working Time & Attendance)
+## Key Highlights
 
-## Project Architecture (Layered Folder Structure)
+### 1. Customer Web App (`/`)
+- **Anime Superhero Launch Page (`SplashScreen.jsx`):** Dynamic sky-speed hero animation that automatically routes logged-in customers straight to Home while showing OTP Login only to new/logged-out users.
+- **Auto Location Gate:** GPS + IP geolocation fallback + 1-tap area selector.
+- **Smart Time-Sorted Food Categories:** Food categories silently reorder in real time so active meal windows (e.g., Lunch / Mandhi) appear first and ended windows (e.g., Breakfast Special) move to the end cleanly.
+- **Shop Menus, Deals & Billing Engine:** `€2 Deals`, Top Offers, Shop Special Mentions, coupon discounts (`ZU50`, `FREEDEL`, `FLAT2`), GST calculation, rider tips, wallet balance deductions, and instant savings celebration popup.
+- **Installable PWA + Responsive Design:** Full-width fluid desktop grid + mobile bottom navigation bar (`Home`, `Wallet`, `zu fresh`, `Games`, `Profile`).
+
+### 2. Separate Office Admin & Staff Portal (`/staff`)
+- **Split-Screen Branded Auth & Attendance:** Automatic clock-in / clock-out working time tracking for office employees.
+- **Granular RBAC + Shop Scoping:** Super Admin assigns main modules **plus exact sub-permissions** (e.g., `Delivery Boys -> Basic Details Only` hides DL/Aadhaar docs & working-time toggles) and optionally restricts an employee to specific shop(s) only.
+- **Orders Pipeline & 3-Party Communication:**
+  - Status badges (`Pending`, `Shop Accept`, `Boy Accept`, `Pickup`, `Delivered`, `Cancelled`)
+  - Direct Call (`tel:`) & in-app chat threads for **Customer**, **Shop**, and **Delivery Boy**
+  - Smart Unavailable-Product Replacement (`COD` allows replacing/adding any product; `Online Paid` restricts replacements to same-price items)
+  - Print & Share Invoices + CSV Export
+- **Dedicated `Category` & `Vendor` Managers:** Create categories with time schedules, attach subcategories, onboard restaurants (with FSSAI/GST & partner credentials), upload 500×500 auto-cropped food images, manage delivery riders & zones, and settle Cash On Delivery balances.
+
+---
+
+## Layered Folder Architecture
+
 ```text
-zu-online-application/
-├── public/                      # PWA assets, manifest, service worker & images
+Zu-Online/
+├── public/                      # PWA manifest, service worker, app icons & category assets
+├── CHANGELOG.md                 # Daily release notes & version history
+├── vite.config.js               # Manual chunk optimization (react-vendor, icons)
 └── src/
-    ├── customer-website/        # Layer 1: Customer Web Application
-    │   ├── components/          # Splash, OTP Auth, Location, Header, Banners, Mobile Nav
-    │   ├── pages/               # Home, Food, Shop Menu, Cart, Checkout, Profile, zu fresh, Games
+    ├── App.jsx                  # Root coordinator with React.lazy route code-splitting
+    ├── main.jsx
+    ├── customer-website/        # Layer 1: Customer Web Application (/)
+    │   ├── components/          # SplashScreen, OtpAuth, LocationGate, Header, BannerCarousel, MobileBottomNav
+    │   ├── pages/               # HomePage, FoodPage, ShopDetailPage, CartPage, CheckoutPage, ProfilePage, ZuFreshPage, GamesPage
     │   └── CustomerApp.jsx
-    ├── admin-panel/             # Layer 2: Separate Office Staff & Admin Portal (/staff)
-    │   ├── components/          # Orders, COD View, Vendors, Delivery Boys, Employees, Customer Modal
+    ├── admin-panel/             # Layer 2: Office Admin & Staff Portal (/staff)
+    │   ├── components/          # OrdersSection, CodSettlementSection, CategoryManagerSection, RestaurantsSection, DeliveryBoysSection, EmployeesSection, CustomerProfileModal
     │   ├── pages/               # StaffPortalPage
     │   └── AdminApp.jsx
-    ├── shared/                  # Layer 3: Shared Data, Business Services & Theme
-    │   ├── data/                # Categories, sample shops/items, initial orders & terms
-    │   ├── services/            # localStorage persistence, billing engine & 500x500 image crop
-    │   └── styles/              # Global Sky-Blue & Dark Mode design system
-    ├── App.jsx                  # Root coordinator & shared state
-    └── main.jsx
+    └── shared/                  # Layer 3: Shared Data, Business Services & Design System
+        ├── data/                # Service categories, initial shops, food items, terms & sample orders
+        ├── services/            # localStorage persistence & RBAC helpers, billing engine, 500x500 image crop, timeSort
+        └── styles/              # Modern Sky-Blue & Dark/Light responsive CSS system
 ```
 
-## Tech Stack
-- **Frontend:** React 19, React Router DOM, Lucide Icons, Vite
-- **PWA:** Web App Manifest + Service Worker
+---
 
-## Run Locally
+## Tech Stack & Performance
+- **Frontend:** React 19, React Router DOM 7, Lucide React Icons
+- **Build & Optimization:** Vite 6 with route-level `React.lazy` splitting between Customer Website and Admin Portal + `manualChunks` vendor bundling
+- **Styling:** Custom CSS Design System (`--sky-50` to `--sky-700`, adaptive Dark Mode, CSS Grid/Flex responsive layout)
+
+---
+
+## Quick Demo Access (Local Setup)
+
 ```bash
 npm install
 npm run dev
 ```
+
+- **Customer App:** `http://localhost:5173/`
+- **Admin / Staff Portal:** `http://localhost:5173/staff`
+  - **Super Admin:** ID `SUJITH` / Password `admin123` (Full Access)
+  - **Shop-Scoped Sample Staff:** ID `EMP101` / Password `staff123` (Scoped to Spice Hub Kitchen + Basic Rider Details Only)

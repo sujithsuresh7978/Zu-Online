@@ -1,0 +1,38 @@
+# Changelog — zu online
+
+All notable daily updates, new features, UI improvements, and version releases for **zu online** are documented here.
+
+---
+
+## [v1.2.0] — 2026-12-05
+### Performance & Optimization
+- **Route-Based Code Splitting:** Implemented `React.lazy` & `Suspense` in `src/App.jsx` to lazily split `CustomerApp` (`/`) and `AdminApp` (`/staff`), plus vendor chunk splitting (`react-vendor`, `icons`) in `vite.config.js` so initial customer loads stay ultra-fast.
+- **Dead Code Cleanup:** Removed deprecated duplicate `FoodCategoriesSection.jsx`.
+
+### Modern Sky-Blue UI & First-Page Anime Splash
+- **Anime Superhero Launch Screen:** Upgraded `SplashScreen.jsx` with a Sky-Speed anime hero flight illustration, billowing gradient cape, sonic shockwave rings, manga speed streaks, and floating clouds.
+- **Modern Glass & Card Polish:** Enhanced Sky-Blue elevation, crisp loader states, and uniform dark/light card styling.
+
+### Documentation & GitHub Portfolio Readiness
+- Added `CHANGELOG.md` and upgraded `README.md` with architecture diagrams, RBAC role details, feature highlights, and setup steps.
+
+---
+
+## [v1.1.0] — 2026-12-05
+### Admin Panel — Category Manager & Granular RBAC
+- **Dedicated `Category` Section (`CategoryManagerSection.jsx`):** Separated Categories from Vendor Management. Admins can create Food Categories with silent active time windows (`startTime` / `endTime`), quickly add/remove Subcategories, and manage App Service Categories.
+- **Granular Sub-Permissions (`EmployeesSection.jsx`, `storage.js`):** Staff permissions now expand per module into fine-grained sub-permissions (instead of opening entire sections at once), with support for editing existing staff access.
+- **Shop-Scoped Employee Access:** Added `assignedShopIds` so specific employees only view and manage Orders, Vendors, and Menu items for their assigned shop(s).
+- **Delivery Boy Details-Only Mode (`DeliveryBoysSection.jsx`):** Staff granted only `Basic Details Only` see rider contact, vehicle, and zone while hiding Working Time / Duty toggles, Add Rider, and DL / ID documents.
+
+### Customer Food Experience
+- **Silent Time-Based Category Auto-Sorting (`FoodPage.jsx`):** Removed clutter labels (`Active Now`, time badges) from customer Food Category chips while silently keeping active time-window categories first on the left and expired breakfast/morning windows last on the right.
+- **Stock & Closed-Shop Filtering:** Unavailable items (`isAvailable === false`) and closed restaurants are automatically hidden from active food feeds.
+
+---
+
+## [v1.0.0] — 2026-12-05
+### Initial Release & Layered Architecture
+- **3-Layer Architecture:** Organized codebase cleanly into `src/customer-website/`, `src/admin-panel/`, and `src/shared/`.
+- **Customer Super App (`/`):** Superman Splash auto-home skip-login for returning users, OTP Auth, Auto Location detection, Sky-Blue Hero & Offer Carousel, Food & Shop Menus (`€2 Deals`, Special Mentions), Cart, Coupons, GST/Fee Billing Engine, Wallet & Refunds, Support Tickets, Reviews, and Dark/Light/System Theme modes.
+- **Office Admin Portal (`/staff`):** Split-screen Staff Login, All Orders Management (5-color status pipeline, CSV Export, Print/Share Invoice, 3-Party Direct Call & In-App Chat, COD vs Online Paid item replacement rules), COD Settlement View, Restaurant & Rider Onboarding, Zone Radius, and Employee Working Time logs.

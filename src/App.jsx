@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
-import CustomerApp from './customer-website/CustomerApp';
-import AdminApp from './admin-panel/AdminApp';
+
+const CustomerApp = lazy(() => import('./customer-website/CustomerApp'));
+const AdminApp = lazy(() => import('./admin-panel/AdminApp'));
 import {
   clearStaffSession,
   clearUser,
@@ -556,7 +557,8 @@ function AppCoordinator() {
   // Layer 2: Admin Panel Portal (/staff)
   if (pathname.startsWith('/staff')) {
     return (
-      <AdminApp
+      <Suspense fallback={<div className="route-loader">Loading zu online Staff Portal...</div>}>
+        <AdminApp
         staffSession={staffSession}
         employees={employees}
         empWorkLogs={empWorkLogs}
@@ -606,12 +608,14 @@ function AppCoordinator() {
         pushNotifications={pushNotifications}
         onSendPushNotification={handleSendPushNotification}
       />
+      </Suspense>
     );
   }
 
   // Layer 1: Customer Website (/)
   return (
-    <CustomerApp
+    <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>
+      <CustomerApp
       user={user}
       showSplash={showSplash}
       onFinishSplash={() => setShowSplash(false)}
@@ -652,6 +656,7 @@ function AppCoordinator() {
       onAddSupportTicket={handleAddSupportTicket}
       onAddReview={handleAddReview}
     />
+    </Suspense>
   );
 }
 
