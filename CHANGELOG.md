@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.5.0] — 2026-12-06
+### Pure Food Zomato Home, Category Products First & Right-Side Scroll Buttons
+- **Pure Food Home Feed (`HomePage.jsx`):** Removed non-food service pills (`Grocery`, `Pharmacy`, `Carwash`, `Taxi`, `Jobs`, etc.) from the Food Home feed and removed `Clear` / `Full Food Menu` clutter links from `"Inspiration for your order"`.
+- **Sample Categories & Dishes (`initialData.js`, `storage.js`):** Added `Porotta`, `Chapati`, `Evening Special` (`15:30–19:00`), and `Night Special` (`19:00–23:59`) categories along with matching sample dishes across open restaurants.
+- **Category Click -> Products First with Direct Shop Add-to-Cart (`CategoryProductList.jsx`):** Clicking `Biryani`, `Porotta`, `Mandhi`, or any category on Home now immediately lists all matching dishes first (each showing its exact Shop Name link and direct shop-bound `+ Add` / Qty button).
+- **Right-Side Circular `>` Scroll Buttons:** Added Zomato-style circular right-scroll arrow controls on both `"Inspiration for your order"` and `"Top brands for you"` horizontal strips.
+
+---
+
 ## [v1.4.0] — 2026-12-05
 ### Classic Standard Zomato-Style Home Page & Code Optimization
 - **Classic Home Redesign (`HomePage.jsx`):** Replaced oversized home promo hero with a sleek Sky-Blue + Royal-Blue search header, top-mounted Super App service categories strip, classic filter pills (`All`, `Free Delivery`, `Rating 4.6+`, `Top Offers`, `Nearest`), circular Food Categories (`Inspiration for your order`), **"Top brands for you"** circular strip (`TopBrandsStrip.jsx`), and Delivery Restaurants grid.

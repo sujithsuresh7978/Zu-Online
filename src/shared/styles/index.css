@@ -4038,7 +4038,42 @@ select {
   display: flex;
   gap: 22px;
   overflow-x: auto;
-  padding: 6px 4px 12px;
+  padding: 6px 40px 12px 4px;
+}
+
+.z-scroll-row-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.z-scroll-row-wrap .fcat-strip {
+  padding-right: 44px;
+}
+
+.z-scroll-arrow-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--slate-200);
+  background: var(--surface);
+  color: var(--slate-900);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 6;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.z-scroll-arrow-btn:hover {
+  transform: translateY(-50%) scale(1.06);
+  border-color: var(--sky-500);
+  color: var(--sky-600);
 }
 
 .z-brand-circle-card {

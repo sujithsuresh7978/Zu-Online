@@ -108,6 +108,9 @@ export default function CustomerApp({
               shops={shops}
               foodCategories={foodCategories}
               foodItems={foodItems}
+              cart={cart}
+              onAddToCart={onAddToCart}
+              onRemoveFromCart={onRemoveFromCart}
             />
           }
         />

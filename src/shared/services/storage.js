@@ -278,7 +278,16 @@ export function saveFoodItems(items) {
 export function getSavedFoodCategories() {
   const saved = safeRead(KEYS.FOOD_CATEGORIES, null);
   if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_FOOD_CATEGORIES;
-  return saved;
+  const merged = saved.map((c) => {
+    const def = DEFAULT_FOOD_CATEGORIES.find((d) => d.id === c.id);
+    return def ? { ...def, ...c, image: c.image || def.image } : c;
+  });
+  DEFAULT_FOOD_CATEGORIES.forEach((def) => {
+    if (!merged.some((c) => c.id === def.id)) {
+      merged.push(def);
+    }
+  });
+  return merged;
 }
 
 export function saveFoodCategories(foodCategories) {
