@@ -1,0 +1,1181 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Shield,
+  LayoutDashboard,
+  Banknote,
+  AlertCircle,
+  ShoppingBag,
+  Bell,
+  Bike,
+  Store,
+  UtensilsCrossed,
+  Map as MapIcon,
+  Wallet,
+  Users,
+  UserCheck,
+  FileText,
+  PlusCircle,
+  Trash2,
+  KeyRound,
+  PhoneCall,
+  ChevronRight,
+  ChevronLeft,
+  Send,
+  Eye,
+  EyeOff,
+  RefreshCw,
+} from 'lucide-react';
+import { AVAILABLE_PERMISSIONS } from '../utils/storage';
+import { cropImageTo500x500 } from '../utils/imageCrop';
+import OrdersSection from '../components/admin/OrdersSection';
+import CodSettlementSection from '../components/admin/CodSettlementSection';
+import RestaurantsSection from '../components/admin/RestaurantsSection';
+import DeliveryBoysSection from '../components/admin/DeliveryBoysSection';
+import EmployeesSection from '../components/admin/EmployeesSection';
+import CustomerProfileModal from '../components/admin/CustomerProfileModal';
+
+const ADMIN_NAV = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'cod', label: 'Cash On Delivery', icon: Banknote },
+  { id: 'unassigned', label: 'Unassigned Orders', icon: AlertCircle },
+  { id: 'orders', label: 'Orders', icon: ShoppingBag },
+  { id: 'push', label: 'Push Notification', icon: Bell },
+  { id: 'delivery', label: 'Delivery Boy', icon: Bike },
+  { id: 'restaurant', label: 'Vendor & Category', icon: Store },
+  { id: 'food', label: 'Food & Banners', icon: UtensilsCrossed },
+  { id: 'zone', label: 'Zone', icon: MapIcon },
+  { id: 'accounts', label: 'Settlements', icon: Wallet },
+  { id: 'employees', label: 'Employees', icon: Users },
+  { id: 'customers', label: 'Customers', icon: UserCheck },
+  { id: 'terms', label: 'Terms', icon: FileText },
+];
+
+function generateVerifyCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < 5; i += 1) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export default function StaffPortalPage({
+  staffSession,
+  employees,
+  empWorkLogs,
+  onStaffLogin,
+  onStaffLogout,
+  onAddEmployee,
+  onDeleteEmployee,
+  orders,
+  onUpdateOrder,
+  onMarkCodReceived,
+  onSendCustomerMessage,
+  onSendOrderChat,
+  shops,
+  onToggleShopOpen,
+  onAddShop,
+  categories,
+  onAddCategory,
+  onToggleCategory,
+  foodItems,
+  onAddFoodItem,
+  onUpdateFoodImage,
+  banners,
+  onAddBanner,
+  onDeleteBanner,
+  deliveryBoys,
+  onAddDeliveryBoy,
+  onToggleRiderDuty,
+  zones,
+  onAddZone,
+  onToggleZone,
+  onUpdateZoneRadius,
+  supportTickets,
+  reviews,
+  currentCustomer,
+  customersDirectory,
+  onAdminAddWallet,
+  onAdminRefund,
+  terms,
+  onAddTerm,
+  onUpdateTerm,
+  onDeleteTerm,
+  pushNotifications,
+  onSendPushNotification,
+}) {
+  const [searchParams] = useSearchParams();
+  const [empIdInput, setEmpIdInput] = useState(searchParams.get('emp') || '');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [verifyCode, setVerifyCode] = useState(() => generateVerifyCode());
+  const [verifyInput, setVerifyInput] = useState('');
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState('');
+  const [subTab, setSubTab] = useState('default');
+  const [selectedVertical, setSelectedVertical] = useState('food');
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+
+  // Push Notification Form
+  const [pushTarget, setPushTarget] = useState('All Customers');
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
+
+  // Food & Banner Forms
+  const [tag, setTag] = useState('Company Offer');
+  const [offerSource, setOfferSource] = useState('Company Offer');
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [placement, setPlacement] = useState('food-top');
+  const [imageUrl, setImageUrl] = useState('');
+
+  const [foodName, setFoodName] = useState('');
+  const [foodShopId, setFoodShopId] = useState(shops[0]?.id || '');
+  const [foodPrice, setFoodPrice] = useState('');
+  const [foodEmoji, setFoodEmoji] = useState('🍽️');
+  const [foodTwoEuro, setFoodTwoEuro] = useState(false);
+  const [foodImage500, setFoodImage500] = useState('');
+  const [croppingFood, setCroppingFood] = useState(false);
+
+  // Terms Form
+  const [termCatId, setTermCatId] = useState('general');
+  const [termTitle, setTermTitle] = useState('');
+  const [termContent, setTermContent] = useState('');
+  const [editingTermId, setEditingTermId] = useState('');
+
+  // Zone Form
+  const [zoneName, setZoneName] = useState('');
+  const [zoneFee, setZoneFee] = useState('2.5');
+  const [zoneRadius, setZoneRadius] = useState('5');
+
+  const currentEmployee = staffSession
+    ? employees.find((e) => e.id === staffSession.id) || staffSession
+    : null;
+
+  const perms = currentEmployee
+    ? currentEmployee.isSuperAdmin
+      ? AVAILABLE_PERMISSIONS.map((p) => p.id)
+      : currentEmployee.permissions || []
+    : [];
+
+  useEffect(() => {
+    if (currentEmployee && perms.length > 0) {
+      if (!activeTab || !perms.includes(activeTab)) {
+        setActiveTab(perms.includes('cod') ? 'cod' : perms[0]);
+        setSubTab('default');
+      }
+    }
+  }, [currentEmployee, perms, activeTab]);
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    setLoginError('');
+
+    if (verifyInput.trim() !== verifyCode) {
+      setLoginError('Verification code does not match. Please check and try again.');
+      return;
+    }
+
+    const identifier = empIdInput.trim();
+    const matched = employees.find(
+      (emp) =>
+        (emp.id.toUpperCase() === identifier.toUpperCase() ||
+          (emp.email && emp.email.toLowerCase() === identifier.toLowerCase())) &&
+        emp.password === passwordInput
+    );
+    if (!matched) {
+      setLoginError('Invalid Employee ID / Email or Password.');
+      return;
+    }
+    onStaffLogin(matched);
+    setPasswordInput('');
+    setVerifyInput('');
+  };
+
+  const handleImageFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setImageUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  if (!currentEmployee) {
+    return (
+      <div className="split-login-shell">
+        {/* Left Half: Desk Background + Brand Slogan (Sky Blue Accent) */}
+        <div className="split-login-left">
+          <div className="split-login-overlay" />
+          <div className="split-login-brand-block">
+            <div className="split-brand-square">zu</div>
+            <h2 className="split-slogan-line">Your</h2>
+            <h2 className="split-slogan-line">All Service</h2>
+            <h2 className="split-slogan-accent">In one field....</h2>
+          </div>
+        </div>
+
+        {/* Right Half: White Sign-In Form Panel */}
+        <div className="split-login-right">
+          <div className="split-version-tag">Software Version : v1.0.0</div>
+
+          <div className="split-form-box">
+            <h1 className="split-form-title">Admin & Staff Signin</h1>
+            <p className="split-form-sub">Welcome back, login to your panel.</p>
+
+            <form onSubmit={handleLoginSubmit} style={{ marginTop: 26 }}>
+              <div className="form-group">
+                <label className="form-label">Employee ID or Email</label>
+                <input
+                  type="text"
+                  className="form-input split-input"
+                  placeholder="e.g. SUJITH or sujith@zuonline.com"
+                  value={empIdInput}
+                  onChange={(e) => setEmpIdInput(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Password</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input split-input"
+                    style={{ paddingRight: 42 }}
+                    placeholder="Enter password"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="split-eye-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, fontSize: 13 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#475569', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                  />
+                  Remember me
+                </label>
+
+                <button
+                  type="button"
+                  className="link-btn"
+                  style={{ fontSize: 13, fontWeight: 600, textDecoration: 'none' }}
+                  onClick={() => setShowForgotHelp(!showForgotHelp)}
+                >
+                  Forget Password?
+                </button>
+              </div>
+
+              {showForgotHelp && (
+                <div className="otp-demo-box" style={{ marginBottom: 14 }}>
+                  Contact Super Admin (<b>SUJITH</b>) to reset your Employee password from the <b>Employees</b> tab.
+                </div>
+              )}
+
+              {/* Verification Code Row (Matching Screenshot) */}
+              <div className="split-verify-row">
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter verification code"
+                  value={verifyInput}
+                  onChange={(e) => setVerifyInput(e.target.value)}
+                  required
+                />
+
+                <div className="split-code-box" aria-label="Verification code">
+                  <svg width="108" height="36" viewBox="0 0 108 36">
+                    <path d="M5 24 Q 40 8, 102 22" stroke="#38bdf8" strokeWidth="1.5" fill="none" opacity="0.65" />
+                    <path d="M8 12 Q 55 30, 98 14" stroke="#7dd3fc" strokeWidth="1.2" fill="none" opacity="0.55" />
+                    <text
+                      x="54"
+                      y="25"
+                      textAnchor="middle"
+                      fill="#bae6fd"
+                      fontSize="20"
+                      fontWeight="800"
+                      fontFamily="monospace"
+                      letterSpacing="3"
+                    >
+                      {verifyCode}
+                    </text>
+                  </svg>
+                </div>
+
+                <button
+                  type="button"
+                  className="nav-btn"
+                  style={{ padding: '9px' }}
+                  title="Refresh code"
+                  onClick={() => {
+                    setVerifyCode(generateVerifyCode());
+                    setVerifyInput('');
+                  }}
+                >
+                  <RefreshCw size={15} />
+                </button>
+              </div>
+
+              {loginError && <p className="error-text" style={{ marginTop: 10 }}>{loginError}</p>}
+
+              <button type="submit" className="split-login-btn">
+                Login
+              </button>
+            </form>
+
+            <div className="otp-demo-box" style={{ marginTop: 18, marginBottom: 0, fontSize: 12 }}>
+              <div><b>Super Admin:</b> <code>SUJITH</code> / <code>sujith@zuonline.com</code> • Pass: <code>admin123</code></div>
+              <div style={{ marginTop: 3 }}><b>Sample Staff:</b> <code>EMP101</code> / <code>staff@zuonline.com</code> • Pass: <code>staff123</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const buildCustomerList = () => {
+    const map = new Map();
+    customersDirectory.forEach((c) => {
+      map.set(c.contact || c.phone || c.name, { ...c });
+    });
+    if (currentCustomer) {
+      const key = currentCustomer.contact || currentCustomer.phone || currentCustomer.name;
+      map.set(key, {
+        ...(map.get(key) || {}),
+        contact: currentCustomer.contact,
+        name: currentCustomer.name || 'Customer',
+        phone: currentCustomer.phone || currentCustomer.contact,
+        email: currentCustomer.email || '',
+        avatar: currentCustomer.avatar || '',
+        walletBalance: currentCustomer.walletBalance ?? 0,
+      });
+    }
+    orders.forEach((o) => {
+      const key = o.customer || o.customerPhone || o.customerName;
+      if (!map.has(key)) {
+        map.set(key, {
+          contact: o.customer || o.customerPhone,
+          name: o.customerName || 'Customer',
+          phone: o.customerPhone || o.customer || '',
+          email: o.customerEmail || '',
+          location: o.location || '',
+          walletBalance: 0,
+        });
+      } else {
+        const existing = map.get(key);
+        if (!existing.location && o.location) existing.location = o.location;
+      }
+    });
+    return Array.from(map.values());
+  };
+
+  const customersList = buildCustomerList();
+
+  const openCustomerFromOrder = (ord) => {
+    const key = ord.customer || ord.customerPhone || ord.customerName;
+    const matched =
+      customersList.find(
+        (c) => c.contact === key || c.phone === ord.customerPhone || c.name === ord.customerName
+      ) || {
+        contact: ord.customer || ord.customerPhone,
+        name: ord.customerName || 'Customer',
+        phone: ord.customerPhone || ord.customer || '',
+        email: ord.customerEmail || '',
+        location: ord.location || '',
+        walletBalance: 0,
+      };
+    setSelectedCustomer(matched);
+  };
+
+  const unassignedOrders = orders.filter(
+    (o) => !o.deliveryBoyId && !['Delivered', 'Cancelled'].includes(o.status)
+  );
+  const codPendingAmount = orders
+    .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD') && !o.codReceivedDate)
+    .reduce((s, o) => s + Number(o.total || 0), 0);
+
+  const totalRevenue = orders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const totalGst = orders.reduce((s, o) => s + Number(o.gst || 0), 0);
+  const totalPlatformFees = orders.reduce((s, o) => s + Number(o.platformFee || 0), 0);
+  const totalDeliveryFees = orders.reduce((s, o) => s + Number(o.deliveryFee || 0), 0);
+  const codTotal = orders
+    .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD'))
+    .reduce((s, o) => s + Number(o.total || 0), 0);
+  const onlineTotal = totalRevenue - codTotal;
+
+  const activeModalCustomer = selectedCustomer
+    ? customersList.find(
+        (c) =>
+          (c.contact && c.contact === selectedCustomer.contact) ||
+          (c.phone && c.phone === selectedCustomer.phone) ||
+          c.name === selectedCustomer.name
+      ) || selectedCustomer
+    : null;
+
+  return (
+    <div className="sb-admin-shell">
+      {/* Left Sky/Corporate Blue Sidebar (Screenshot Model) */}
+      <aside className={`sb-sidebar ${sidebarExpanded ? 'expanded' : ''}`}>
+        <div className="sb-sidebar-brand">
+          <div className="sb-brand-circle">zu</div>
+          {sidebarExpanded && <span style={{ fontWeight: 800, fontSize: 15 }}>zu online</span>}
+        </div>
+
+        <nav className="sb-nav-list">
+          {ADMIN_NAV.filter((item) => perms.includes(item.id)).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`sb-nav-item ${activeTab === item.id ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setSubTab('default');
+                }}
+                title={item.label}
+              >
+                <Icon size={18} />
+                <span className="sb-nav-label">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <button
+          type="button"
+          className="sb-collapse-btn"
+          onClick={() => setSidebarExpanded(!sidebarExpanded)}
+          title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
+        >
+          {sidebarExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+        </button>
+      </aside>
+
+      {/* Main Right Panel */}
+      <div className="sb-main-wrapper">
+        {/* Clean White Topbar with Category Switcher & Logout (Matching Screenshot) */}
+        <header className="sb-topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>
+              {currentEmployee.name} ({currentEmployee.id})
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label htmlFor="admin-category-select" style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>
+                Category:
+              </label>
+              <select
+                id="admin-category-select"
+                className="form-input"
+                style={{ width: 'auto', padding: '5px 10px', fontSize: 12, fontWeight: 700 }}
+                value={selectedVertical}
+                onChange={(e) => setSelectedVertical(e.target.value)}
+              >
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.icon} {cat.name}
+                  </option>
+                ))}
+                <option value="all">All</option>
+              </select>
+            </div>
+
+            <button type="button" className="sb-logout-link" onClick={onStaffLogout}>
+              Logout
+            </button>
+          </div>
+        </header>
+
+        <main className="sb-content-area">
+          {/* 1. DASHBOARD */}
+          {activeTab === 'dashboard' && (
+            <div>
+              <h1 className="sb-page-heading">Dashboard</h1>
+              <div className="categories-grid">
+                <div className="sb-kpi-card" onClick={() => setActiveTab('orders')}>
+                  <div className="sb-kpi-label">Total Orders</div>
+                  <div className="sb-kpi-value">{orders.length}</div>
+                </div>
+                <div className="sb-kpi-card" onClick={() => setActiveTab('unassigned')}>
+                  <div className="sb-kpi-label">Unassigned Orders</div>
+                  <div className="sb-kpi-value" style={{ color: '#ef4444' }}>{unassignedOrders.length}</div>
+                </div>
+                <div className="sb-kpi-card" onClick={() => setActiveTab('cod')}>
+                  <div className="sb-kpi-label">COD Pending Receive</div>
+                  <div className="sb-kpi-value" style={{ color: '#f59e0b' }}>€{codPendingAmount.toFixed(2)}</div>
+                </div>
+                <div className="sb-kpi-card" onClick={() => setActiveTab('accounts')}>
+                  <div className="sb-kpi-label">Total Revenue</div>
+                  <div className="sb-kpi-value" style={{ color: '#10b981' }}>€{totalRevenue.toFixed(2)}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. CASH ON DELIVERY VIEW (Exact Reference Table!) */}
+          {activeTab === 'cod' && (
+            <CodSettlementSection
+              orders={orders}
+              currentEmployee={currentEmployee}
+              onMarkCodReceived={onMarkCodReceived}
+            />
+          )}
+
+          {/* 3. UNASSIGNED ORDERS */}
+          {activeTab === 'unassigned' && (
+            <OrdersSection
+              orders={unassignedOrders}
+              shops={shops}
+              foodItems={foodItems}
+              deliveryBoys={deliveryBoys}
+              selectedVertical={selectedVertical}
+              onUpdateOrder={onUpdateOrder}
+              onSendOrderChat={onSendOrderChat}
+              onSelectCustomerFromOrder={openCustomerFromOrder}
+              headingTitle="Unassigned Orders"
+            />
+          )}
+
+          {/* 4. ALL ORDERS */}
+          {activeTab === 'orders' && (
+            <OrdersSection
+              orders={orders}
+              shops={shops}
+              foodItems={foodItems}
+              deliveryBoys={deliveryBoys}
+              selectedVertical={selectedVertical}
+              onUpdateOrder={onUpdateOrder}
+              onSendOrderChat={onSendOrderChat}
+              onSelectCustomerFromOrder={openCustomerFromOrder}
+              headingTitle="All Orders"
+            />
+          )}
+
+          {/* 5. PUSH NOTIFICATION */}
+          {activeTab === 'push' && (
+            <div>
+              <h1 className="sb-page-heading">Push Notification</h1>
+              <div className="admin-grid" style={{ marginTop: 0 }}>
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12 }}>Send Notification</h3>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!pushTitle.trim() || !pushBody.trim()) return;
+                      onSendPushNotification({
+                        id: `PUSH-${Date.now()}`,
+                        target: pushTarget,
+                        title: pushTitle.trim(),
+                        body: pushBody.trim(),
+                        sentBy: currentEmployee.name,
+                        sentAt: new Date().toISOString(),
+                      });
+                      setPushTitle('');
+                      setPushBody('');
+                    }}
+                  >
+                    <div className="form-group">
+                      <label className="form-label">Target Audience</label>
+                      <select className="form-input" value={pushTarget} onChange={(e) => setPushTarget(e.target.value)}>
+                        <option value="All Customers">All Customers</option>
+                        <option value="All Delivery Boys">All Delivery Boys</option>
+                        <option value="All Vendors">All Vendors / Restaurants</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Title *</label>
+                      <input type="text" className="form-input" placeholder="e.g. Flash 50% OFF Today!" value={pushTitle} onChange={(e) => setPushTitle(e.target.value)} required />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Message *</label>
+                      <textarea rows={3} className="form-input" placeholder="Write push alert message..." value={pushBody} onChange={(e) => setPushBody(e.target.value)} required />
+                    </div>
+                    <button type="submit" className="btn-primary">
+                      <Send size={15} /> Send Push Notification
+                    </button>
+                  </form>
+                </div>
+
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12 }}>Sent Notifications ({pushNotifications.length})</h3>
+                  {pushNotifications.length === 0 ? (
+                    <p className="section-subtitle">No push alerts sent yet.</p>
+                  ) : (
+                    pushNotifications.map((n) => (
+                      <div key={n.id} className="banner-list-item">
+                        <div>
+                          <b>{n.title}</b> <span className="perm-badge">{n.target}</span>
+                          <div style={{ fontSize: 13 }}>{n.body}</div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                            Sent by {n.sentBy} • {new Date(n.sentAt).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. DELIVERY BOYS */}
+          {activeTab === 'delivery' && (
+            <DeliveryBoysSection
+              deliveryBoys={deliveryBoys}
+              zones={zones}
+              onAddDeliveryBoy={onAddDeliveryBoy}
+              onToggleRiderDuty={onToggleRiderDuty}
+            />
+          )}
+
+          {/* 7. VENDOR / RESTAURANT & CATEGORIES */}
+          {activeTab === 'restaurant' && (
+            <RestaurantsSection
+              shops={shops}
+              zones={zones}
+              categories={categories}
+              selectedVertical={selectedVertical}
+              onToggleShopOpen={onToggleShopOpen}
+              onAddShop={onAddShop}
+              onAddCategory={onAddCategory}
+              onToggleCategory={onToggleCategory}
+            />
+          )}
+
+          {/* 8. FOOD & BANNERS */}
+          {activeTab === 'food' && (
+            <div>
+              <h1 className="sb-page-heading">Food Menu & Offer Banners</h1>
+              <div className="subtab-bar">
+                {[
+                  { id: 'default', label: `Menu Items (${foodItems.length})` },
+                  { id: 'add_food', label: 'Add Food Item' },
+                  { id: 'banners', label: `Banners & Offers (${banners.length})` },
+                ].map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    className={`nav-btn ${subTab === st.id ? 'active' : ''}`}
+                    onClick={() => setSubTab(st.id)}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              {subTab === 'default' && (
+                <div className="panel-card">
+                  {foodItems.map((item) => (
+                    <div key={item.id} className="banner-list-item">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        {item.image ? (
+                          <img src={item.image} alt={item.name} className="banner-preview-thumb" style={{ width: 52, height: 52 }} />
+                        ) : (
+                          <span style={{ fontSize: 28 }}>{item.emoji}</span>
+                        )}
+                        <div>
+                          <b>{item.name}</b> — €{Number(item.price).toFixed(2)}
+                          <div style={{ fontSize: 12, color: '#64748b' }}>
+                            {item.restaurant} {item.isTwoEuro ? '• €2 Deal' : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
+                          Upload 500×500
+                          <input
+                            type="file"
+                            accept="image/*"
+                            style={{ display: 'none' }}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const cropped = await cropImageTo500x500(file);
+                              onUpdateFoodImage(item.id, cropped);
+                            }}
+                          />
+                        </label>
+                        <span className="status-badge open">{item.category}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {subTab === 'add_food' && (
+                <div className="panel-card" style={{ maxWidth: 520 }}>
+                  <h3 style={{ marginBottom: 12 }}>Add Food Item (Auto 500×500 Image Crop)</h3>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!foodName.trim() || !foodPrice) return;
+                      const shop = shops.find((s) => s.id === foodShopId) || shops[0];
+                      onAddFoodItem({
+                        id: `f-${Date.now()}`,
+                        shopId: shop.id,
+                        name: foodName.trim(),
+                        restaurant: shop.name,
+                        category: foodTwoEuro ? '€2 Foods' : 'Specials',
+                        price: Number(foodPrice),
+                        originalPrice: Number(foodPrice) + 1.5,
+                        isTopOffer: true,
+                        isTwoEuro: foodTwoEuro || Number(foodPrice) <= 2,
+                        rating: 4.8,
+                        time: shop.time,
+                        emoji: foodEmoji || '🍽️',
+                        image: foodImage500,
+                      });
+                      setFoodName('');
+                      setFoodPrice('');
+                      setFoodImage500('');
+                      setSubTab('default');
+                    }}
+                  >
+                    <div className="form-group">
+                      <label className="form-label">Food Photo (Automatically cropped to 500×500 px)</label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setCroppingFood(true);
+                          try {
+                            const cropped = await cropImageTo500x500(file);
+                            setFoodImage500(cropped);
+                          } finally {
+                            setCroppingFood(false);
+                          }
+                        }}
+                        style={{ fontSize: 13 }}
+                      />
+                      {croppingFood && <div style={{ fontSize: 12, color: '#0284c7', marginTop: 6 }}>Cropping to 500×500...</div>}
+                      {foodImage500 && (
+                        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <img src={foodImage500} alt="500x500 preview" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover', border: '2px solid #0ea5e9' }} />
+                          <span className="status-badge open">Cropped 500×500 px ✓</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Shop</label>
+                      <select className="form-input" value={foodShopId} onChange={(e) => setFoodShopId(e.target.value)}>
+                        {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Food Name *</label>
+                      <input type="text" className="form-input" value={foodName} onChange={(e) => setFoodName(e.target.value)} required />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
+                      <div className="form-group">
+                        <label className="form-label">Price (€) *</label>
+                        <input type="number" step="0.5" min="1" className="form-input" value={foodPrice} onChange={(e) => setFoodPrice(e.target.value)} required />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Emoji</label>
+                        <input type="text" className="form-input" value={foodEmoji} onChange={(e) => setFoodEmoji(e.target.value)} />
+                      </div>
+                    </div>
+                    <label className="perm-check" style={{ marginBottom: 14 }}>
+                      <input type="checkbox" checked={foodTwoEuro} onChange={(e) => setFoodTwoEuro(e.target.checked)} />
+                      Show in €2 Foods & Top Offers
+                    </label>
+                    <button type="submit" className="btn-primary">Add Food Item</button>
+                  </form>
+                </div>
+              )}
+
+              {subTab === 'banners' && (
+                <div className="admin-grid" style={{ marginTop: 0 }}>
+                  <div className="panel-card">
+                    <h3 style={{ marginBottom: 12 }}>Publish Shop / Company Offer Banner</h3>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!title.trim()) return;
+                        onAddBanner({
+                          id: `banner-${Date.now()}`,
+                          tag: tag.trim() || 'Offer',
+                          offerSource,
+                          title: title.trim(),
+                          subtitle: subtitle.trim(),
+                          placement,
+                          imageUrl: imageUrl.trim(),
+                        });
+                        setTitle('');
+                        setSubtitle('');
+                        setImageUrl('');
+                      }}
+                    >
+                      <div className="form-group">
+                        <label className="form-label">Offer Type</label>
+                        <select className="form-input" value={offerSource} onChange={(e) => setOfferSource(e.target.value)}>
+                          <option value="Company Offer">Company Offer</option>
+                          <option value="Shop Offer">Shop Offer</option>
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Tag</label>
+                        <input type="text" className="form-input" value={tag} onChange={(e) => setTag(e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Banner Title *</label>
+                        <input type="text" className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Subtitle</label>
+                        <input type="text" className="form-input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Placement</label>
+                        <select className="form-input" value={placement} onChange={(e) => setPlacement(e.target.value)}>
+                          <option value="food-top">Food Page — Top Carousel</option>
+                          <option value="food-mid">Food Page — Mid-Feed Banner</option>
+                          <option value="home">Home (Categories) Only</option>
+                          <option value="all">All Pages</option>
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Image URL or Upload</label>
+                        <input type="url" className="form-input" placeholder="https://..." value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} style={{ marginBottom: 8 }} />
+                        <input type="file" accept="image/*" onChange={handleImageFile} style={{ fontSize: 13 }} />
+                      </div>
+                      <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                        <PlusCircle size={16} /> Publish Banner
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="panel-card">
+                    <h3 style={{ marginBottom: 12 }}>Active Banners</h3>
+                    {banners.map((b) => (
+                      <div key={b.id} className="banner-list-item">
+                        <div>
+                          <b>{b.title}</b>
+                          <div style={{ fontSize: 12, color: '#64748b' }}>
+                            {b.offerSource || b.tag} • Placement: <b>{b.placement}</b>
+                          </div>
+                        </div>
+                        <button type="button" className="danger-btn" onClick={() => onDeleteBanner(b.id)}>
+                          <Trash2 size={13} /> Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 9. ZONE */}
+          {activeTab === 'zone' && (
+            <div>
+              <h1 className="sb-page-heading">Delivery Zones & Radius</h1>
+              <div className="subtab-bar">
+                <button type="button" className={`nav-btn ${subTab === 'default' ? 'active' : ''}`} onClick={() => setSubTab('default')}>
+                  All Zones ({zones.length})
+                </button>
+                <button type="button" className={`nav-btn ${subTab === 'add' ? 'active' : ''}`} onClick={() => setSubTab('add')}>
+                  Add Zone
+                </button>
+              </div>
+
+              {subTab === 'default' ? (
+                <div className="panel-card">
+                  {zones.map((z) => (
+                    <div key={z.id} className="banner-list-item" style={{ flexWrap: 'wrap' }}>
+                      <div>
+                        <b>{z.name}</b>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>
+                          Delivery Charge: €{Number(z.deliveryCharge).toFixed(2)} • Radius: <b>{z.radiusKm ?? 5} km</b>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <label style={{ fontSize: 12, fontWeight: 700 }}>
+                          Radius (km):
+                          <input
+                            type="number"
+                            min="1"
+                            max="50"
+                            className="form-input"
+                            style={{ width: 70, padding: '5px 8px', fontSize: 13, marginLeft: 6, display: 'inline-block' }}
+                            value={z.radiusKm ?? 5}
+                            onChange={(e) => onUpdateZoneRadius(z.id, Number(e.target.value || 1))}
+                          />
+                        </label>
+                        <button type="button" className="nav-btn" onClick={() => onToggleZone(z.id)}>
+                          {z.isActive ? 'Active' : 'Disabled'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="panel-card" style={{ maxWidth: 460 }}>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!zoneName.trim()) return;
+                      onAddZone({
+                        id: `z-${Date.now()}`,
+                        name: zoneName.trim(),
+                        deliveryCharge: Number(zoneFee || 2.5),
+                        radiusKm: Number(zoneRadius || 5),
+                        minOrder: 5,
+                        isActive: true,
+                      });
+                      setZoneName('');
+                      setSubTab('default');
+                    }}
+                  >
+                    <div className="form-group">
+                      <label className="form-label">Zone / City Name *</label>
+                      <input type="text" className="form-input" value={zoneName} onChange={(e) => setZoneName(e.target.value)} required />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div className="form-group">
+                        <label className="form-label">Delivery Charge (€)</label>
+                        <input type="number" step="0.5" className="form-input" value={zoneFee} onChange={(e) => setZoneFee(e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Zone Radius (km) *</label>
+                        <input type="number" min="1" max="50" className="form-input" value={zoneRadius} onChange={(e) => setZoneRadius(e.target.value)} required />
+                      </div>
+                    </div>
+                    <button type="submit" className="btn-primary">Add Zone</button>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 10. SETTLEMENTS / ACCOUNTS */}
+          {activeTab === 'accounts' && (
+            <div>
+              <h1 className="sb-page-heading">Settlements & Accounts</h1>
+              <div className="categories-grid" style={{ marginBottom: 18 }}>
+                <div className="sb-kpi-card">
+                  <div className="sb-kpi-label">Total Revenue</div>
+                  <div className="sb-kpi-value" style={{ color: '#0284c7' }}>€{totalRevenue.toFixed(2)}</div>
+                </div>
+                <div className="sb-kpi-card">
+                  <div className="sb-kpi-label">Online Payments</div>
+                  <div className="sb-kpi-value" style={{ color: '#10b981' }}>€{onlineTotal.toFixed(2)}</div>
+                </div>
+                <div className="sb-kpi-card">
+                  <div className="sb-kpi-label">Cash on Delivery</div>
+                  <div className="sb-kpi-value" style={{ color: '#f59e0b' }}>€{codTotal.toFixed(2)}</div>
+                </div>
+                <div className="sb-kpi-card">
+                  <div className="sb-kpi-label">GST / Platform / Delivery</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6 }}>
+                    GST: €{totalGst.toFixed(2)} • Platform: €{totalPlatformFees.toFixed(2)} • Delivery: €{totalDeliveryFees.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 11. EMPLOYEES */}
+          {activeTab === 'employees' && (
+            <EmployeesSection
+              employees={employees}
+              empWorkLogs={empWorkLogs}
+              onAddEmployee={onAddEmployee}
+              onDeleteEmployee={onDeleteEmployee}
+            />
+          )}
+
+          {/* 12. CUSTOMERS */}
+          {activeTab === 'customers' && (
+            <div>
+              <h1 className="sb-page-heading">Customers, Support & Reviews</h1>
+              <div className="subtab-bar">
+                <button type="button" className={`nav-btn ${subTab === 'default' ? 'active' : ''}`} onClick={() => setSubTab('default')}>
+                  Customer Directory ({customersList.length})
+                </button>
+                <button type="button" className={`nav-btn ${subTab === 'support' ? 'active' : ''}`} onClick={() => setSubTab('support')}>
+                  Support Tickets ({supportTickets.length})
+                </button>
+                <button type="button" className={`nav-btn ${subTab === 'reviews' ? 'active' : ''}`} onClick={() => setSubTab('reviews')}>
+                  Reviews ({reviews.length})
+                </button>
+              </div>
+
+              {subTab === 'default' && (
+                <div className="panel-card">
+                  {customersList.map((c, idx) => (
+                    <div key={idx} className="banner-list-item">
+                      <div>
+                        <button type="button" className="link-btn" style={{ fontSize: 15 }} onClick={() => setSelectedCustomer(c)}>
+                          {c.name}
+                        </button>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>
+                          Email: {c.email || '-'} • Wallet: <b>€{Number(c.walletBalance || 0).toFixed(2)}</b>
+                        </div>
+                      </div>
+                      {c.phone && (
+                        <a href={`tel:${c.phone}`} className="nav-btn" style={{ textDecoration: 'none' }}>
+                          <PhoneCall size={14} /> {c.phone}
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {subTab === 'support' && (
+                <div className="panel-card">
+                  {supportTickets.map((t) => (
+                    <div key={t.id} className="banner-list-item">
+                      <div>
+                        <b>{t.subject}</b> — {t.customerName}
+                        <div style={{ fontSize: 13 }}>{t.message}</div>
+                      </div>
+                      <span className="status-badge open">{t.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {subTab === 'reviews' && (
+                <div className="panel-card">
+                  {reviews.map((r) => (
+                    <div key={r.id} className="banner-list-item">
+                      <div>
+                        <b>{r.shopName}</b> ({'★'.repeat(r.rating)}) — {r.customerName}
+                        <div style={{ fontSize: 13 }}>{r.comment}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 13. TERMS & CONDITIONS */}
+          {activeTab === 'terms' && (
+            <div>
+              <h1 className="sb-page-heading">Terms & Conditions</h1>
+              <div className="admin-grid" style={{ marginTop: 0 }}>
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12 }}>
+                    {editingTermId ? 'Edit Terms' : 'Add Category Terms'}
+                  </h3>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!termTitle.trim() || !termContent.trim()) return;
+                      const catObj = categories.find((c) => c.id === termCatId);
+                      const catLabel = termCatId === 'general' ? 'zu online General App Terms' : catObj?.name || termCatId;
+                      if (editingTermId) {
+                        onUpdateTerm(editingTermId, {
+                          categoryId: termCatId,
+                          categoryName: catLabel,
+                          title: termTitle.trim(),
+                          content: termContent.trim(),
+                          updatedAt: new Date().toISOString(),
+                        });
+                        setEditingTermId('');
+                      } else {
+                        onAddTerm({
+                          id: `term-${Date.now()}`,
+                          categoryId: termCatId,
+                          categoryName: catLabel,
+                          title: termTitle.trim(),
+                          content: termContent.trim(),
+                          updatedAt: new Date().toISOString(),
+                        });
+                      }
+                      setTermTitle('');
+                      setTermContent('');
+                    }}
+                  >
+                    <div className="form-group">
+                      <label className="form-label">Category / Application</label>
+                      <select className="form-input" value={termCatId} onChange={(e) => setTermCatId(e.target.value)}>
+                        <option value="general">zu online General App Terms</option>
+                        {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Title *</label>
+                      <input type="text" className="form-input" value={termTitle} onChange={(e) => setTermTitle(e.target.value)} required />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Terms Text *</label>
+                      <textarea rows={4} className="form-input" value={termContent} onChange={(e) => setTermContent(e.target.value)} required />
+                    </div>
+                    <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                      {editingTermId ? 'Save Changes' : '+ Add Terms'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12 }}>Published Terms ({terms.length})</h3>
+                  {terms.map((t) => (
+                    <div key={t.id} className="banner-list-item" style={{ alignItems: 'flex-start' }}>
+                      <div>
+                        <span className="perm-badge" style={{ marginTop: 0 }}>{t.categoryName}</span>
+                        <div style={{ fontWeight: 700, marginTop: 4 }}>{t.title}</div>
+                        <div style={{ fontSize: 13, color: '#475569' }}>{t.content}</div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="nav-btn"
+                          style={{ padding: '5px 10px', fontSize: 12 }}
+                          onClick={() => {
+                            setEditingTermId(t.id);
+                            setTermCatId(t.categoryId || 'general');
+                            setTermTitle(t.title);
+                            setTermContent(t.content);
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button type="button" className="danger-btn" onClick={() => onDeleteTerm(t.id)}>Delete</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <CustomerProfileModal
+        customer={activeModalCustomer}
+        orders={orders}
+        onClose={() => setSelectedCustomer(null)}
+        onAdminAddWallet={onAdminAddWallet}
+        onAdminRefund={onAdminRefund}
+      />
+    </div>
+  );
+}

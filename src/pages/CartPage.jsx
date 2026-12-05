@@ -1,0 +1,367 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Home,
+  ChevronDown,
+  PlusCircle,
+  FileText,
+  Lightbulb,
+  Tag,
+  ChevronRight,
+} from 'lucide-react';
+import { DEFAULT_COUPONS } from '../data/initialData';
+import { calculateBill } from '../utils/billing';
+
+export default function CartPage({
+  savedLocation,
+  shops,
+  foodItems,
+  zones,
+  cart,
+  appliedCoupon,
+  onApplyCoupon,
+  onAddToCart,
+  onRemoveFromCart,
+  tipAmount,
+  onChangeTip,
+  restaurantNote,
+  onChangeRestaurantNote,
+  deliveryNote,
+  onChangeDeliveryNote,
+}) {
+  const navigate = useNavigate();
+  const [bottomTab, setBottomTab] = useState('tip'); // 'tip' | 'instructions'
+  const [showCouponModal, setShowCouponModal] = useState(false);
+  const [customCoupon, setCustomCoupon] = useState(appliedCoupon || '');
+  const [customTipOpen, setCustomTipOpen] = useState(false);
+
+  const cartItemsList = Object.entries(cart)
+    .map(([id, qty]) => {
+      const product = foodItems.find((item) => item.id === id);
+      return product ? { ...product, qty } : null;
+    })
+    .filter(Boolean);
+
+  const bill = calculateBill(
+    cartItemsList,
+    shops,
+    zones,
+    savedLocation?.label,
+    appliedCoupon,
+    tipAmount,
+    0
+  );
+
+  const shop = bill.primaryShop;
+  const featuredCoupon = DEFAULT_COUPONS[0]; // ZU50
+
+  if (cartItemsList.length === 0) {
+    return (
+      <main className="app-container" style={{ maxWidth: 680, paddingTop: 24, paddingBottom: 95 }}>
+        <Link to="/food" className="nav-btn" style={{ display: 'inline-flex', marginBottom: 16 }}>
+          <ArrowLeft size={15} /> Back to Food
+        </Link>
+        <div className="panel-card" style={{ textAlign: 'center', padding: 36 }}>
+          <h2 className="section-title">Your Cart is Empty</h2>
+          <p className="section-subtitle" style={{ marginTop: 6, marginBottom: 18 }}>
+            Add delicious items from our restaurants to see offers & checkout.
+          </p>
+          <Link to="/food" className="btn-primary">
+            Browse Restaurants
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <div style={{ background: '#f8fafc', minHeight: '100vh', paddingBottom: 140 }}>
+      {/* Top App Header (Screenshot 3 style) */}
+      <div className="y-top-backbar">
+        <div className="y-backbar-inner">
+          <button type="button" className="y-icon-back" onClick={() => navigate(-1)} aria-label="Go back">
+            <ArrowLeft size={20} />
+          </button>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>{shop?.name || 'zu Food'}</div>
+            <div style={{ fontSize: 12, color: '#64748b' }}>{shop?.time || '25-35 min'}</div>
+          </div>
+        </div>
+        <div className="y-addr-subbar">
+          <Home size={14} />
+          <span>
+            <b>Home</b> | {savedLocation?.label || 'Set location'}
+          </span>
+          <ChevronDown size={15} style={{ marginLeft: 'auto' }} />
+        </div>
+      </div>
+
+      {/* Mint Savings Strip */}
+      {bill.totalSaved > 0 && (
+        <div className="y-savings-strip">
+          <span>
+            <b>€{bill.totalSaved.toFixed(2)} saved</b> on this order
+            {bill.unlockedFreeDelivery ? ' + free delivery' : ''}
+          </span>
+        </div>
+      )}
+
+      <main className="app-container" style={{ maxWidth: 640, paddingTop: 14 }}>
+        {/* Cart Items White Card */}
+        <section className="panel-card" style={{ padding: 16 }}>
+          {cartItemsList.map((item) => (
+            <div key={item.id} className="y-cart-item-row">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <span className="y-veg-mark" title="Food item" />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{item.name}</div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>{item.category}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="y-qty-pill">
+                  <button type="button" onClick={() => onRemoveFromCart(item.id)}>-</button>
+                  <span>{item.qty}</span>
+                  <button type="button" onClick={() => onAddToCart(item.id)}>+</button>
+                </div>
+                <div style={{ fontWeight: 700, minWidth: 54, textAlign: 'right' }}>
+                  €{(item.price * item.qty).toFixed(2)}
+                </div>
+              </div>
+            </div>
+          ))}
+
+          <Link
+            to={shop ? `/food/shop/${shop.id}` : '/food'}
+            className="y-add-more-row"
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#0284c7', fontWeight: 700 }}>
+              <PlusCircle size={17} /> Add More Items
+            </span>
+            <ChevronRight size={16} color="#64748b" />
+          </Link>
+
+          <div className="y-note-row">
+            <FileText size={16} color="#94a3b8" style={{ flexShrink: 0 }} />
+            <input
+              type="text"
+              className="y-note-input"
+              placeholder="Write instructions for the restaurant e.g. less spicy, no onion..."
+              value={restaurantNote}
+              onChange={(e) => onChangeRestaurantNote(e.target.value)}
+            />
+          </div>
+        </section>
+
+        {/* Offers & Benefits Section */}
+        <h2 style={{ fontSize: 16, fontWeight: 800, margin: '20px 0 10px' }}>
+          Offers & Benefits
+        </h2>
+
+        <section className="panel-card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <Lightbulb size={20} color="#0ea5e9" style={{ marginTop: 2, flexShrink: 0 }} />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{featuredCoupon.code}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                  {featuredCoupon.label}
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b' }}>
+                  Get 50% off on minimum purchase of €{featuredCoupon.minOrder.toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ padding: '8px 16px', fontSize: 13 }}
+              onClick={() =>
+                onApplyCoupon(
+                  appliedCoupon === featuredCoupon.code ? '' : featuredCoupon.code
+                )
+              }
+            >
+              {appliedCoupon === featuredCoupon.code ? 'APPLIED ✓' : 'APPLY'}
+            </button>
+          </div>
+        </section>
+
+        <button
+          type="button"
+          className="panel-card y-coupon-trigger"
+          onClick={() => setShowCouponModal(!showCouponModal)}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+            <Tag size={17} color="#0284c7" />
+            {appliedCoupon ? `Coupon Applied: ${appliedCoupon}` : 'Apply Coupon'}
+          </span>
+          <ChevronRight size={17} color="#64748b" />
+        </button>
+
+        {showCouponModal && (
+          <div className="panel-card" style={{ marginTop: 10, padding: 14 }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onApplyCoupon(customCoupon.trim().toUpperCase());
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input
+                type="text"
+                className="form-input"
+                style={{ padding: '9px 12px', fontSize: 13 }}
+                placeholder="Enter ZU50, SAVE2, or FREEDEL"
+                value={customCoupon}
+                onChange={(e) => setCustomCoupon(e.target.value)}
+              />
+              <button type="submit" className="btn-primary" style={{ padding: '8px 16px', fontSize: 13 }}>
+                Apply
+              </button>
+            </form>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {DEFAULT_COUPONS.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  className="perm-badge"
+                  style={{ border: 'none', cursor: 'pointer' }}
+                  onClick={() => {
+                    setCustomCoupon(c.code);
+                    onApplyCoupon(c.code);
+                  }}
+                >
+                  {c.code} ({c.label})
+                </button>
+              ))}
+            </div>
+            {bill.couponError && <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>{bill.couponError}</p>}
+          </div>
+        )}
+
+        {/* Tip / Instructions Switch Card */}
+        <section className="panel-card" style={{ marginTop: 16, padding: 16 }}>
+          <div className="y-pill-toggle">
+            <button
+              type="button"
+              className={bottomTab === 'tip' ? 'active' : ''}
+              onClick={() => setBottomTab('tip')}
+            >
+              Tip
+            </button>
+            <button
+              type="button"
+              className={bottomTab === 'instructions' ? 'active' : ''}
+              onClick={() => setBottomTab('instructions')}
+            >
+              Instructions
+            </button>
+          </div>
+
+          {bottomTab === 'tip' ? (
+            <div style={{ marginTop: 14 }}>
+              <p style={{ fontSize: 13, color: '#475569', marginBottom: 14 }}>
+                You’ve made their day! 100% of the tip will go to your delivery partner for this and future orders.
+              </p>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {[1, 2, 3, 5].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    className={`y-tip-btn ${tipAmount === amt && !customTipOpen ? 'active' : ''}`}
+                    onClick={() => {
+                      setCustomTipOpen(false);
+                      onChangeTip(tipAmount === amt ? 0 : amt);
+                    }}
+                  >
+                    €{amt}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`y-tip-btn ${customTipOpen ? 'active' : ''}`}
+                  onClick={() => setCustomTipOpen(!customTipOpen)}
+                >
+                  Other
+                </button>
+              </div>
+
+              {customTipOpen && (
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  className="form-input"
+                  style={{ marginTop: 10, maxWidth: 160, padding: '8px 10px' }}
+                  placeholder="Custom tip (€)"
+                  value={tipAmount || ''}
+                  onChange={(e) => onChangeTip(Number(e.target.value || 0))}
+                />
+              )}
+            </div>
+          ) : (
+            <div style={{ marginTop: 14 }}>
+              <label className="form-label">Delivery Partner Instructions</label>
+              <textarea
+                rows={3}
+                className="form-input"
+                placeholder="e.g. Ring the bell twice, leave at reception..."
+                value={deliveryNote}
+                onChange={(e) => onChangeDeliveryNote(e.target.value)}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Quick GST & Fee Preview */}
+        <section className="panel-card" style={{ marginTop: 14, padding: 14, fontSize: 13 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span>Item Subtotal</span>
+            <span>€{bill.itemSubtotal.toFixed(2)}</span>
+          </div>
+          {bill.couponDiscount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#10b981', fontWeight: 700, marginBottom: 4 }}>
+              <span>Offer Discount</span>
+              <span>-€{bill.couponDiscount.toFixed(2)}</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span>GST (5%) + Platform Fee (€{bill.platformFee.toFixed(2)})</span>
+            <span>€{(bill.gst + bill.platformFee).toFixed(2)}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span>Delivery Charge</span>
+            <span>{bill.deliveryFee === 0 ? 'FREE' : `€${bill.deliveryFee.toFixed(2)}`}</span>
+          </div>
+          {bill.tip > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Delivery Partner Tip</span>
+              <span>€{bill.tip.toFixed(2)}</span>
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Sticky Bottom Pay Bar (Screenshot 3 style) */}
+      <div className="y-sticky-paybar">
+        <div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>€{bill.grandTotal.toFixed(2)}</div>
+          <div style={{ fontSize: 11, color: '#64748b' }}>Inclusive of GST & fees</div>
+        </div>
+
+        <button
+          type="button"
+          className="y-green-cta"
+          onClick={() => navigate('/checkout')}
+        >
+          Proceed to Pay <ChevronRight size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
