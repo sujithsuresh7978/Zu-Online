@@ -4148,4 +4148,23 @@ select {
     width: 78px;
     height: 78px;
   }
+
+  .z-classic-heading {
+    font-size: 17px;
+  }
+}
+
+.z-service-strip,
+.z-filter-bar,
+.fcat-strip,
+.z-topbrands-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.z-service-strip::-webkit-scrollbar,
+.z-filter-bar::-webkit-scrollbar,
+.fcat-strip::-webkit-scrollbar,
+.z-topbrands-strip::-webkit-scrollbar {
+  display: none;
 }
