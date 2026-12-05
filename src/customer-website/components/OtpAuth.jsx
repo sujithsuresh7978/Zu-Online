@@ -1,8 +1,21 @@
 import { useState } from 'react';
-import { Mail, Phone, ShieldCheck, ArrowRight, FileText, X } from 'lucide-react';
+import {
+  Mail,
+  Phone,
+  ShieldCheck,
+  ArrowRight,
+  FileText,
+  X,
+  User,
+  LogIn,
+  UserPlus,
+} from 'lucide-react';
+import { getSavedCustomers } from '../../shared/services/storage';
 
 export default function OtpAuth({ terms = [], onLoginSuccess }) {
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
   const [method, setMethod] = useState('phone'); // 'phone' | 'email'
+  const [fullName, setFullName] = useState('');
   const [contact, setContact] = useState('');
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -15,18 +28,38 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
     e.preventDefault();
     setError('');
 
-    if (!agreedTerms) {
-      setError('Please tick the Terms & Conditions checkbox to continue.');
+    const cleanName = fullName.trim();
+    const trimmed = contact.trim();
+
+    if (cleanName.length < 2) {
+      setError('Please enter your Name (at least 2 characters).');
       return;
     }
 
-    const trimmed = contact.trim();
     if (method === 'phone' && trimmed.length < 7) {
       setError('Please enter a valid mobile number (at least 7 digits).');
       return;
     }
     if (method === 'email' && !trimmed.includes('@')) {
       setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (authMode === 'register' && !agreedTerms) {
+      setError('Please tick the Terms & Conditions checkbox to register.');
+      return;
+    }
+
+    const savedCustomers = getSavedCustomers();
+    const existing = savedCustomers.find(
+      (c) =>
+        (c.contact && c.contact.toLowerCase() === trimmed.toLowerCase()) ||
+        (method === 'phone' && c.phone === trimmed) ||
+        (method === 'email' && c.email && c.email.toLowerCase() === trimmed.toLowerCase())
+    );
+
+    if (authMode === 'register' && existing) {
+      setError('This mobile/email is already registered. Please switch to Login.');
       return;
     }
 
@@ -45,15 +78,26 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
       return;
     }
 
+    const cleanName = fullName.trim() || 'Sujith';
+    const trimmed = contact.trim();
+    const savedCustomers = getSavedCustomers();
+    const existing = savedCustomers.find(
+      (c) =>
+        (c.contact && c.contact.toLowerCase() === trimmed.toLowerCase()) ||
+        (method === 'phone' && c.phone === trimmed) ||
+        (method === 'email' && c.email && c.email.toLowerCase() === trimmed.toLowerCase())
+    );
+
     onLoginSuccess({
-      contact: contact.trim(),
+      ...(existing || {}),
+      contact: trimmed,
       method,
-      name: 'Sujith',
-      phone: method === 'phone' ? contact.trim() : '',
-      email: method === 'email' ? contact.trim() : '',
-      avatar: '',
-      walletBalance: 25.0,
-      walletHistory: [
+      name: cleanName,
+      phone: method === 'phone' ? trimmed : existing?.phone || '',
+      email: method === 'email' ? trimmed : existing?.email || '',
+      avatar: existing?.avatar || '',
+      walletBalance: existing?.walletBalance ?? 25.0,
+      walletHistory: existing?.walletHistory || [
         {
           id: 'w-init',
           title: 'Welcome Bonus Credit',
@@ -62,24 +106,54 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
           date: new Date().toISOString(),
         },
       ],
-      agreedTermsAt: new Date().toISOString(),
+      registeredAt: existing?.registeredAt || new Date().toISOString(),
+      agreedTermsAt: existing?.agreedTermsAt || new Date().toISOString(),
       loggedInAt: new Date().toISOString(),
     });
   };
 
   return (
-    <div className="center-screen">
-      <div className="auth-card">
+    <div className="center-screen auth-sky-backdrop">
+      <div className="auth-card modern-auth-card">
         <div className="auth-header">
           <div className="auth-logo-big">zu</div>
           <h1 className="auth-title">zu online</h1>
           <p className="auth-subtitle">
-            Sign in with OTP to continue to your services
+            {authMode === 'login'
+              ? 'Login with Name & Mobile or Email'
+              : 'Create your Super App account'}
           </p>
         </div>
 
+        {/* Top Login / Register Mode Switch */}
+        {step === 'input' && (
+          <div className="auth-mode-tabs">
+            <button
+              type="button"
+              className={`auth-mode-btn ${authMode === 'login' ? 'active' : ''}`}
+              onClick={() => {
+                setAuthMode('login');
+                setError('');
+              }}
+            >
+              <LogIn size={15} /> Login
+            </button>
+            <button
+              type="button"
+              className={`auth-mode-btn ${authMode === 'register' ? 'active' : ''}`}
+              onClick={() => {
+                setAuthMode('register');
+                setError('');
+              }}
+            >
+              <UserPlus size={15} /> Register
+            </button>
+          </div>
+        )}
+
         {step === 'input' ? (
           <form onSubmit={handleSendOtp}>
+            {/* Name + Mobile OR Name + Email Selector */}
             <div className="tab-switch">
               <button
                 type="button"
@@ -91,7 +165,7 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
                 }}
               >
                 <Phone size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} />
-                Mobile
+                Name + Mobile
               </button>
               <button
                 type="button"
@@ -103,19 +177,39 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
                 }}
               >
                 <Mail size={14} style={{ marginRight: 6, verticalAlign: '-2px' }} />
-                Email
+                Name + Email
               </button>
             </div>
 
             <div className="form-group">
+              <label className="form-label">Your Name *</label>
+              <div style={{ position: 'relative' }}>
+                <User
+                  size={16}
+                  color="#0284c7"
+                  style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ paddingLeft: 38 }}
+                  placeholder="Enter your full name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
               <label className="form-label">
-                {method === 'phone' ? 'Mobile Number' : 'Email Address'}
+                {method === 'phone' ? 'Mobile Number *' : 'Email ID *'}
               </label>
               <input
                 type={method === 'phone' ? 'tel' : 'email'}
                 className="form-input"
                 placeholder={
-                  method === 'phone' ? 'e.g. +356 9912 3456' : 'e.g. sujith@example.com'
+                  method === 'phone' ? 'e.g. +91 8921605824 / +356 9912 3456' : 'e.g. sujith@example.com'
                 }
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
@@ -123,47 +217,71 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
               />
             </div>
 
-            {/* Required Terms & Conditions Tick Box */}
-            <div className="terms-check-box">
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13 }}>
-                <input
-                  type="checkbox"
-                  checked={agreedTerms}
-                  onChange={(e) => {
-                    setAgreedTerms(e.target.checked);
-                    if (error) setError('');
-                  }}
-                  style={{ marginTop: 3 }}
-                />
-                <span>
-                  I agree to the{' '}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() => setShowTermsModal(true)}
-                  >
-                    Terms & Conditions
-                  </button>{' '}
-                  for zu online services.
-                </span>
-              </label>
-            </div>
+            {/* Terms & Conditions */}
+            {authMode === 'register' ? (
+              <div className="terms-check-box">
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={agreedTerms}
+                    onChange={(e) => {
+                      setAgreedTerms(e.target.checked);
+                      if (error) setError('');
+                    }}
+                    style={{ marginTop: 3 }}
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => setShowTermsModal(true)}
+                    >
+                      Terms & Conditions
+                    </button>{' '}
+                    for zu online services.
+                  </span>
+                </label>
+              </div>
+            ) : (
+              <p style={{ fontSize: 12, color: '#64748b', marginBottom: 14, textAlign: 'center' }}>
+                By continuing, you agree to our{' '}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => setShowTermsModal(true)}
+                >
+                  Terms & Conditions
+                </button>
+                .
+              </p>
+            )}
 
             {error && <p className="error-text">{error}</p>}
 
             <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-              Send OTP
+              {authMode === 'login' ? 'Send Login OTP' : 'Register & Verify OTP'}
               <ArrowRight size={17} />
             </button>
 
             <p className="info-note">
-              Free Practice Mode: OTP is shown on screen (Terms are editable via Admin Panel).
+              {authMode === 'login' ? 'New to zu online? ' : 'Already have an account? '}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  setAuthMode(authMode === 'login' ? 'register' : 'login');
+                  setError('');
+                }}
+              >
+                {authMode === 'login' ? 'Register here' : 'Login here'}
+              </button>
             </p>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
             <div className="otp-demo-box">
-              <strong>Free Demo OTP:</strong> Sent to <b>{contact}</b>
+              <strong>Demo OTP for {fullName.trim()}:</strong> Sent to <b>{contact}</b>
               <span className="otp-code-highlight">{generatedOtp}</span>
             </div>
 
@@ -186,7 +304,7 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
 
             <button type="submit" className="btn-primary" style={{ width: '100%' }}>
               <ShieldCheck size={18} />
-              Verify & Continue
+              {authMode === 'login' ? 'Verify & Login' : 'Verify & Complete Registration'}
             </button>
 
             <button
@@ -198,7 +316,7 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
                 setError('');
               }}
             >
-              Change {method === 'phone' ? 'Number' : 'Email'}
+              Change Details
             </button>
           </form>
         )}

@@ -191,13 +191,13 @@ select {
   padding: 12px 20px;
   border-radius: var(--radius-sm);
   border: none;
-  background: linear-gradient(135deg, var(--sky-500), var(--sky-600));
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 55%, #1d4ed8 100%);
   color: var(--white);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.2s ease;
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.28);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.32);
 }
 
 .btn-primary:hover {
@@ -1493,12 +1493,12 @@ select {
 .y-hero-wrapper {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, #0284c7 0%, #0ea5e9 52%, #38bdf8 100%);
+  background: linear-gradient(145deg, #1d4ed8 0%, #0284c7 48%, #38bdf8 100%);
   color: var(--white);
   padding: 16px 18px 18px;
   border-bottom-left-radius: 26px;
   border-bottom-right-radius: 26px;
-  box-shadow: 0 10px 28px rgba(2, 132, 199, 0.22);
+  box-shadow: 0 12px 30px rgba(2, 132, 199, 0.26);
 }
 
 .y-hero-inner {
@@ -3627,4 +3627,215 @@ select {
 .sb-kpi-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 28px rgba(14, 165, 233, 0.16);
+}
+
+/* ===================================================
+   v1.3.0 Bolt-Style AI Superman Splash + Login/Register UI
+   =================================================== */
+.bolt-splash-shell {
+  min-height: 100dvh;
+  height: 100dvh;
+  width: 100%;
+  padding: 0;
+  background: linear-gradient(180deg, #2cbbf9 0%, #0ea5e9 44%, #0284c7 76%, #1d4ed8 100%);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bolt-sky-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.22), transparent 55%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.bolt-top-pin {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: 20px;
+  z-index: 5;
+  width: 44px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25);
+}
+
+.bolt-hero-artwork-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  animation: boltHeroRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes boltHeroRise {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bolt-hero-artwork {
+  height: 100%;
+  width: auto;
+  max-width: min(100vw, 560px);
+  object-fit: contain;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+}
+
+.bolt-brand-header {
+  position: absolute;
+  top: clamp(14%, 18vh, 23%);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  text-align: center;
+  width: 100%;
+  padding: 0 20px;
+  animation: boltTitlePop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes boltTitlePop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.bolt-brand-title {
+  font-size: clamp(46px, 9vw, 72px);
+  font-weight: 900;
+  letter-spacing: -2px;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 8px 28px rgba(15, 23, 42, 0.24);
+}
+
+.bolt-brand-title span {
+  color: #e0f2fe;
+}
+
+.bolt-brand-tagline {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+}
+
+.bolt-bottom-bar {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.bolt-bottom-bar .splash-progress-track {
+  margin: 0;
+  width: 190px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.bolt-bottom-bar .splash-skip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.28);
+  border-color: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 640px) {
+  .bolt-hero-artwork {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    object-fit: cover;
+    object-position: center bottom;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .bolt-brand-header {
+    top: 15%;
+  }
+}
+
+.auth-sky-backdrop {
+  background: radial-gradient(circle at 18% 15%, #bae6fd 0%, #e0f2fe 38%, #f0f9ff 100%);
+}
+
+[data-theme="dark"] .auth-sky-backdrop {
+  background: radial-gradient(circle at 20% 15%, #0c4a6e 0%, #09101d 65%);
+}
+
+.modern-auth-card {
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 20px 50px rgba(2, 132, 199, 0.16);
+}
+
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.auth-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--sky-200);
+  background: var(--sky-50);
+  color: var(--slate-700);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.auth-mode-btn.active {
+  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 60%, #1d4ed8 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
+}
+
+[data-theme="dark"] .auth-mode-btn:not(.active) {
+  background: #162238;
+  border-color: #23314a;
+  color: #cbd5e1;
 }

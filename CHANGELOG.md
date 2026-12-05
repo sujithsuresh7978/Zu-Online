@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.3.0] — 2026-12-05
+### AI Superman First Page & Sky-Blue + Royal-Blue Theme
+- **Bolt-Style AI 3D Superman Splash Screen (`SplashScreen.jsx`):** Added a custom AI-generated 3D stylized Superman delivery superhero illustration (`public/images/zu-superman-splash.jpg`) over a Sky-Blue + Royal-Blue canvas, responsive for both mobile portrait and widescreen desktop.
+- **Auto-Routing After Splash:** Logged-in users route straight to Home; logged-out users route cleanly to Login/Register.
+- **Login & Register Upgrade (`OtpAuth.jsx`):** Added dedicated **Login** and **Register** mode tabs supporting **Name + Mobile Number** or **Name + Email ID** verification with existing account wallet restoration.
+- **Super-App Blue Color Tone (`index.css`):** Unified Sky Blue (`#38bdf8`) + Ocean/Royal Blue (`#0284c7`, `#1d4ed8`) gradients across primary buttons, heroes, and auth cards.
+
+---
+
 ## [v1.2.0] — 2026-12-05
 ### Performance & Optimization
 - **Route-Based Code Splitting:** Implemented `React.lazy` & `Suspense` in `src/App.jsx` to lazily split `CustomerApp` (`/`) and `AdminApp` (`/staff`), plus vendor chunk splitting (`react-vendor`, `icons`) in `vite.config.js` so initial customer loads stay ultra-fast.
