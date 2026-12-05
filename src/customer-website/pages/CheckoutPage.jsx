@@ -13,7 +13,7 @@ import {
   Bike,
   PartyPopper,
 } from 'lucide-react';
-import { calculateBill } from '../../shared/services/billing';
+import { calculateBill, resolveCartItems } from '../../shared/services/billing';
 
 export default function CheckoutPage({
   user,
@@ -41,12 +41,7 @@ export default function CheckoutPage({
   // Order Placed Celebration + Savings Popup
   const [placedOrderInfo, setPlacedOrderInfo] = useState(null);
 
-  const cartItemsList = Object.entries(cart)
-    .map(([id, qty]) => {
-      const product = foodItems.find((item) => item.id === id);
-      return product ? { ...product, qty } : null;
-    })
-    .filter(Boolean);
+  const cartItemsList = resolveCartItems(cart, foodItems);
 
   const bill = calculateBill(
     cartItemsList,

@@ -73,6 +73,7 @@ function AppCoordinator() {
   const [pushNotifications, setPushNotifications] = useState(() => getSavedPushNotifications());
 
   const [cart, setCart] = useState({});
+  const [pendingShopSwitch, setPendingShopSwitch] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [tipAmount, setTipAmount] = useState(0);
   const [walletApplied, setWalletApplied] = useState(0);
@@ -137,20 +138,68 @@ function AppCoordinator() {
     setEditingLocation(false);
   };
 
-  const handleAddToCart = (id) => {
-    setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  const handleAddToCart = (cartKey) => {
+    const baseId = cartKey.includes('::') ? cartKey.split('::')[0] : cartKey;
+    const targetProduct = foodItems.find((f) => f.id === baseId);
+
+    const existingKey = Object.keys(cart).find((k) => Number(cart[k] || 0) > 0);
+    if (existingKey && targetProduct) {
+      const existingBaseId = existingKey.includes('::') ? existingKey.split('::')[0] : existingKey;
+      const existingProduct = foodItems.find((f) => f.id === existingBaseId);
+      if (existingProduct && existingProduct.shopId !== targetProduct.shopId) {
+        const oldShop = shops.find((s) => s.id === existingProduct.shopId);
+        const newShop = shops.find((s) => s.id === targetProduct.shopId);
+        setPendingShopSwitch({
+          cartKey,
+          itemName: targetProduct.name,
+          oldShopName: oldShop?.name || existingProduct.restaurant || 'Previous Shop',
+          newShopName: newShop?.name || targetProduct.restaurant || 'New Shop',
+        });
+        return;
+      }
+    }
+
+    setCart((prev) => ({ ...prev, [cartKey]: (prev[cartKey] || 0) + 1 }));
   };
 
-  const handleRemoveFromCart = (id) => {
+  const handleConfirmShopSwitch = () => {
+    if (!pendingShopSwitch) return;
+    setCart({ [pendingShopSwitch.cartKey]: 1 });
+    setAppliedCoupon('');
+    setTipAmount(0);
+    setWalletApplied(0);
+    setPendingShopSwitch(null);
+  };
+
+  const handleCancelShopSwitch = () => {
+    setPendingShopSwitch(null);
+  };
+
+  const handleRemoveFromCart = (cartKey) => {
     setCart((prev) => {
-      const nextQty = (prev[id] || 0) - 1;
+      const nextQty = (prev[cartKey] || 0) - 1;
       if (nextQty <= 0) {
         const copy = { ...prev };
-        delete copy[id];
+        delete copy[cartKey];
         return copy;
       }
-      return { ...prev, [id]: nextQty };
+      return { ...prev, [cartKey]: nextQty };
     });
+  };
+
+  const handleDeleteCartItem = (cartKey) => {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[cartKey];
+      return copy;
+    });
+  };
+
+  const handleClearCart = () => {
+    setCart({});
+    setAppliedCoupon('');
+    setTipAmount(0);
+    setWalletApplied(0);
   };
 
   const handleCompleteOrder = ({ items, shopName, bill, paymentMethod, paymentStatus }) => {
@@ -409,6 +458,14 @@ function AppCoordinator() {
     saveFoodItems(updated);
   };
 
+  const handleToggleFoodAvailable = (foodId) => {
+    const updated = foodItems.map((f) =>
+      f.id === foodId ? { ...f, isAvailable: f.isAvailable === false ? true : false } : f
+    );
+    setFoodItems(updated);
+    saveFoodItems(updated);
+  };
+
   const handleAddFoodCategory = (newCat) => {
     const updated = [...foodCategories, newCat];
     setFoodCategories(updated);
@@ -585,6 +642,7 @@ function AppCoordinator() {
         foodItems={foodItems}
         onAddFoodItem={handleAddFoodItem}
         onUpdateFoodImage={handleUpdateFoodImage}
+        onToggleFoodAvailable={handleToggleFoodAvailable}
         banners={banners}
         onAddBanner={handleAddBanner}
         onDeleteBanner={handleDeleteBanner}
@@ -652,6 +710,11 @@ function AppCoordinator() {
       onChangeDeliveryNote={setDeliveryNote}
       onAddToCart={handleAddToCart}
       onRemoveFromCart={handleRemoveFromCart}
+      onDeleteCartItem={handleDeleteCartItem}
+      onClearCart={handleClearCart}
+      pendingShopSwitch={pendingShopSwitch}
+      onConfirmShopSwitch={handleConfirmShopSwitch}
+      onCancelShopSwitch={handleCancelShopSwitch}
       onCompleteOrder={handleCompleteOrder}
       onAddSupportTicket={handleAddSupportTicket}
       onAddReview={handleAddReview}

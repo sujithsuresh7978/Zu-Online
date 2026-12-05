@@ -1,5 +1,39 @@
 import { DEFAULT_COUPONS } from '../data/initialData';
 
+export function resolveCartItems(cart = {}, foodItems = []) {
+  return Object.entries(cart)
+    .map(([cartKey, qty]) => {
+      if (!qty || qty <= 0) return null;
+      const [baseId, variantLabel] = cartKey.includes('::')
+        ? cartKey.split('::')
+        : [cartKey, null];
+      const product = foodItems.find((item) => item.id === baseId);
+      if (!product) return null;
+
+      const matchedVariant = variantLabel
+        ? (product.variants || []).find((v) => v.label === variantLabel)
+        : null;
+
+      return {
+        ...product,
+        cartKey,
+        baseId,
+        variantLabel: matchedVariant?.label || variantLabel || '',
+        name: matchedVariant ? `${product.name} (${matchedVariant.label})` : product.name,
+        price: matchedVariant ? Number(matchedVariant.price) : Number(product.price),
+        qty,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function getItemTotalQty(cart = {}, baseId) {
+  return Object.entries(cart).reduce((sum, [key, qty]) => {
+    const id = key.includes('::') ? key.split('::')[0] : key;
+    return id === baseId ? sum + Number(qty || 0) : sum;
+  }, 0);
+}
+
 export function calculateBill(
   cartItems,
   shops,

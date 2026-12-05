@@ -90,6 +90,7 @@ export default function StaffPortalPage({
   foodItems,
   onAddFoodItem,
   onUpdateFoodImage,
+  onToggleFoodAvailable,
   banners,
   onAddBanner,
   onDeleteBanner,
@@ -151,6 +152,10 @@ export default function StaffPortalPage({
   const [foodTwoEuro, setFoodTwoEuro] = useState(false);
   const [foodImage500, setFoodImage500] = useState('');
   const [croppingFood, setCroppingFood] = useState(false);
+  const [enablePortions, setEnablePortions] = useState(false);
+  const [quarterPrice, setQuarterPrice] = useState('');
+  const [halfPrice, setHalfPrice] = useState('');
+  const [fullPrice, setFullPrice] = useState('');
 
   // Terms Form
   const [termCatId, setTermCatId] = useState('general');
@@ -233,7 +238,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v1.5.0</div>
+          <div className="split-version-tag">Software Version : v1.6.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">Admin & Staff Signin</h1>
@@ -752,7 +757,17 @@ export default function StaffPortalPage({
                           </div>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {onToggleFoodAvailable && (
+                          <button
+                            type="button"
+                            className={item.isAvailable === false ? 'danger-btn' : 'nav-btn active'}
+                            style={{ padding: '5px 10px', fontSize: 12 }}
+                            onClick={() => onToggleFoodAvailable(item.id)}
+                          >
+                            {item.isAvailable === false ? 'Out of Stock' : 'Available'}
+                          </button>
+                        )}
                         {canAddFood && (
                           <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
                             Upload 500×500
@@ -777,14 +792,27 @@ export default function StaffPortalPage({
               )}
 
               {effectiveSub === 'add_food' && canAddFood && (
-                <div className="panel-card" style={{ maxWidth: 520 }}>
+                <div className="panel-card" style={{ maxWidth: 540 }}>
                   <h3 style={{ marginBottom: 12 }}>Add Food Item (Auto 500×500 Image Crop)</h3>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!foodName.trim() || !foodPrice) return;
+                      if (!foodName.trim() || (!foodPrice && !enablePortions)) return;
                       const shop = scopedShops.find((s) => s.id === foodShopId) || scopedShops[0] || shops[0];
                       const chosenCat = foodCategories.find((c) => c.id === foodCatId);
+
+                      const variantsList = enablePortions
+                        ? [
+                            quarterPrice ? { label: 'Quarter', price: Number(quarterPrice) } : null,
+                            halfPrice ? { label: 'Half', price: Number(halfPrice) } : null,
+                            fullPrice ? { label: 'Full', price: Number(fullPrice) } : null,
+                          ].filter(Boolean)
+                        : [];
+
+                      const basePrice = Number(
+                        foodPrice || variantsList[0]?.price || 5
+                      );
+
                       onAddFoodItem({
                         id: `f-${Date.now()}`,
                         shopId: shop.id,
@@ -793,10 +821,12 @@ export default function StaffPortalPage({
                         name: foodName.trim(),
                         restaurant: shop.name,
                         category: foodTwoEuro ? '€2 Foods' : chosenCat?.name || 'Specials',
-                        price: Number(foodPrice),
-                        originalPrice: Number(foodPrice) + 1.5,
+                        price: basePrice,
+                        originalPrice: basePrice + 1.5,
+                        ...(variantsList.length > 0 ? { variants: variantsList } : {}),
+                        isAvailable: true,
                         isTopOffer: true,
-                        isTwoEuro: foodTwoEuro || Number(foodPrice) <= 2,
+                        isTwoEuro: foodTwoEuro || basePrice <= 2,
                         rating: 4.8,
                         time: shop.time,
                         emoji: foodEmoji || '🍽️',
@@ -806,6 +836,10 @@ export default function StaffPortalPage({
                       setFoodSubCat('');
                       setFoodPrice('');
                       setFoodImage500('');
+                      setEnablePortions(false);
+                      setQuarterPrice('');
+                      setHalfPrice('');
+                      setFullPrice('');
                       setSubTab('default');
                     }}
                   >
@@ -837,7 +871,11 @@ export default function StaffPortalPage({
                     </div>
                     <div className="form-group">
                       <label className="form-label">Shop</label>
-                      <select className="form-input" value={foodShopId} onChange={(e) => setFoodShopId(e.target.value)}>
+                      <select
+                        className="form-input"
+                        value={scopedShops.some((s) => s.id === foodShopId) ? foodShopId : scopedShops[0]?.id || ''}
+                        onChange={(e) => setFoodShopId(e.target.value)}
+                      >
                         {scopedShops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </div>
@@ -852,11 +890,17 @@ export default function StaffPortalPage({
                         <label className="form-label">Subcategory</label>
                         <input
                           type="text"
+                          list="admin-subcat-list"
                           className="form-input"
                           placeholder="e.g. Chicken Dum Biryani"
                           value={foodSubCat}
                           onChange={(e) => setFoodSubCat(e.target.value)}
                         />
+                        <datalist id="admin-subcat-list">
+                          {(foodCategories.find((c) => c.id === foodCatId)?.subCategories || []).map((sc) => (
+                            <option key={sc} value={sc} />
+                          ))}
+                        </datalist>
                       </div>
                     </div>
                     <div className="form-group">
@@ -865,14 +909,42 @@ export default function StaffPortalPage({
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
                       <div className="form-group">
-                        <label className="form-label">Price (€) *</label>
-                        <input type="number" step="0.5" min="1" className="form-input" value={foodPrice} onChange={(e) => setFoodPrice(e.target.value)} required />
+                        <label className="form-label">Base Price (€) *</label>
+                        <input type="number" step="0.5" min="1" className="form-input" value={foodPrice} onChange={(e) => setFoodPrice(e.target.value)} required={!enablePortions} />
                       </div>
                       <div className="form-group">
                         <label className="form-label">Emoji</label>
                         <input type="text" className="form-input" value={foodEmoji} onChange={(e) => setFoodEmoji(e.target.value)} />
                       </div>
                     </div>
+
+                    <div className="otp-demo-box" style={{ marginBottom: 12 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={enablePortions}
+                          onChange={(e) => setEnablePortions(e.target.checked)}
+                        />
+                        Enable Portion Sizes (Quarter / Half / Full — e.g. Alfaham / Mandhi)
+                      </label>
+                      {enablePortions && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
+                          <div>
+                            <label className="form-label">Quarter (€)</label>
+                            <input type="number" step="0.5" min="1" className="form-input" placeholder="7.5" value={quarterPrice} onChange={(e) => setQuarterPrice(e.target.value)} />
+                          </div>
+                          <div>
+                            <label className="form-label">Half (€)</label>
+                            <input type="number" step="0.5" min="1" className="form-input" placeholder="12.0" value={halfPrice} onChange={(e) => setHalfPrice(e.target.value)} />
+                          </div>
+                          <div>
+                            <label className="form-label">Full (€)</label>
+                            <input type="number" step="0.5" min="1" className="form-input" placeholder="22.0" value={fullPrice} onChange={(e) => setFullPrice(e.target.value)} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <label className="perm-check" style={{ marginBottom: 14 }}>
                       <input type="checkbox" checked={foodTwoEuro} onChange={(e) => setFoodTwoEuro(e.target.checked)} />
                       Show in €2 Foods & Top Offers

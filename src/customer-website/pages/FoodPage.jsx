@@ -11,6 +11,7 @@ import {
 import BannerCarousel from '../components/BannerCarousel';
 import ShopCard from '../components/ShopCard';
 import TopBrandsStrip from '../components/TopBrandsStrip';
+import BottomCartBar from '../components/BottomCartBar';
 import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
 
 const FILTERS = [
@@ -29,6 +30,8 @@ export default function FoodPage({
   cart,
   onAddToCart,
   onRemoveFromCart,
+  onDeleteCartItem,
+  onClearCart,
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -401,18 +404,15 @@ export default function FoodPage({
         )}
       </section>
 
-      {totalCartCount > 0 && (
-        <div className="floating-cart-bar">
-          <div>
-            <strong>{totalCartCount} item(s) in cart</strong>
-            <div style={{ fontSize: 12, opacity: 0.9 }}>Offers, GST & delivery calculated in cart</div>
-          </div>
-          <Link to="/cart" className="btn-secondary" style={{ fontWeight: 800 }}>
-            <ShoppingBag size={16} />
-            View Cart →
-          </Link>
-        </div>
-      )}
+      <BottomCartBar
+        cart={cart}
+        shops={shops}
+        foodItems={foodItems}
+        onAddToCart={onAddToCart}
+        onRemoveFromCart={onRemoveFromCart}
+        onDeleteCartItem={onDeleteCartItem}
+        onClearCart={onClearCart}
+      />
     </main>
   );
 }

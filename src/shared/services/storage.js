@@ -260,6 +260,7 @@ export function getSavedFoodItems() {
           image: item.image || def.image,
           foodCategoryId: item.foodCategoryId || def.foodCategoryId,
           subCategory: item.subCategory || def.subCategory,
+          variants: item.variants || def.variants,
         }
       : item;
   });

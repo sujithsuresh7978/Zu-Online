@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PhoneCall } from 'lucide-react';
+import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 
 export default function RestaurantsSection({
   shops,
@@ -39,14 +40,19 @@ export default function RestaurantsSection({
   const [catIcon, setCatIcon] = useState('✨');
   const [catDesc, setCatDesc] = useState('');
 
-  const handleMainImageUpload = (e) => {
+  const handleMainImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setMainImage(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const cropped = await cropImageTo500x500(file);
+      setMainImage(cropped);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') setMainImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleAddShopSubmit = (e) => {

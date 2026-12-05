@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.6.0] — 2026-12-06
+### Expandable Bottom Cart Popup, Single-Shop Cart Rule & Quarter/Half/Full Portions
+- **Full-Width Shop Menu + Expandable Bottom Cart (`ShopDetailPage.jsx`, `BottomCartBar.jsx`):** Removed permanent `Cart & Bill Summary` sidebar on shop pages. Cart only appears as a sleek expandable bottom popup when items are added, with `+`/`-` controls, per-item **Remove** (trash) button, and **Clear Cart**.
+- **Strict Single-Shop Cart Rule (`App.jsx`, `CustomerApp.jsx`):** Prevents mixing items from two different restaurants at once; adding an item from a new shop prompts cleanly to replace the previous shop's cart.
+- **Portion / Variant Suggestions (`Quarter` / `Half` / `Full`):** Added portion options to Biryani/Mandhi dishes (`initialData.js`, `billing.js`, `CustomerApp.jsx`); clicking `ADD +` suggests Quarter / Half / Full sizes with prices and carries the selected portion cleanly into Cart, Checkout & Admin Orders.
+- **Admin Audit & Pre-Testing Fixes:** Added 500×500 auto-compression to Shop & Category photo uploads (`RestaurantsSection.jsx`, `CategoryManagerSection.jsx`) to prevent localStorage overflow, plus `Available / Out of Stock` toggle and optional `Quarter / Half / Full` portion pricing in Admin `Add Food Item`.
+
+---
+
 ## [v1.5.0] — 2026-12-06
 ### Pure Food Zomato Home, Category Products First & Right-Side Scroll Buttons
 - **Pure Food Home Feed (`HomePage.jsx`):** Removed non-food service pills (`Grocery`, `Pharmacy`, `Carwash`, `Taxi`, `Jobs`, etc.) from the Food Home feed and removed `Clear` / `Full Food Menu` clutter links from `"Inspiration for your order"`.

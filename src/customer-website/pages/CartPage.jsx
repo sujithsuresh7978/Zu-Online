@@ -9,9 +9,10 @@ import {
   Lightbulb,
   Tag,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
 import { DEFAULT_COUPONS } from '../../shared/data/initialData';
-import { calculateBill } from '../../shared/services/billing';
+import { calculateBill, resolveCartItems } from '../../shared/services/billing';
 
 export default function CartPage({
   savedLocation,
@@ -23,6 +24,8 @@ export default function CartPage({
   onApplyCoupon,
   onAddToCart,
   onRemoveFromCart,
+  onDeleteCartItem,
+  onClearCart,
   tipAmount,
   onChangeTip,
   restaurantNote,
@@ -36,12 +39,7 @@ export default function CartPage({
   const [customCoupon, setCustomCoupon] = useState(appliedCoupon || '');
   const [customTipOpen, setCustomTipOpen] = useState(false);
 
-  const cartItemsList = Object.entries(cart)
-    .map(([id, qty]) => {
-      const product = foodItems.find((item) => item.id === id);
-      return product ? { ...product, qty } : null;
-    })
-    .filter(Boolean);
+  const cartItemsList = resolveCartItems(cart, foodItems);
 
   const bill = calculateBill(
     cartItemsList,
@@ -110,25 +108,52 @@ export default function CartPage({
       <main className="app-container" style={{ paddingTop: 14 }}>
         {/* Cart Items White Card */}
         <section className="panel-card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontWeight: 800, fontSize: 13, color: '#0369a1' }}>
+              Ordered Items ({cartItemsList.length})
+            </span>
+            {onClearCart && (
+              <button
+                type="button"
+                className="danger-btn"
+                style={{ padding: '4px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                onClick={onClearCart}
+              >
+                <Trash2 size={12} /> Clear Cart
+              </button>
+            )}
+          </div>
           {cartItemsList.map((item) => (
-            <div key={item.id} className="y-cart-item-row">
+            <div key={item.cartKey} className="y-cart-item-row">
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                 <span className="y-veg-mark" title="Food item" />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>{item.name}</div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{item.category}</div>
+                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                    {item.category} • €{Number(item.price).toFixed(2)}
+                  </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div className="y-qty-pill">
-                  <button type="button" onClick={() => onRemoveFromCart(item.id)}>-</button>
+                  <button type="button" onClick={() => onRemoveFromCart(item.cartKey)}>-</button>
                   <span>{item.qty}</span>
-                  <button type="button" onClick={() => onAddToCart(item.id)}>+</button>
+                  <button type="button" onClick={() => onAddToCart(item.cartKey)}>+</button>
                 </div>
-                <div style={{ fontWeight: 700, minWidth: 54, textAlign: 'right' }}>
+                <div style={{ fontWeight: 700, minWidth: 52, textAlign: 'right' }}>
                   €{(item.price * item.qty).toFixed(2)}
                 </div>
+                {onDeleteCartItem && (
+                  <button
+                    type="button"
+                    className="bottom-cart-del-btn"
+                    onClick={() => onDeleteCartItem(item.cartKey)}
+                    title="Remove item"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </div>
           ))}

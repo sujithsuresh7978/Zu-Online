@@ -1,5 +1,6 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { X, AlertTriangle, Check } from 'lucide-react';
 import SplashScreen from './components/SplashScreen';
 import OtpAuth from './components/OtpAuth';
 import LocationGate from './components/LocationGate';
@@ -52,11 +53,32 @@ export default function CustomerApp({
   onChangeDeliveryNote,
   onAddToCart,
   onRemoveFromCart,
+  onDeleteCartItem,
+  onClearCart,
+  pendingShopSwitch,
+  onConfirmShopSwitch,
+  onCancelShopSwitch,
   onCompleteOrder,
   onAddSupportTicket,
   onAddReview,
 }) {
   const { pathname } = useLocation();
+  const [variantModalProduct, setVariantModalProduct] = useState(null);
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+
+  const handleRequestAdd = (cartKey) => {
+    if (cartKey.includes('::')) {
+      onAddToCart(cartKey);
+      return;
+    }
+    const product = foodItems.find((f) => f.id === cartKey);
+    if (product?.variants && product.variants.length > 0) {
+      setVariantModalProduct(product);
+      setSelectedVariantIdx(0);
+      return;
+    }
+    onAddToCart(cartKey);
+  };
 
   // Always show Superhero Splash Intro first on app open
   if (showSplash) {
@@ -109,8 +131,10 @@ export default function CustomerApp({
               foodCategories={foodCategories}
               foodItems={foodItems}
               cart={cart}
-              onAddToCart={onAddToCart}
+              onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
+              onDeleteCartItem={onDeleteCartItem}
+              onClearCart={onClearCart}
             />
           }
         />
@@ -123,8 +147,10 @@ export default function CustomerApp({
               foodCategories={foodCategories}
               foodItems={foodItems}
               cart={cart}
-              onAddToCart={onAddToCart}
+              onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
+              onDeleteCartItem={onDeleteCartItem}
+              onClearCart={onClearCart}
             />
           }
         />
@@ -134,13 +160,11 @@ export default function CustomerApp({
             <ShopDetailPage
               shops={shops}
               foodItems={foodItems}
-              zones={zones}
-              savedLocation={savedLocation}
               cart={cart}
-              appliedCoupon={appliedCoupon}
-              onApplyCoupon={onApplyCoupon}
-              onAddToCart={onAddToCart}
+              onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
+              onDeleteCartItem={onDeleteCartItem}
+              onClearCart={onClearCart}
             />
           }
         />
@@ -155,8 +179,10 @@ export default function CustomerApp({
               cart={cart}
               appliedCoupon={appliedCoupon}
               onApplyCoupon={onApplyCoupon}
-              onAddToCart={onAddToCart}
+              onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
+              onDeleteCartItem={onDeleteCartItem}
+              onClearCart={onClearCart}
               tipAmount={tipAmount}
               onChangeTip={onChangeTip}
               restaurantNote={restaurantNote}
@@ -223,6 +249,116 @@ export default function CustomerApp({
       </Suspense>
 
       {!hideMobileNav && <MobileBottomNav />}
+
+      {/* Portion / Variant Suggestion Modal (Quarter / Half / Full) */}
+      {variantModalProduct && (
+        <div className="modal-backdrop" onClick={() => setVariantModalProduct(null)}>
+          <div
+            className="auth-card"
+            style={{ maxWidth: 420 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 800 }}>{variantModalProduct.name}</h3>
+                <p className="section-subtitle">
+                  {variantModalProduct.restaurant} • Choose portion size
+                </p>
+              </div>
+              <button
+                type="button"
+                className="nav-btn"
+                style={{ padding: '6px 8px' }}
+                onClick={() => setVariantModalProduct(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: 10, marginBottom: 18 }}>
+              {(variantModalProduct.variants || []).map((v, idx) => {
+                const isSelected = selectedVariantIdx === idx;
+                return (
+                  <button
+                    key={v.label}
+                    type="button"
+                    className={`variant-option-btn ${isSelected ? 'selected' : ''}`}
+                    onClick={() => setSelectedVariantIdx(idx)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span className={`variant-radio ${isSelected ? 'on' : ''}`}>
+                        {isSelected && <Check size={12} color="#fff" />}
+                      </span>
+                      <span style={{ fontWeight: 700, fontSize: 15 }}>{v.label}</span>
+                    </div>
+                    <span style={{ fontWeight: 800, fontSize: 15, color: '#0284c7' }}>
+                      €{Number(v.price).toFixed(2)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ width: '100%' }}
+              onClick={() => {
+                const chosen = variantModalProduct.variants[selectedVariantIdx];
+                if (chosen) {
+                  onAddToCart(`${variantModalProduct.id}::${chosen.label}`);
+                }
+                setVariantModalProduct(null);
+              }}
+            >
+              Add Portion — €
+              {Number(
+                variantModalProduct.variants?.[selectedVariantIdx]?.price ?? variantModalProduct.price
+              ).toFixed(2)}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Single-Shop Cart Rule Confirmation Modal */}
+      {pendingShopSwitch && (
+        <div className="modal-backdrop" onClick={onCancelShopSwitch}>
+          <div
+            className="auth-card"
+            style={{ maxWidth: 420 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: '#fef3c7',
+                  color: '#d97706',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={20} />
+              </div>
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Replace cart item?</h3>
+            </div>
+            <p className="section-subtitle" style={{ marginBottom: 18, lineHeight: 1.5 }}>
+              Your cart already has items from <b>{pendingShopSwitch.oldShopName}</b>. You can order from only one shop at a time. Clear previous cart and add <b>{pendingShopSwitch.itemName}</b> from <b>{pendingShopSwitch.newShopName}</b>?
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button type="button" className="btn-secondary" onClick={onCancelShopSwitch}>
+                Keep Previous
+              </button>
+              <button type="button" className="btn-primary" onClick={onConfirmShopSwitch}>
+                Replace & Add
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

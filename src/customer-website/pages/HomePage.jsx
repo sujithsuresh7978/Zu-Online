@@ -17,6 +17,7 @@ import {
 import ShopCard from '../components/ShopCard';
 import TopBrandsStrip from '../components/TopBrandsStrip';
 import CategoryProductList from '../components/CategoryProductList';
+import BottomCartBar from '../components/BottomCartBar';
 import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
 
 const HOME_FILTERS = [
@@ -35,6 +36,8 @@ export default function HomePage({
   cartCount = 0,
   onAddToCart,
   onRemoveFromCart,
+  onDeleteCartItem,
+  onClearCart,
   shops = [],
   foodCategories = [],
   foodItems = [],
@@ -319,23 +322,15 @@ export default function HomePage({
         </section>
       </main>
 
-      {cartCount > 0 && (
-        <div className="floating-cart-bar">
-          <div>
-            <div style={{ fontSize: 12, opacity: 0.9 }}>
-              {cartCount} item{cartCount > 1 ? 's' : ''} added
-            </div>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>Ready to checkout</div>
-          </div>
-          <Link
-            to="/cart"
-            className="btn-primary"
-            style={{ background: '#fff', color: '#0284c7', textDecoration: 'none' }}
-          >
-            <ShoppingBag size={16} /> View Cart →
-          </Link>
-        </div>
-      )}
+      <BottomCartBar
+        cart={cart}
+        shops={shops}
+        foodItems={foodItems}
+        onAddToCart={onAddToCart}
+        onRemoveFromCart={onRemoveFromCart}
+        onDeleteCartItem={onDeleteCartItem}
+        onClearCart={onClearCart}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Store, ChevronRight, Star } from 'lucide-react';
+import { getItemTotalQty } from '../../shared/services/billing';
 
 export default function CategoryProductList({
   title,
@@ -30,6 +31,8 @@ export default function CategoryProductList({
       <div className="cat-food-list">
         {items.map((item) => {
           const shop = shops.find((s) => s.id === item.shopId);
+          const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+          const totalQty = getItemTotalQty(cart, item.id);
           const qty = cart[item.id] || 0;
 
           return (
@@ -75,16 +78,32 @@ export default function CategoryProductList({
                         {item.rating} <Star size={10} fill="#fff" color="#fff" />
                       </span>
                     )}
+                    {hasVariants && (
+                      <span className="perm-badge" style={{ marginTop: 0 }}>
+                        {item.variants.map((v) => v.label).join(' / ')}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
                     {item.subCategory || item.category}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 800, fontSize: 15, color: '#0369a1' }}>
-                      €{Number(item.price).toFixed(2)}
+                      {hasVariants
+                        ? `From €${Math.min(...item.variants.map((v) => Number(v.price))).toFixed(2)}`
+                        : `€${Number(item.price).toFixed(2)}`}
                     </span>
 
-                    {qty === 0 ? (
+                    {hasVariants ? (
+                      <button
+                        type="button"
+                        className="add-btn"
+                        style={{ padding: '4px 12px', fontSize: 12 }}
+                        onClick={() => onAddToCart(item.id)}
+                      >
+                        {totalQty > 0 ? `+ Add (${totalQty})` : '+ Add'}
+                      </button>
+                    ) : qty === 0 ? (
                       <button
                         type="button"
                         className="add-btn"

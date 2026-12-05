@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Clock, Layers, PlusCircle, Trash2, Edit2 } from 'lucide-react';
 import { isTimeWindowActive } from '../../shared/services/timeSort';
+import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 
 export default function CategoryManagerSection({
   foodCategories,
@@ -42,14 +43,19 @@ export default function CategoryManagerSection({
   const [appCatIcon, setAppCatIcon] = useState('✨');
   const [appCatDesc, setAppCatDesc] = useState('');
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setImage(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const cropped = await cropImageTo500x500(file);
+      setImage(cropped);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') setImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const resetForm = () => {
