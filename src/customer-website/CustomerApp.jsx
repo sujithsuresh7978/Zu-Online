@@ -29,6 +29,7 @@ export default function CustomerApp({
   banners,
   categories,
   shops,
+  foodCategories,
   foodItems,
   zones,
   orders,
@@ -55,10 +56,13 @@ export default function CustomerApp({
 }) {
   const { pathname } = useLocation();
 
+  // Always show Superhero Splash Intro first on app open
+  if (showSplash) {
+    return <SplashScreen isLoggedIn={Boolean(user)} onFinish={onFinishSplash} />;
+  }
+
+  // Only show OTP Login if customer is NOT logged in (e.g. first time or after Logout)
   if (!user) {
-    if (showSplash) {
-      return <SplashScreen onFinish={onFinishSplash} />;
-    }
     return <OtpAuth terms={terms} onLoginSuccess={onLoginSuccess} />;
   }
 
@@ -107,6 +111,7 @@ export default function CustomerApp({
             <FoodPage
               banners={banners}
               shops={shops}
+              foodCategories={foodCategories}
               foodItems={foodItems}
               cart={cart}
               onAddToCart={onAddToCart}

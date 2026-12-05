@@ -1,77 +1,82 @@
 import { useEffect } from 'react';
 import { Zap } from 'lucide-react';
 
-export default function SplashScreen({ onFinish }) {
+export default function SplashScreen({ isLoggedIn = false, onFinish }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       onFinish();
-    }, 3000);
+    }, 2600);
     return () => clearTimeout(timer);
   }, [onFinish]);
 
   return (
     <div className="splash-screen">
-      {/* Animated Speed Lines */}
+      {/* Dynamic Diagonal Speed Streaks */}
       <div className="splash-speed-bg" aria-hidden="true">
-        <div className="speed-streak" style={{ top: '22%', width: '42%', animationDelay: '0s' }} />
-        <div className="speed-streak" style={{ top: '44%', width: '55%', animationDelay: '0.4s' }} />
-        <div className="speed-streak" style={{ top: '68%', width: '36%', animationDelay: '0.8s' }} />
-        <div className="speed-streak" style={{ top: '82%', width: '48%', animationDelay: '1.2s' }} />
+        <div className="speed-streak" style={{ top: '16%', width: '48%', animationDelay: '0s' }} />
+        <div className="speed-streak" style={{ top: '34%', width: '62%', animationDelay: '0.3s' }} />
+        <div className="speed-streak" style={{ top: '58%', width: '42%', animationDelay: '0.6s' }} />
+        <div className="speed-streak" style={{ top: '76%', width: '54%', animationDelay: '0.9s' }} />
+        <div className="speed-streak" style={{ top: '88%', width: '38%', animationDelay: '1.2s' }} />
       </div>
 
       <div className="splash-content">
-        {/* Custom Superhero Delivery Mascot SVG */}
-        <div className="hero-fly-wrapper">
-          <svg
-            width="92"
-            height="92"
-            viewBox="0 0 100 100"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="zu online superhero delivery icon"
-          >
-            {/* Flying Superhero Cape */}
-            <path
-              d="M14 58 C24 38, 46 36, 62 48 L36 74 C24 72, 16 66, 14 58 Z"
-              fill="#FEF08A"
-            />
-            {/* Express Delivery Box */}
-            <rect
-              x="44"
-              y="38"
-              width="34"
-              height="28"
-              rx="7"
-              fill="#FFFFFF"
-              stroke="#0369A1"
-              strokeWidth="3"
-            />
-            {/* Hot Food Steam */}
-            <path
-              d="M54 31 C54 26, 58 26, 58 22"
-              stroke="#FEF08A"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            <path
-              d="M65 31 C65 26, 69 26, 69 22"
-              stroke="#FEF08A"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Superhero Lightning Emblem on Box */}
-            <path
-              d="M63 44 L55 54 H61 L59 61 L68 51 H62 L63 44 Z"
-              fill="#0EA5E9"
-            />
-            {/* Speed Trail */}
-            <path
-              d="M12 46 H30 M8 56 H24"
-              stroke="#BAE6FD"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
+        {/* Superman-Style Flying Delivery Hero */}
+        <div className="superman-stage">
+          <div className="superman-aura" />
+          <div className="superman-flyer">
+            <svg
+              width="124"
+              height="124"
+              viewBox="0 0 120 120"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-label="zu online flying superhero delivery"
+            >
+              {/* Flowing Golden-Red/Yellow Superhero Cape */}
+              <path
+                d="M10 66 C26 44, 52 40, 74 52 L42 86 C26 84, 15 76, 10 66 Z"
+                fill="#FACC15"
+              />
+              <path
+                d="M14 64 C28 48, 48 45, 66 53 L40 78 C27 77, 18 71, 14 64 Z"
+                fill="#FEF08A"
+              />
+              {/* Superhero Body & Forward Arm Pose */}
+              <path
+                d="M44 58 L72 46 L86 38 L92 44 L76 58 L54 68 Z"
+                fill="#0284C7"
+                stroke="#FFFFFF"
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+              />
+              {/* Hero Head & Helmet Visor */}
+              <circle cx="80" cy="40" r="10" fill="#FFFFFF" stroke="#0369A1" strokeWidth="2.5" />
+              <path d="M77 37 H88 L85 43 H77 Z" fill="#38BDF8" />
+              {/* Flying Express Food Box with Lightning Emblem */}
+              <rect
+                x="48"
+                y="56"
+                width="36"
+                height="28"
+                rx="7"
+                fill="#FFFFFF"
+                stroke="#0369A1"
+                strokeWidth="3"
+              />
+              <path
+                d="M67 61 L59 71 H65 L63 79 L73 68 H67 L67 61 Z"
+                fill="#0EA5E9"
+              />
+              {/* Sonic Wind Trails */}
+              <path
+                d="M8 44 H32 M4 56 H24 M12 88 H34"
+                stroke="#BAE6FD"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
         </div>
 
         <h1 className="splash-brand">
@@ -80,10 +85,10 @@ export default function SplashScreen({ onFinish }) {
 
         <p className="splash-thought">
           <Zap size={16} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-          “Superhero Speed for Your Cravings — Fresh, Hot & Right on Time!”
+          “Faster Than Hunger — Delivered at Superhero Speed!”
         </p>
         <p className="splash-sub">
-          Everything you need in one Sky-Blue super app
+          Modern Sky-Blue Super App • Food, Delivery & Everyday Services
         </p>
 
         <div className="splash-progress-track">
@@ -91,7 +96,7 @@ export default function SplashScreen({ onFinish }) {
         </div>
 
         <button type="button" className="splash-skip-btn" onClick={onFinish}>
-          Continue to Login →
+          {isLoggedIn ? 'Enter zu online →' : 'Continue to Login →'}
         </button>
       </div>
     </div>

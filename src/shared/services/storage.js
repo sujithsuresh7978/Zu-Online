@@ -2,6 +2,7 @@ import { DEFAULT_CATEGORIES } from '../data/categories';
 import {
   DEFAULT_BANNERS,
   DEFAULT_DELIVERY_BOYS,
+  DEFAULT_FOOD_CATEGORIES,
   DEFAULT_SHOPS,
   DEFAULT_TERMS,
   DEFAULT_ZONES,
@@ -14,6 +15,7 @@ const KEYS = {
   LOCATION: 'zu_online_location',
   BANNERS: 'zu_online_banners',
   CATEGORIES: 'zu_online_categories',
+  FOOD_CATEGORIES: 'zu_online_food_categories',
   SHOPS: 'zu_online_shops',
   FOOD_ITEMS: 'zu_online_food_items',
   ORDERS: 'zu_online_orders',
@@ -161,14 +163,38 @@ export function saveShops(shops) {
 export function getSavedFoodItems() {
   const items = safeRead(KEYS.FOOD_ITEMS, null);
   if (!Array.isArray(items) || items.length === 0) return SAMPLE_FOOD_ITEMS;
-  return items.map((item) => {
+  const merged = items.map((item) => {
     const def = SAMPLE_FOOD_ITEMS.find((d) => d.id === item.id);
-    return def ? { ...def, ...item, image: item.image || def.image } : item;
+    return def
+      ? {
+          ...def,
+          ...item,
+          image: item.image || def.image,
+          foodCategoryId: item.foodCategoryId || def.foodCategoryId,
+          subCategory: item.subCategory || def.subCategory,
+        }
+      : item;
   });
+  SAMPLE_FOOD_ITEMS.forEach((def) => {
+    if (!merged.some((m) => m.id === def.id)) {
+      merged.push(def);
+    }
+  });
+  return merged;
 }
 
 export function saveFoodItems(items) {
   safeWrite(KEYS.FOOD_ITEMS, items);
+}
+
+export function getSavedFoodCategories() {
+  const saved = safeRead(KEYS.FOOD_CATEGORIES, null);
+  if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_FOOD_CATEGORIES;
+  return saved;
+}
+
+export function saveFoodCategories(foodCategories) {
+  safeWrite(KEYS.FOOD_CATEGORIES, foodCategories);
 }
 
 export function getSavedOrders() {

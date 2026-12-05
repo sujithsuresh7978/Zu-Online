@@ -34,6 +34,7 @@ import RestaurantsSection from '../components/RestaurantsSection';
 import DeliveryBoysSection from '../components/DeliveryBoysSection';
 import EmployeesSection from '../components/EmployeesSection';
 import CustomerProfileModal from '../components/CustomerProfileModal';
+import FoodCategoriesSection from '../components/FoodCategoriesSection';
 
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -79,6 +80,10 @@ export default function StaffPortalPage({
   categories,
   onAddCategory,
   onToggleCategory,
+  foodCategories = [],
+  onAddFoodCategory,
+  onUpdateFoodCategory,
+  onDeleteFoodCategory,
   foodItems,
   onAddFoodItem,
   onUpdateFoodImage,
@@ -136,6 +141,8 @@ export default function StaffPortalPage({
 
   const [foodName, setFoodName] = useState('');
   const [foodShopId, setFoodShopId] = useState(shops[0]?.id || '');
+  const [foodCatId, setFoodCatId] = useState(foodCategories[0]?.id || '');
+  const [foodSubCat, setFoodSubCat] = useState('');
   const [foodPrice, setFoodPrice] = useState('');
   const [foodEmoji, setFoodEmoji] = useState('🍽️');
   const [foodTwoEuro, setFoodTwoEuro] = useState(false);
@@ -672,6 +679,7 @@ export default function StaffPortalPage({
                 {[
                   { id: 'default', label: `Menu Items (${foodItems.length})` },
                   { id: 'add_food', label: 'Add Food Item' },
+                  { id: 'food_cats', label: `Food Categories & Time (${foodCategories.length})` },
                   { id: 'banners', label: `Banners & Offers (${banners.length})` },
                 ].map((st) => (
                   <button
@@ -732,12 +740,15 @@ export default function StaffPortalPage({
                       e.preventDefault();
                       if (!foodName.trim() || !foodPrice) return;
                       const shop = shops.find((s) => s.id === foodShopId) || shops[0];
+                      const chosenCat = foodCategories.find((c) => c.id === foodCatId);
                       onAddFoodItem({
                         id: `f-${Date.now()}`,
                         shopId: shop.id,
+                        foodCategoryId: chosenCat?.id || '',
+                        subCategory: foodSubCat.trim() || chosenCat?.subCategories?.[0] || '',
                         name: foodName.trim(),
                         restaurant: shop.name,
-                        category: foodTwoEuro ? '€2 Foods' : 'Specials',
+                        category: foodTwoEuro ? '€2 Foods' : chosenCat?.name || 'Specials',
                         price: Number(foodPrice),
                         originalPrice: Number(foodPrice) + 1.5,
                         isTopOffer: true,
@@ -748,6 +759,7 @@ export default function StaffPortalPage({
                         image: foodImage500,
                       });
                       setFoodName('');
+                      setFoodSubCat('');
                       setFoodPrice('');
                       setFoodImage500('');
                       setSubTab('default');
@@ -785,6 +797,24 @@ export default function StaffPortalPage({
                         {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div className="form-group">
+                        <label className="form-label">Food Category</label>
+                        <select className="form-input" value={foodCatId} onChange={(e) => setFoodCatId(e.target.value)}>
+                          {foodCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Subcategory</label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="e.g. Chicken Dum Biryani"
+                          value={foodSubCat}
+                          onChange={(e) => setFoodSubCat(e.target.value)}
+                        />
+                      </div>
+                    </div>
                     <div className="form-group">
                       <label className="form-label">Food Name *</label>
                       <input type="text" className="form-input" value={foodName} onChange={(e) => setFoodName(e.target.value)} required />
@@ -806,6 +836,15 @@ export default function StaffPortalPage({
                     <button type="submit" className="btn-primary">Add Food Item</button>
                   </form>
                 </div>
+              )}
+
+              {subTab === 'food_cats' && (
+                <FoodCategoriesSection
+                  foodCategories={foodCategories}
+                  onAddFoodCategory={onAddFoodCategory}
+                  onUpdateFoodCategory={onUpdateFoodCategory}
+                  onDeleteFoodCategory={onDeleteFoodCategory}
+                />
               )}
 
               {subTab === 'banners' && (

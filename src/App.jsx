@@ -11,6 +11,7 @@ import {
   getSavedDeliveryBoys,
   getSavedEmployees,
   getSavedEmpWorkLogs,
+  getSavedFoodCategories,
   getSavedFoodItems,
   getSavedLocation,
   getSavedOrders,
@@ -29,6 +30,7 @@ import {
   saveDeliveryBoys,
   saveEmployees,
   saveEmpWorkLogs,
+  saveFoodCategories,
   saveFoodItems,
   saveLocation,
   saveOrders,
@@ -46,15 +48,17 @@ import {
 function AppCoordinator() {
   const { pathname } = useLocation();
 
-  // Customer states
+  // Customer states: always show Superhero Splash first on app open,
+  // then skip OTP login automatically if customer is already logged in!
   const [user, setUser] = useState(() => getSavedUser());
-  const [showSplash, setShowSplash] = useState(() => !getSavedUser());
+  const [showSplash, setShowSplash] = useState(true);
   const [savedLocation, setSavedLocation] = useState(() => getSavedLocation());
   const [editingLocation, setEditingLocation] = useState(false);
 
   // Shared Data & Business Layer
   const [banners, setBanners] = useState(() => getSavedBanners());
   const [categories, setCategories] = useState(() => getSavedCategories());
+  const [foodCategories, setFoodCategories] = useState(() => getSavedFoodCategories());
   const [shops, setShops] = useState(() => getSavedShops());
   const [foodItems, setFoodItems] = useState(() => getSavedFoodItems());
   const [orders, setOrders] = useState(() => getSavedOrders());
@@ -393,6 +397,24 @@ function AppCoordinator() {
     saveFoodItems(updated);
   };
 
+  const handleAddFoodCategory = (newCat) => {
+    const updated = [...foodCategories, newCat];
+    setFoodCategories(updated);
+    saveFoodCategories(updated);
+  };
+
+  const handleUpdateFoodCategory = (catId, patch) => {
+    const updated = foodCategories.map((c) => (c.id === catId ? { ...c, ...patch } : c));
+    setFoodCategories(updated);
+    saveFoodCategories(updated);
+  };
+
+  const handleDeleteFoodCategory = (catId) => {
+    const updated = foodCategories.filter((c) => c.id !== catId);
+    setFoodCategories(updated);
+    saveFoodCategories(updated);
+  };
+
   const handleAddTerm = (newTerm) => {
     const updated = [newTerm, ...terms];
     setTerms(updated);
@@ -542,6 +564,10 @@ function AppCoordinator() {
         categories={categories}
         onAddCategory={handleAddCategory}
         onToggleCategory={handleToggleCategory}
+        foodCategories={foodCategories}
+        onAddFoodCategory={handleAddFoodCategory}
+        onUpdateFoodCategory={handleUpdateFoodCategory}
+        onDeleteFoodCategory={handleDeleteFoodCategory}
         foodItems={foodItems}
         onAddFoodItem={handleAddFoodItem}
         onUpdateFoodImage={handleUpdateFoodImage}
@@ -589,6 +615,7 @@ function AppCoordinator() {
       banners={banners}
       categories={categories}
       shops={shops}
+      foodCategories={foodCategories}
       foodItems={foodItems}
       zones={zones}
       orders={orders}

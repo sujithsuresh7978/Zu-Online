@@ -3193,3 +3193,211 @@ select {
 .split-login-btn:hover {
   background: linear-gradient(135deg, #0284c7, #0369a1);
 }
+
+/* ===================================================
+   Superman Splash + Compact Food Banner + Categories
+   =================================================== */
+.superman-stage {
+  position: relative;
+  width: 170px;
+  height: 150px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+}
+
+.superman-aura {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.34), rgba(56, 189, 248, 0.14) 60%, transparent 72%);
+  animation: pulseAura 1.8s ease-in-out infinite;
+}
+
+@keyframes pulseAura {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+.superman-flyer {
+  position: relative;
+  z-index: 2;
+  animation: supermanFly 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes supermanFly {
+  0% {
+    transform: translate(-18px, 12px) rotate(-6deg) scale(0.95);
+  }
+  50% {
+    transform: translate(12px, -12px) rotate(4deg) scale(1.06);
+  }
+  100% {
+    transform: translate(-18px, 12px) rotate(-6deg) scale(0.95);
+  }
+}
+
+/* Compact Food Banner (Reduced width & sleek height) */
+.compact-food-banner-wrap {
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.compact-food-banner-wrap .banner-section {
+  margin-top: 12px;
+}
+
+.compact-food-banner-wrap .banner-carousel {
+  min-height: 118px;
+  border-radius: 18px;
+}
+
+.compact-food-banner-wrap .banner-content {
+  padding: 16px 24px;
+}
+
+.compact-food-banner-wrap .banner-title {
+  font-size: 19px;
+  margin-bottom: 4px;
+}
+
+.compact-food-banner-wrap .banner-subtitle {
+  font-size: 12px;
+}
+
+/* Time-Sorted Food Categories Strip */
+.fcat-strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+}
+
+.fcat-chip-card {
+  min-width: 102px;
+  max-width: 112px;
+  background: var(--white);
+  border: 1.5px solid var(--slate-200);
+  border-radius: 16px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.fcat-chip-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--sky-400);
+}
+
+.fcat-chip-card.selected {
+  border-color: var(--sky-500);
+  background: var(--sky-50);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.22);
+}
+
+.fcat-chip-card.ended {
+  opacity: 0.65;
+  filter: grayscale(0.35);
+}
+
+.fcat-avatar-wrap {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--sky-100);
+  display: grid;
+  place-items: center;
+}
+
+.fcat-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fcat-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--slate-900);
+  text-align: center;
+  line-height: 1.2;
+}
+
+.fcat-time-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.fcat-time-tag.live {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.fcat-time-tag.off {
+  background: var(--slate-100);
+  color: var(--slate-500);
+}
+
+/* Multi-Shop Category Food Row (Food left, Shop Name on RIGHT) */
+.cat-food-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--slate-200);
+  background: var(--white);
+  flex-wrap: wrap;
+}
+
+.cat-food-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sky-50);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cat-food-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cat-food-shop-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sky-200);
+  background: var(--sky-50);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cat-food-shop-right:hover {
+  background: var(--sky-100);
+  border-color: var(--sky-500);
+}
