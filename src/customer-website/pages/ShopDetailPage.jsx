@@ -9,8 +9,8 @@ import {
   ShoppingBag,
   Tag,
 } from 'lucide-react';
-import { DEFAULT_COUPONS } from '../data/initialData';
-import { calculateBill } from '../utils/billing';
+import { DEFAULT_COUPONS } from '../../shared/data/initialData';
+import { calculateBill } from '../../shared/services/billing';
 
 export default function ShopDetailPage({
   shops,

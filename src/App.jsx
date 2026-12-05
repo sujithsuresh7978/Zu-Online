@@ -1,19 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import SplashScreen from './components/SplashScreen';
-import OtpAuth from './components/OtpAuth';
-import LocationGate from './components/LocationGate';
-import Header from './components/Header';
-import MobileBottomNav from './components/MobileBottomNav';
-import HomePage from './pages/HomePage';
-import FoodPage from './pages/FoodPage';
-import ShopDetailPage from './pages/ShopDetailPage';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import ProfilePage from './pages/ProfilePage';
-import ZuFreshPage from './pages/ZuFreshPage';
-import GamesPage from './pages/GamesPage';
-import StaffPortalPage from './pages/StaffPortalPage';
+import { BrowserRouter, useLocation } from 'react-router-dom';
+import CustomerApp from './customer-website/CustomerApp';
+import AdminApp from './admin-panel/AdminApp';
 import {
   clearStaffSession,
   clearUser,
@@ -53,9 +41,9 @@ import {
   saveTheme,
   saveUser,
   saveZones,
-} from './utils/storage';
+} from './shared/services/storage';
 
-function AppRoutes() {
+function AppCoordinator() {
   const { pathname } = useLocation();
 
   // Customer states
@@ -64,7 +52,7 @@ function AppRoutes() {
   const [savedLocation, setSavedLocation] = useState(() => getSavedLocation());
   const [editingLocation, setEditingLocation] = useState(false);
 
-  // Shared app data
+  // Shared Data & Business Layer
   const [banners, setBanners] = useState(() => getSavedBanners());
   const [categories, setCategories] = useState(() => getSavedCategories());
   const [shops, setShops] = useState(() => getSavedShops());
@@ -78,6 +66,18 @@ function AppRoutes() {
   const [terms, setTerms] = useState(() => getSavedTerms());
   const [themeMode, setThemeMode] = useState(() => getSavedTheme());
   const [pushNotifications, setPushNotifications] = useState(() => getSavedPushNotifications());
+
+  const [cart, setCart] = useState({});
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [tipAmount, setTipAmount] = useState(0);
+  const [walletApplied, setWalletApplied] = useState(0);
+  const [restaurantNote, setRestaurantNote] = useState('');
+  const [deliveryNote, setDeliveryNote] = useState('');
+
+  // Admin & Staff states
+  const [employees, setEmployees] = useState(() => getSavedEmployees());
+  const [staffSession, setStaffSession] = useState(() => getStaffSession());
+  const [empWorkLogs, setEmpWorkLogs] = useState(() => getSavedEmpWorkLogs());
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -96,18 +96,6 @@ function AppRoutes() {
     saveTheme(mode);
   };
 
-  const [cart, setCart] = useState({});
-  const [appliedCoupon, setAppliedCoupon] = useState('');
-  const [tipAmount, setTipAmount] = useState(0);
-  const [walletApplied, setWalletApplied] = useState(0);
-  const [restaurantNote, setRestaurantNote] = useState('');
-  const [deliveryNote, setDeliveryNote] = useState('');
-
-  // Staff / Admin Portal states
-  const [employees, setEmployees] = useState(() => getSavedEmployees());
-  const [staffSession, setStaffSession] = useState(() => getStaffSession());
-  const [empWorkLogs, setEmpWorkLogs] = useState(() => getSavedEmpWorkLogs());
-
   const syncCustomerToDirectory = (custObj) => {
     setCustomersDirectory((prev) => {
       const key = custObj.contact || custObj.phone || custObj.name;
@@ -120,7 +108,6 @@ function AppRoutes() {
     });
   };
 
-  // Customer handlers
   const handleLoginSuccess = (loggedInUser) => {
     saveUser(loggedInUser);
     setUser(loggedInUser);
@@ -196,7 +183,6 @@ function AppRoutes() {
     setOrders(updated);
     saveOrders(updated);
 
-    // Deduct used wallet money cleanly
     if (bill.walletUsed > 0 && user) {
       const updatedUser = {
         ...user,
@@ -238,11 +224,9 @@ function AppRoutes() {
     saveReviews(updated);
   };
 
-  // Staff / Admin handlers (with automatic Working Time Clock-In / Clock-Out!)
   const handleStaffLogin = (emp) => {
     saveStaffSession(emp);
     setStaffSession(emp);
-
     const newLog = {
       id: `WLOG-${Date.now()}`,
       employeeId: emp.id,
@@ -478,7 +462,6 @@ function AppRoutes() {
     saveZones(updated);
   };
 
-  // Admin Wallet & Refund handlers
   const creditCustomerWallet = (targetCustomer, amount, txTitle) => {
     const tx = {
       id: `w-${Date.now()}`,
@@ -537,10 +520,10 @@ function AppRoutes() {
     }
   };
 
-  // 1) Completely Separate Staff / Office Admin Portal (/staff)
+  // Layer 2: Admin Panel Portal (/staff)
   if (pathname.startsWith('/staff')) {
     return (
-      <StaffPortalPage
+      <AdminApp
         staffSession={staffSession}
         employees={employees}
         empWorkLogs={empWorkLogs}
@@ -588,167 +571,55 @@ function AppRoutes() {
     );
   }
 
-  // 2) Customer Flow: Splash Screen -> OTP Login -> Location Gate -> Website
-  if (!user) {
-    if (showSplash) {
-      return <SplashScreen onFinish={() => setShowSplash(false)} />;
-    }
-    return <OtpAuth terms={terms} onLoginSuccess={handleLoginSuccess} />;
-  }
-
-  if (!savedLocation || editingLocation) {
-    return (
-      <LocationGate
-        onLocationSaved={handleLocationSaved}
-        isModal={editingLocation}
-        onCancel={() => setEditingLocation(false)}
-      />
-    );
-  }
-
-  const totalCartCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
-  const hideTopHeader = pathname === '/' || pathname === '/cart' || pathname === '/checkout';
-  const hideMobileNav = pathname === '/cart' || pathname === '/checkout';
-
+  // Layer 1: Customer Website (/)
   return (
-    <>
-      {!hideTopHeader && (
-        <Header
-          user={user}
-          savedLocation={savedLocation}
-          onChangeLocation={() => setEditingLocation(true)}
-          cartCount={totalCartCount}
-        />
-      )}
-
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <HomePage
-              user={user}
-              savedLocation={savedLocation}
-              onChangeLocation={() => setEditingLocation(true)}
-              cartCount={totalCartCount}
-              banners={banners}
-              categories={categories}
-            />
-          }
-        />
-        <Route
-          path="/food"
-          element={
-            <FoodPage
-              banners={banners}
-              shops={shops}
-              foodItems={foodItems}
-              cart={cart}
-              onAddToCart={handleAddToCart}
-              onRemoveFromCart={handleRemoveFromCart}
-            />
-          }
-        />
-        <Route
-          path="/food/shop/:shopId"
-          element={
-            <ShopDetailPage
-              shops={shops}
-              foodItems={foodItems}
-              zones={zones}
-              savedLocation={savedLocation}
-              cart={cart}
-              appliedCoupon={appliedCoupon}
-              onApplyCoupon={setAppliedCoupon}
-              onAddToCart={handleAddToCart}
-              onRemoveFromCart={handleRemoveFromCart}
-            />
-          }
-        />
-        <Route
-          path="/cart"
-          element={
-            <CartPage
-              savedLocation={savedLocation}
-              shops={shops}
-              foodItems={foodItems}
-              zones={zones}
-              cart={cart}
-              appliedCoupon={appliedCoupon}
-              onApplyCoupon={setAppliedCoupon}
-              onAddToCart={handleAddToCart}
-              onRemoveFromCart={handleRemoveFromCart}
-              tipAmount={tipAmount}
-              onChangeTip={setTipAmount}
-              restaurantNote={restaurantNote}
-              onChangeRestaurantNote={setRestaurantNote}
-              deliveryNote={deliveryNote}
-              onChangeDeliveryNote={setDeliveryNote}
-            />
-          }
-        />
-        <Route
-          path="/checkout"
-          element={
-            <CheckoutPage
-              user={user}
-              savedLocation={savedLocation}
-              shops={shops}
-              foodItems={foodItems}
-              zones={zones}
-              cart={cart}
-              appliedCoupon={appliedCoupon}
-              tipAmount={tipAmount}
-              walletApplied={walletApplied}
-              onChangeWalletApplied={setWalletApplied}
-              onCompleteOrder={handleCompleteOrder}
-            />
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <ProfilePage
-              user={user}
-              savedLocation={savedLocation}
-              onChangeLocation={() => setEditingLocation(true)}
-              onUpdateUser={handleUpdateUser}
-              onLogout={handleLogout}
-              orders={orders}
-              shops={shops}
-              supportTickets={supportTickets}
-              onAddSupportTicket={handleAddSupportTicket}
-              reviews={reviews}
-              onAddReview={handleAddReview}
-              themeMode={themeMode}
-              onChangeTheme={handleChangeTheme}
-            />
-          }
-        />
-        <Route
-          path="/zu-fresh"
-          element={
-            <ZuFreshPage
-              cart={cart}
-              onAddToCart={handleAddToCart}
-              onRemoveFromCart={handleRemoveFromCart}
-            />
-          }
-        />
-        <Route
-          path="/games"
-          element={<GamesPage user={user} onUpdateUser={handleUpdateUser} />}
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      {!hideMobileNav && <MobileBottomNav />}
-    </>
+    <CustomerApp
+      user={user}
+      showSplash={showSplash}
+      onFinishSplash={() => setShowSplash(false)}
+      savedLocation={savedLocation}
+      editingLocation={editingLocation}
+      onStartEditLocation={() => setEditingLocation(true)}
+      onCancelEditLocation={() => setEditingLocation(false)}
+      onLocationSaved={handleLocationSaved}
+      onLoginSuccess={handleLoginSuccess}
+      onUpdateUser={handleUpdateUser}
+      onLogout={handleLogout}
+      terms={terms}
+      banners={banners}
+      categories={categories}
+      shops={shops}
+      foodItems={foodItems}
+      zones={zones}
+      orders={orders}
+      supportTickets={supportTickets}
+      reviews={reviews}
+      cart={cart}
+      appliedCoupon={appliedCoupon}
+      tipAmount={tipAmount}
+      walletApplied={walletApplied}
+      restaurantNote={restaurantNote}
+      deliveryNote={deliveryNote}
+      themeMode={themeMode}
+      onChangeTheme={handleChangeTheme}
+      onApplyCoupon={setAppliedCoupon}
+      onChangeTip={setTipAmount}
+      onChangeWalletApplied={setWalletApplied}
+      onChangeRestaurantNote={setRestaurantNote}
+      onChangeDeliveryNote={setDeliveryNote}
+      onAddToCart={handleAddToCart}
+      onRemoveFromCart={handleRemoveFromCart}
+      onCompleteOrder={handleCompleteOrder}
+      onAddSupportTicket={handleAddSupportTicket}
+      onAddReview={handleAddReview}
+    />
   );
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AppCoordinator />
     </BrowserRouter>
   );
 }

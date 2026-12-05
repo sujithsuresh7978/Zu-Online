@@ -26,14 +26,14 @@ import {
   EyeOff,
   RefreshCw,
 } from 'lucide-react';
-import { AVAILABLE_PERMISSIONS } from '../utils/storage';
-import { cropImageTo500x500 } from '../utils/imageCrop';
-import OrdersSection from '../components/admin/OrdersSection';
-import CodSettlementSection from '../components/admin/CodSettlementSection';
-import RestaurantsSection from '../components/admin/RestaurantsSection';
-import DeliveryBoysSection from '../components/admin/DeliveryBoysSection';
-import EmployeesSection from '../components/admin/EmployeesSection';
-import CustomerProfileModal from '../components/admin/CustomerProfileModal';
+import { AVAILABLE_PERMISSIONS } from '../../shared/services/storage';
+import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import OrdersSection from '../components/OrdersSection';
+import CodSettlementSection from '../components/CodSettlementSection';
+import RestaurantsSection from '../components/RestaurantsSection';
+import DeliveryBoysSection from '../components/DeliveryBoysSection';
+import EmployeesSection from '../components/EmployeesSection';
+import CustomerProfileModal from '../components/CustomerProfileModal';
 
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },

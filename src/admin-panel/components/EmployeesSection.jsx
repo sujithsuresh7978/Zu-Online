@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Copy, Check, Clock } from 'lucide-react';
-import { AVAILABLE_PERMISSIONS } from '../../utils/storage';
+import { AVAILABLE_PERMISSIONS } from '../../shared/services/storage';
 
 function formatMinutes(totalMins) {
   const mins = Number(totalMins || 0);

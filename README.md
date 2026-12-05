@@ -20,6 +20,27 @@ A Sky-Blue themed **React + Vite** multi-service super app inspired by Zomato, S
 - **Cash On Delivery Settlement View** (`Receive` / `Received` tracking)
 - **Restaurant & Rider Onboarding** (500×500 auto-cropped food images, FSSAI/GST, Driving Licence/ID proof, Zone Radius, Employee Working Time & Attendance)
 
+## Project Architecture (Layered Folder Structure)
+```text
+zu-online-application/
+├── public/                      # PWA assets, manifest, service worker & images
+└── src/
+    ├── customer-website/        # Layer 1: Customer Web Application
+    │   ├── components/          # Splash, OTP Auth, Location, Header, Banners, Mobile Nav
+    │   ├── pages/               # Home, Food, Shop Menu, Cart, Checkout, Profile, zu fresh, Games
+    │   └── CustomerApp.jsx
+    ├── admin-panel/             # Layer 2: Separate Office Staff & Admin Portal (/staff)
+    │   ├── components/          # Orders, COD View, Vendors, Delivery Boys, Employees, Customer Modal
+    │   ├── pages/               # StaffPortalPage
+    │   └── AdminApp.jsx
+    ├── shared/                  # Layer 3: Shared Data, Business Services & Theme
+    │   ├── data/                # Categories, sample shops/items, initial orders & terms
+    │   ├── services/            # localStorage persistence, billing engine & 500x500 image crop
+    │   └── styles/              # Global Sky-Blue & Dark Mode design system
+    ├── App.jsx                  # Root coordinator & shared state
+    └── main.jsx
+```
+
 ## Tech Stack
 - **Frontend:** React 19, React Router DOM, Lucide Icons, Vite
 - **PWA:** Web App Manifest + Service Worker

@@ -13,7 +13,7 @@ import {
   Bike,
   PartyPopper,
 } from 'lucide-react';
-import { calculateBill } from '../utils/billing';
+import { calculateBill } from '../../shared/services/billing';
 
 export default function CheckoutPage({
   user,
