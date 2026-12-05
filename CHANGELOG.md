@@ -4,6 +4,14 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.4.0] — 2026-12-05
+### Classic Standard Zomato-Style Home Page & Code Optimization
+- **Classic Home Redesign (`HomePage.jsx`):** Replaced oversized home promo hero with a sleek Sky-Blue + Royal-Blue search header, top-mounted Super App service categories strip, classic filter pills (`All`, `Free Delivery`, `Rating 4.6+`, `Top Offers`, `Nearest`), circular Food Categories (`Inspiration for your order`), **"Top brands for you"** circular strip (`TopBrandsStrip.jsx`), and Delivery Restaurants grid.
+- **3-Column Desktop / 1-Column Phone Shop Grid:** Updated `.z-shops-grid` in `index.css` to strictly show **3 shops per row** on Desktop, 2 on Tablet, and **1 shop per row** stacked cleanly on Mobile phones.
+- **Code Optimization & Deduplication:** Extracted shared `ShopCard.jsx` and `TopBrandsStrip.jsx` components (eliminating duplicate shop card logic between `HomePage` and `FoodPage`) and added route-level lazy loading for secondary customer pages in `CustomerApp.jsx`.
+
+---
+
 ## [v1.3.0] — 2026-12-05
 ### AI Superman First Page & Sky-Blue + Royal-Blue Theme
 - **Bolt-Style AI 3D Superman Splash Screen (`SplashScreen.jsx`):** Added a custom AI-generated 3D stylized Superman delivery superhero illustration (`public/images/zu-superman-splash.jpg`) over a Sky-Blue + Royal-Blue canvas, responsive for both mobile portrait and widescreen desktop.

@@ -2,16 +2,15 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Search,
-  Star,
-  Clock,
   ArrowLeft,
   Tag,
   ShoppingBag,
-  Lock,
   Store,
   X,
 } from 'lucide-react';
 import BannerCarousel from '../components/BannerCarousel';
+import ShopCard from '../components/ShopCard';
+import TopBrandsStrip from '../components/TopBrandsStrip';
 import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
 
 const FILTERS = [
@@ -93,77 +92,6 @@ export default function FoodPage({
   const firstBatchShops = sortedShops.slice(0, 3);
   const restShops = sortedShops.slice(3);
   const totalCartCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
-
-  const getShopHeroPhoto = (shop) => {
-    if (shop.mainImage) return shop.mainImage;
-    const itemWithImg = foodItems.find((f) => f.shopId === shop.id && f.image);
-    return itemWithImg?.image || '';
-  };
-
-  const renderShopCard = (shop) => {
-    const heroPhoto = getShopHeroPhoto(shop);
-    return (
-      <div
-        key={shop.id}
-        role={shop.isOpen ? 'button' : undefined}
-        tabIndex={shop.isOpen ? 0 : undefined}
-        className={`z-shop-card ${shop.isOpen ? '' : 'closed'}`}
-        onClick={() => {
-          if (shop.isOpen) navigate(`/food/shop/${shop.id}`);
-        }}
-        onKeyDown={(e) => {
-          if (shop.isOpen && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            navigate(`/food/shop/${shop.id}`);
-          }
-        }}
-      >
-        <div className="z-shop-media">
-          {heroPhoto ? (
-            <img src={heroPhoto} alt={shop.name} className="z-shop-img" />
-          ) : (
-            <span style={{ fontSize: 54 }}>{shop.emoji}</span>
-          )}
-          <div className="z-shop-scrim" />
-
-          <span className="z-shop-time-pill">
-            <Clock size={12} /> {shop.time} • {shop.distanceKm} km
-          </span>
-
-          <div className="z-shop-offer-text">
-            {shop.isOpen ? (
-              shop.offerBadge || 'GREAT OFFERS'
-            ) : (
-              <>
-                <Lock size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                CURRENTLY CLOSED
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="z-shop-body">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <h3 className="z-shop-name">{shop.name}</h3>
-            <span className="z-rating-badge">
-              {shop.rating} <Star size={11} fill="#fff" color="#fff" />
-            </span>
-          </div>
-
-          <p className="z-shop-cuisine">{shop.cuisine}</p>
-
-          <div className="z-shop-footer">
-            <span style={{ color: shop.freeDelivery ? '#16a34a' : '#64748b', fontWeight: 700 }}>
-              {shop.freeDelivery ? 'Free Delivery' : `${shop.zone} Delivery`}
-            </span>
-            <span style={{ color: shop.isOpen ? '#0284c7' : '#64748b', fontWeight: 800 }}>
-              {shop.isOpen ? 'Order Now →' : 'Closed'}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <main className="app-container" style={{ paddingBottom: 105 }}>
@@ -432,8 +360,10 @@ export default function FoodPage({
         </section>
       )}
 
-      {/* Shop Filter Pills & Restaurants Grid */}
-      <section style={{ marginTop: 26 }}>
+      {/* Top Brands Strip & Shop Filter Pills / Restaurants Grid */}
+      <TopBrandsStrip shops={shops} foodItems={foodItems} />
+
+      <section style={{ marginTop: 22 }}>
         <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 12 }}>
           All Restaurants Delivering to You
         </h2>
@@ -450,7 +380,11 @@ export default function FoodPage({
           ))}
         </div>
 
-        <div className="z-shops-grid">{firstBatchShops.map(renderShopCard)}</div>
+        <div className="z-shops-grid">
+          {firstBatchShops.map((shop) => (
+            <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
+          ))}
+        </div>
 
         {sortedShops.length > 0 && (
           <div style={{ margin: '26px 0' }}>
@@ -458,7 +392,13 @@ export default function FoodPage({
           </div>
         )}
 
-        {restShops.length > 0 && <div className="z-shops-grid">{restShops.map(renderShopCard)}</div>}
+        {restShops.length > 0 && (
+          <div className="z-shops-grid">
+            {restShops.map((shop) => (
+              <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
+            ))}
+          </div>
+        )}
       </section>
 
       {totalCartCount > 0 && (

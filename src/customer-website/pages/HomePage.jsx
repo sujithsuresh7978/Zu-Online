@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -10,191 +10,290 @@ import {
   Gamepad2,
   ShoppingBag,
   User,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
+import ShopCard from '../components/ShopCard';
+import TopBrandsStrip from '../components/TopBrandsStrip';
+import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
+
+const HOME_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'free_delivery', label: 'Free Delivery' },
+  { id: 'top_rated', label: 'Rating 4.6+' },
+  { id: 'top_offers', label: 'Top Offers' },
+  { id: 'nearest', label: 'Nearest' },
+];
 
 export default function HomePage({
   user,
   savedLocation,
   onChangeLocation,
   cartCount,
-  banners,
-  categories,
+  categories = [],
+  shops = [],
+  foodCategories = [],
+  foodItems = [],
 }) {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [failedImages, setFailedImages] = useState({});
-  const [bannerIndex, setBannerIndex] = useState(0);
-
-  const homeBanners = banners.filter(
-    (b) => b.placement === 'all' || b.placement === 'home'
-  );
-
-  useEffect(() => {
-    if (homeBanners.length <= 1) return;
-    const timer = setInterval(() => {
-      setBannerIndex((prev) => (prev + 1) % homeBanners.length);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [homeBanners.length]);
-
-  const currentBanner = homeBanners[bannerIndex % Math.max(1, homeBanners.length)] || {
-    tag: 'FREE DELIVERY',
-    title: 'Wake Up to Tasty Savings!!',
-    subtitle: 'Enjoy 30% OFF (Up to €5) on Food orders',
-  };
-
-  const filteredCategories = categories.filter(
-    (cat) =>
-      cat.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cat.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const [activeFilter, setActiveFilter] = useState('all');
+  const [selectedFoodCatId, setSelectedFoodCatId] = useState(null);
 
   const displayName = user?.name?.trim() || 'Profile';
+  const sortedCategories = useMemo(
+    () => sortFoodCategoriesByTime(foodCategories),
+    [foodCategories]
+  );
+
+  const selectedCatObj = sortedCategories.find((c) => c.id === selectedFoodCatId) || null;
+
+  const filteredShops = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return shops
+      .filter((shop) => {
+        // Search query match across shop name, cuisine, zone, or matching food item
+        if (q) {
+          const shopMatch =
+            shop.name.toLowerCase().includes(q) ||
+            (shop.cuisine || '').toLowerCase().includes(q) ||
+            (shop.zone || '').toLowerCase().includes(q);
+          const itemMatch = foodItems.some(
+            (it) =>
+              it.shopId === shop.id &&
+              it.isAvailable !== false &&
+              it.name.toLowerCase().includes(q)
+          );
+          if (!shopMatch && !itemMatch) return false;
+        }
+
+        // Selected food category filter
+        if (selectedCatObj) {
+          const hasMatchingFood = foodItems.some(
+            (it) =>
+              it.shopId === shop.id &&
+              it.isAvailable !== false &&
+              (it.foodCategoryId === selectedCatObj.id ||
+                (it.category || '').toLowerCase() === selectedCatObj.name.toLowerCase() ||
+                it.name.toLowerCase().includes(selectedCatObj.name.toLowerCase()))
+          );
+          if (!hasMatchingFood) return false;
+        }
+
+        // Zomato-style quick filters
+        if (activeFilter === 'free_delivery') return shop.freeDelivery;
+        if (activeFilter === 'top_rated') return Number(shop.rating || 0) >= 4.6;
+        if (activeFilter === 'top_offers') return shop.hasTopOffer;
+        if (activeFilter === 'nearest') return shop.isNearest;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+        return Number(a.distanceKm || 99) - Number(b.distanceKm || 99);
+      });
+  }, [shops, foodItems, searchQuery, selectedCatObj, activeFilter]);
 
   return (
-    <div style={{ paddingBottom: 86 }}>
-      {/* Unified Sky-Blue Hero: Location -> Search -> Banner (Screenshot 1 Model) */}
-      <section className="y-hero-wrapper">
-        <div className="sky-hero-glow" aria-hidden="true" />
-        <div className="y-hero-inner">
-          {/* Top Location + Desktop Nav */}
-          <div className="y-hero-topbar">
+    <div style={{ paddingBottom: 88 }}>
+      {/* Clean Classic Zomato-Standard Header (Sky Blue + Blue Brand Bar) */}
+      <header className="z-classic-topbar">
+        <div className="z-classic-topbar-inner">
+          <div className="z-classic-brand-row">
+            <Link to="/" className="brand-logo" style={{ textDecoration: 'none' }}>
+              <div className="brand-badge sky-badge-glass">zu</div>
+              <div className="brand-text" style={{ color: '#ffffff' }}>
+                zu <span style={{ color: '#bae6fd' }}>online</span>
+              </div>
+            </Link>
+
             <button
               type="button"
-              className="y-loc-btn"
+              className="location-pill sky-location-glass"
               onClick={onChangeLocation}
             >
-              <MapPin size={20} style={{ flexShrink: 0 }} />
-              <div style={{ textAlign: 'left', minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  Home <ChevronDown size={16} />
-                </div>
-                <div className="y-loc-sub">
-                  {savedLocation?.label || 'Tap to set delivery location'}
-                </div>
-              </div>
+              <MapPin size={14} />
+              <span className="location-pill-text">
+                {savedLocation?.label || 'Set Location'}
+              </span>
+              <ChevronDown size={14} />
             </button>
-
-            <nav className="header-actions desktop-only-nav">
-              <Link to="/" className="nav-btn sky-nav-btn active">
-                <HomeIcon size={15} /> Home
-              </Link>
-              <Link to="/food" className="nav-btn sky-nav-btn">
-                <UtensilsCrossed size={15} /> Food
-              </Link>
-              <Link to="/zu-fresh" className="nav-btn sky-nav-btn">
-                <Leaf size={15} /> zu fresh
-              </Link>
-              <Link to="/games" className="nav-btn sky-nav-btn">
-                <Gamepad2 size={15} /> Games
-              </Link>
-              {cartCount > 0 && (
-                <Link to="/cart" className="nav-btn sky-nav-btn">
-                  <ShoppingBag size={15} /> Cart ({cartCount})
-                </Link>
-              )}
-              <Link to="/profile" className="nav-btn sky-nav-btn">
-                <User size={15} /> {displayName.split(' ')[0]}
-              </Link>
-            </nav>
           </div>
 
-          {/* Translucent Search Input */}
-          <div className="y-hero-search-wrap">
-            <Search size={18} className="y-hero-search-icon" />
+          <div className="z-classic-search-wrap">
+            <Search size={17} className="z-classic-search-icon" />
             <input
               type="text"
-              className="y-hero-search-input"
-              placeholder="Search food, grocery, pharmacy..."
+              className="z-classic-search-input"
+              placeholder="Search for restaurant, cuisine, dish or service..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                className="z-classic-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
-          {/* Hero Promo Banner Content */}
-          <div className="y-hero-banner-grid">
-            <div style={{ zIndex: 2 }}>
-              <h1 className="y-hero-title">{currentBanner.title}</h1>
-              <p className="y-hero-subtitle">{currentBanner.subtitle}</p>
-              <span className="y-hero-pill">
-                {currentBanner.tag || 'FREE DELIVERY'}
-              </span>
+          <nav className="header-actions desktop-only-nav">
+            <Link to="/" className="nav-btn sky-nav-btn active">
+              <HomeIcon size={15} /> Home
+            </Link>
+            <Link to="/food" className="nav-btn sky-nav-btn">
+              <UtensilsCrossed size={15} /> Food
+            </Link>
+            <Link to="/zu-fresh" className="nav-btn sky-nav-btn">
+              <Leaf size={15} /> zu fresh
+            </Link>
+            <Link to="/games" className="nav-btn sky-nav-btn">
+              <Gamepad2 size={15} /> Games
+            </Link>
+            {cartCount > 0 && (
+              <Link to="/cart" className="nav-btn sky-nav-btn">
+                <ShoppingBag size={15} /> Cart ({cartCount})
+              </Link>
+            )}
+            <Link to="/profile" className="nav-btn sky-nav-btn">
+              <User size={15} /> {displayName.split(' ')[0]}
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="app-container" style={{ paddingTop: 14 }}>
+        {/* 1. Super App Service Categories Strip at the Very Top */}
+        <section className="z-service-strip" aria-label="All Services">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              className={`z-service-chip ${cat.isActive ? 'live' : 'soon'}`}
+              onClick={() => {
+                if (cat.isActive) navigate(cat.route);
+              }}
+              title={cat.description}
+            >
+              <span className="z-service-chip-icon">{cat.icon}</span>
+              <span className="z-service-chip-name">{cat.name}</span>
+              {!cat.isActive && <span className="z-service-soon-dot">Soon</span>}
+            </button>
+          ))}
+        </section>
+
+        {/* 2. Classic Filter Pills (Zomato Reference Bar) */}
+        <section className="z-filter-bar">
+          <span className="z-filter-label">
+            <SlidersHorizontal size={14} /> Filters
+          </span>
+          {HOME_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`z-filter-pill ${activeFilter === f.id ? 'active' : ''}`}
+              onClick={() => setActiveFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </section>
+
+        {/* 3. Classic Food Categories Strip ("Inspiration for your first order") */}
+        {sortedCategories.length > 0 && (
+          <section className="z-section-block">
+            <div className="z-section-head">
+              <h2 className="z-classic-heading" style={{ marginBottom: 0 }}>
+                Inspiration for your order
+              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {selectedCatObj && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setSelectedFoodCatId(null)}
+                  >
+                    Clear ({selectedCatObj.name})
+                  </button>
+                )}
+                <Link to="/food" className="link-btn" style={{ textDecoration: 'none' }}>
+                  Full Food Menu →
+                </Link>
+              </div>
             </div>
 
-            <div className="y-hero-visual">
-              <img
-                src={
-                  currentBanner.imageUrl ||
-                  'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=500&h=500&q=80'
-                }
-                alt={currentBanner.title}
-                className="y-hero-food-img"
-              />
+            <div className="fcat-strip" style={{ marginTop: 12 }}>
+              {sortedCategories.map((cat) => {
+                const isSelected = selectedFoodCatId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`fcat-chip-card ${isSelected ? 'selected' : ''}`}
+                    onClick={() =>
+                      setSelectedFoodCatId(isSelected ? null : cat.id)
+                    }
+                  >
+                    <div className="fcat-avatar-wrap">
+                      {cat.image ? (
+                        <img
+                          src={cat.image}
+                          alt={cat.name}
+                          className="fcat-avatar-img"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span style={{ fontSize: 28 }}>{cat.icon || '🍽️'}</span>
+                      )}
+                    </div>
+                    <div className="fcat-name">{cat.name}</div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </section>
+        )}
 
-          {/* Carousel Dots */}
-          {homeBanners.length > 1 && (
-            <div className="y-hero-dots">
-              {homeBanners.map((b, idx) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`banner-dot ${idx === bannerIndex % homeBanners.length ? 'active' : ''}`}
-                  onClick={() => setBannerIndex(idx)}
-                  aria-label={`Banner ${idx + 1}`}
-                />
+        {/* 4. Top Brands For You (Exact Zomato Circular Brand Strip) */}
+        <TopBrandsStrip shops={shops} foodItems={foodItems} />
+
+        {/* 5. Restaurants & Shops Grid (3 per row on Desktop, 1 per row on Mobile) */}
+        <section className="z-section-block">
+          <h2 className="z-classic-heading">
+            {selectedCatObj
+              ? `${selectedCatObj.name} Restaurants in ${savedLocation?.label || 'Your Area'}`
+              : `Food Delivery Restaurants in ${savedLocation?.label || 'Your Area'}`}
+          </h2>
+
+          {filteredShops.length === 0 ? (
+            <div className="panel-card" style={{ textAlign: 'center', padding: 28 }}>
+              <p style={{ fontWeight: 700, fontSize: 15 }}>
+                No matching open shops found for this filter.
+              </p>
+              <button
+                type="button"
+                className="nav-btn active"
+                style={{ marginTop: 12 }}
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveFilter('all');
+                  setSelectedFoodCatId(null);
+                }}
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="z-shops-grid">
+              {filteredShops.map((shop) => (
+                <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
               ))}
             </div>
           )}
-        </div>
-      </section>
-
-      {/* 2-Column Clean Category Cards (Screenshot 1 Model) */}
-      <main className="app-container" style={{ paddingTop: 18 }}>
-        <section className="y-cat-grid" aria-label="Service Categories">
-          {filteredCategories.map((cat) => {
-            const showPhoto = cat.image && !failedImages[cat.id];
-            return (
-              <div
-                key={cat.id}
-                role={cat.isActive ? 'button' : undefined}
-                tabIndex={cat.isActive ? 0 : undefined}
-                aria-disabled={!cat.isActive}
-                className={`y-cat-card ${cat.isActive ? 'active' : 'locked'}`}
-                onClick={() => {
-                  if (cat.isActive) navigate(cat.route);
-                }}
-                onKeyDown={(e) => {
-                  if (cat.isActive && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    navigate(cat.route);
-                  }
-                }}
-              >
-                <div className="y-cat-text-area">
-                  <h2 className="y-cat-title">{cat.name.toUpperCase()}</h2>
-                  <p className="y-cat-sub">{cat.description}</p>
-                  <span className={`y-cat-pill ${cat.isActive ? 'open' : 'soon'}`}>
-                    {cat.isActive ? 'UPTO 60% OFFER' : 'COMING SOON'}
-                  </span>
-                </div>
-
-                <div className="y-cat-img-wrap">
-                  {showPhoto ? (
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="y-cat-img"
-                      onError={() => setFailedImages((prev) => ({ ...prev, [cat.id]: true }))}
-                    />
-                  ) : (
-                    <span style={{ fontSize: 38 }}>{cat.icon}</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
         </section>
       </main>
     </div>

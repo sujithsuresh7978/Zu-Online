@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import SplashScreen from './components/SplashScreen';
 import OtpAuth from './components/OtpAuth';
@@ -6,12 +7,13 @@ import Header from './components/Header';
 import MobileBottomNav from './components/MobileBottomNav';
 import HomePage from './pages/HomePage';
 import FoodPage from './pages/FoodPage';
-import ShopDetailPage from './pages/ShopDetailPage';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import ProfilePage from './pages/ProfilePage';
-import ZuFreshPage from './pages/ZuFreshPage';
-import GamesPage from './pages/GamesPage';
+
+const ShopDetailPage = lazy(() => import('./pages/ShopDetailPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ZuFreshPage = lazy(() => import('./pages/ZuFreshPage'));
+const GamesPage = lazy(() => import('./pages/GamesPage'));
 
 export default function CustomerApp({
   user,
@@ -91,7 +93,8 @@ export default function CustomerApp({
         />
       )}
 
-      <Routes>
+      <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', fontWeight: 700, color: '#0284c7' }}>Loading...</div>}>
+        <Routes>
         <Route
           path="/"
           element={
@@ -102,6 +105,9 @@ export default function CustomerApp({
               cartCount={totalCartCount}
               banners={banners}
               categories={categories}
+              shops={shops}
+              foodCategories={foodCategories}
+              foodItems={foodItems}
             />
           }
         />
@@ -210,7 +216,8 @@ export default function CustomerApp({
           element={<GamesPage user={user} onUpdateUser={onUpdateUser} />}
         />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </Suspense>
 
       {!hideMobileNav && <MobileBottomNav />}
     </>
