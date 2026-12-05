@@ -209,7 +209,7 @@ export default function OtpAuth({ terms = [], onLoginSuccess }) {
                 type={method === 'phone' ? 'tel' : 'email'}
                 className="form-input"
                 placeholder={
-                  method === 'phone' ? 'e.g. +91 8921605824 / +356 9912 3456' : 'e.g. sujith@example.com'
+                  method === 'phone' ? 'e.g. +356 9912 3456' : 'e.g. sujith@example.com'
                 }
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}

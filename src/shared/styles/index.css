@@ -295,13 +295,17 @@ select {
 }
 
 .tab-btn {
-  padding: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 9px 6px;
   border: none;
   border-radius: 9px;
   background: transparent;
   color: var(--slate-500);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
