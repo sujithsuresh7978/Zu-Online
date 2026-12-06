@@ -120,15 +120,19 @@ export default function SuperZuPage({
       };
     }
 
-    // Food keyword search across items & shops
-    const matchedItems = foodItems.filter(
-      (f) =>
-        f.isAvailable !== false &&
-        (f.name.toLowerCase().includes(q) ||
-          (f.category || '').toLowerCase().includes(q) ||
-          (f.subCategory || '').toLowerCase().includes(q) ||
-          (f.restaurant || '').toLowerCase().includes(q))
-    );
+    // Food keyword search across items & shops (supports natural phrases like "Best Biryani near me")
+    const stopWords = new Set(['best', 'near', 'find', 'show', 'give', 'need', 'want', 'some', 'have', 'with', 'from', 'food', 'foods', 'items']);
+    const tokens = q
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !stopWords.has(w));
+
+    const matchedItems = foodItems.filter((f) => {
+      if (f.isAvailable === false) return false;
+      const haystack = `${f.name} ${f.category || ''} ${f.subCategory || ''} ${f.restaurant || ''}`.toLowerCase();
+      if (haystack.includes(q)) return true;
+      return tokens.some((tok) => haystack.includes(tok));
+    });
 
     if (matchedItems.length > 0) {
       return {
