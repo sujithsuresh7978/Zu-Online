@@ -11,6 +11,7 @@ export default function CategoryManagerSection({
   categories,
   onAddCategory,
   onToggleCategory,
+  onUpdateCategory,
   subPerms = ['create_category', 'add_subcategory', 'service_categories'],
 }) {
   const canCreateCat = subPerms.includes('create_category');
@@ -42,6 +43,12 @@ export default function CategoryManagerSection({
   const [appCatName, setAppCatName] = useState('');
   const [appCatIcon, setAppCatIcon] = useState('✨');
   const [appCatDesc, setAppCatDesc] = useState('');
+  const [appCatBadge, setAppCatBadge] = useState('UPTO 50% OFFER');
+  const [appCatImage, setAppCatImage] = useState('');
+  const [appCatVisible, setAppCatVisible] = useState(true);
+  const [editingBadgeCatId, setEditingBadgeCatId] = useState(null);
+  const [badgeDraft, setBadgeDraft] = useState('');
+  const [descDraft, setDescDraft] = useState('');
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -420,7 +427,7 @@ export default function CategoryManagerSection({
       {subTab === 'app_services' && canAppServices && (
         <div className="admin-grid" style={{ marginTop: 0 }}>
           <div className="panel-card">
-            <h3 style={{ marginBottom: 12 }}>Add Future App Service Category</h3>
+            <h3 style={{ marginBottom: 12 }}>Add App Service Category</h3>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -431,16 +438,20 @@ export default function CategoryManagerSection({
                   name: appCatName.trim(),
                   description: appCatDesc.trim() || 'Coming soon on zu online',
                   icon: appCatIcon.trim() || '✨',
+                  image: appCatImage.trim(),
                   route: `/${slug}`,
                   isActive: false,
-                  badge: 'Coming Soon',
+                  isVisible: appCatVisible,
+                  badge: appCatBadge.trim() || 'COMING SOON',
                 });
                 setAppCatName('');
                 setAppCatDesc('');
+                setAppCatBadge('UPTO 50% OFFER');
+                setAppCatImage('');
               }}
             >
               <div className="form-group">
-                <label className="form-label">Service Category Name</label>
+                <label className="form-label">Service Category Name *</label>
                 <input
                   type="text"
                   className="form-input"
@@ -449,24 +460,59 @@ export default function CategoryManagerSection({
                   required
                 />
               </div>
-              <div className="form-group">
-                <label className="form-label">Icon</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={appCatIcon}
-                  onChange={(e) => setAppCatIcon(e.target.value)}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Icon</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={appCatIcon}
+                    onChange={(e) => setAppCatIcon(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Offer Badge Text</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. UPTO 60% OFFER"
+                    value={appCatBadge}
+                    onChange={(e) => setAppCatBadge(e.target.value)}
+                  />
+                </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Description</label>
+                <label className="form-label">Subtitle / Description</label>
                 <input
                   type="text"
                   className="form-input"
+                  placeholder="e.g. FROM RESTAURANTS"
                   value={appCatDesc}
                   onChange={(e) => setAppCatDesc(e.target.value)}
                 />
               </div>
+              <div className="form-group">
+                <label className="form-label">Sample Card Image (500×500 Auto-Crop)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ fontSize: 12 }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const cropped = await cropImageTo500x500(file);
+                    setAppCatImage(cropped);
+                  }}
+                />
+              </div>
+              <label className="perm-check" style={{ marginBottom: 14 }}>
+                <input
+                  type="checkbox"
+                  checked={appCatVisible}
+                  onChange={(e) => setAppCatVisible(e.target.checked)}
+                />
+                Show on Customer Home Page
+              </label>
               <button type="submit" className="btn-primary">
                 Add Service Category
               </button>
@@ -474,22 +520,124 @@ export default function CategoryManagerSection({
           </div>
 
           <div className="panel-card">
-            <h3 style={{ marginBottom: 12 }}>App Service Categories ({categories.length})</h3>
-            {categories.map((cat) => (
-              <div key={cat.id} className="banner-list-item">
-                <div>
-                  <b>{cat.icon} {cat.name}</b>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>{cat.description}</div>
+            <h3 style={{ marginBottom: 12 }}>
+              Home Service Categories ({categories.filter((c) => c.isVisible !== false).length} Shown / {categories.length} Total)
+            </h3>
+            {categories.map((cat) => {
+              const isEditingThis = editingBadgeCatId === cat.id;
+              return (
+                <div key={cat.id} className="banner-list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {cat.image ? (
+                        <img
+                          src={cat.image}
+                          alt={cat.name}
+                          style={{ width: 46, height: 46, borderRadius: 10, objectFit: 'cover', background: '#fff', border: '1px solid #e2e8f0' }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: 28 }}>{cat.icon}</span>
+                      )}
+                      <div>
+                        <b>{cat.name}</b>{' '}
+                        <span className="perm-badge" style={{ marginTop: 0 }}>{cat.badge || 'OFFER'}</span>
+                        <div style={{ fontSize: 12, color: '#64748b' }}>{cat.description}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {onUpdateCategory && (
+                        <>
+                          <button
+                            type="button"
+                            className={`nav-btn ${cat.isVisible !== false ? 'active' : ''}`}
+                            style={{ padding: '5px 10px', fontSize: 12 }}
+                            onClick={() =>
+                              onUpdateCategory(cat.id, { isVisible: cat.isVisible === false ? true : false })
+                            }
+                          >
+                            {cat.isVisible !== false ? 'Shown on Home' : 'Hidden'}
+                          </button>
+                          <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
+                            Photo
+                            <input
+                              type="file"
+                              accept="image/*"
+                              style={{ display: 'none' }}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const cropped = await cropImageTo500x500(file);
+                                onUpdateCategory(cat.id, { image: cropped });
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="nav-btn"
+                            style={{ padding: '5px 10px', fontSize: 12 }}
+                            onClick={() => {
+                              if (isEditingThis) {
+                                setEditingBadgeCatId(null);
+                              } else {
+                                setEditingBadgeCatId(cat.id);
+                                setBadgeDraft(cat.badge || '');
+                                setDescDraft(cat.description || '');
+                              }
+                            }}
+                          >
+                            Edit Offer
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="nav-btn"
+                        style={{ padding: '5px 10px', fontSize: 12 }}
+                        onClick={() => onToggleCategory(cat.id)}
+                      >
+                        {cat.isActive ? 'Open Now' : 'Coming Soon'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditingThis && onUpdateCategory && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: 10, background: 'var(--sky-50)', borderRadius: 10 }}>
+                      <input
+                        type="text"
+                        className="form-input"
+                        style={{ flex: 1, minWidth: 150, padding: '6px 10px', fontSize: 12 }}
+                        placeholder="Offer Badge (e.g. UPTO 60% OFFER)"
+                        value={badgeDraft}
+                        onChange={(e) => setBadgeDraft(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="form-input"
+                        style={{ flex: 1, minWidth: 160, padding: '6px 10px', fontSize: 12 }}
+                        placeholder="Subtitle"
+                        value={descDraft}
+                        onChange={(e) => setDescDraft(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ padding: '6px 14px', fontSize: 12 }}
+                        onClick={() => {
+                          onUpdateCategory(cat.id, {
+                            badge: badgeDraft.trim() || cat.badge,
+                            description: descDraft.trim() || cat.description,
+                          });
+                          setEditingBadgeCatId(null);
+                        }}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  className="nav-btn"
-                  onClick={() => onToggleCategory(cat.id)}
-                >
-                  {cat.isActive ? 'Open Now' : 'Coming Soon'}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

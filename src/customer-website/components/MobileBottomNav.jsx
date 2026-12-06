@@ -1,10 +1,9 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Wallet, Leaf, Gamepad2, User } from 'lucide-react';
+import { Home, UtensilsCrossed, Leaf, Bot, User } from 'lucide-react';
 
 export default function MobileBottomNav() {
-  const { pathname, search } = useLocation();
-  const isWallet = pathname === '/profile' && search.includes('tab=wallet');
-  const isProfile = pathname === '/profile' && !isWallet;
+  const { pathname } = useLocation();
+  const isProfile = pathname === '/profile';
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
@@ -13,9 +12,9 @@ export default function MobileBottomNav() {
         <span>Home</span>
       </Link>
 
-      <Link to="/profile?tab=wallet" className={`mb-nav-item ${isWallet ? 'active' : ''}`}>
-        <Wallet size={20} />
-        <span>Wallet</span>
+      <Link to="/food" className={`mb-nav-item ${pathname.startsWith('/food') ? 'active' : ''}`}>
+        <UtensilsCrossed size={20} />
+        <span>Food</span>
       </Link>
 
       <Link to="/zu-fresh" className={`mb-nav-item ${pathname === '/zu-fresh' ? 'active' : ''}`}>
@@ -23,9 +22,9 @@ export default function MobileBottomNav() {
         <span>zu fresh</span>
       </Link>
 
-      <Link to="/games" className={`mb-nav-item ${pathname === '/games' ? 'active' : ''}`}>
-        <Gamepad2 size={20} />
-        <span>Games</span>
+      <Link to="/super-zu" className={`mb-nav-item ${pathname === '/super-zu' ? 'active' : ''}`}>
+        <Bot size={20} />
+        <span>Super Zu</span>
       </Link>
 
       <Link to="/profile" className={`mb-nav-item ${isProfile ? 'active' : ''}`}>

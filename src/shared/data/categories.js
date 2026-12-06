@@ -1,17 +1,51 @@
 /**
  * Scalable Category Configuration for "zu online"
- * Realistic images + active/coming-soon flags
+ * Showing top 4 categories on Home right now; others remain manageable in Admin Panel.
  */
 export const DEFAULT_CATEGORIES = [
   {
     id: 'food',
-    name: 'Food',
-    description: 'Order hot meals from nearby restaurants',
+    name: 'Food Delivery',
+    description: 'From Restaurants',
     icon: '🍔',
-    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=500&h=500&q=80',
+    image: '/images/cat-food-cutout.jpg',
     route: '/food',
     isActive: true,
-    badge: 'Open Now',
+    isVisible: true,
+    badge: 'UPTO 60% OFFER',
+  },
+  {
+    id: 'zu-fresh',
+    name: 'zu fresh',
+    description: 'Instant Grocery & Fresh',
+    icon: '🥬',
+    image: '/images/cat-fresh-cutout.jpg',
+    route: '/zu-fresh',
+    isActive: true,
+    isVisible: true,
+    badge: 'FREE DELIVERY',
+  },
+  {
+    id: 'super-zu',
+    name: 'Super Zu',
+    description: 'AI Smart Chatbot',
+    icon: '🤖',
+    image: '/images/cat-superzu-cutout.jpg',
+    route: '/super-zu',
+    isActive: true,
+    isVisible: true,
+    badge: 'ASK CHATBOT',
+  },
+  {
+    id: 'pharmacy',
+    name: 'Pharmacy',
+    description: 'Medicines & Healthcare',
+    icon: '💊',
+    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=500&h=500&q=80',
+    route: '/pharmacy',
+    isActive: false,
+    isVisible: true,
+    badge: 'COMING SOON',
   },
   {
     id: 'grocery',
@@ -21,17 +55,8 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/grocery',
     isActive: false,
-    badge: 'Coming Soon',
-  },
-  {
-    id: 'pharmacy',
-    name: 'Pharmacy',
-    description: 'Medicines & healthcare delivered fast',
-    icon: '💊',
-    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=500&h=500&q=80',
-    route: '/pharmacy',
-    isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'mobile-carwash-repair',
@@ -41,7 +66,8 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/mobile-carwash-repair',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'taxi',
@@ -51,7 +77,8 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/taxi',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'job-application',
@@ -61,7 +88,8 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/jobs',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'job-hiring',
@@ -71,7 +99,8 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/job-hiring',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'room-booking-rental',
@@ -81,7 +110,8 @@ export const DEFAULT_CATEGORIES = [
     image: '/images/cat-room.jpg',
     route: '/rooms',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
   {
     id: 'second-sale',
@@ -91,6 +121,7 @@ export const DEFAULT_CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=500&h=500&q=80',
     route: '/second-sale',
     isActive: false,
-    badge: 'Coming Soon',
+    isVisible: false,
+    badge: 'COMING SOON',
   },
 ];

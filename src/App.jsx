@@ -6,6 +6,7 @@ const AdminApp = lazy(() => import('./admin-panel/AdminApp'));
 import {
   clearStaffSession,
   clearUser,
+  getSavedAppFeatures,
   getSavedBanners,
   getSavedCategories,
   getSavedCustomers,
@@ -44,6 +45,7 @@ import {
   saveTheme,
   saveUser,
   saveZones,
+  saveAppFeatures,
 } from './shared/services/storage';
 
 function AppCoordinator() {
@@ -71,6 +73,7 @@ function AppCoordinator() {
   const [terms, setTerms] = useState(() => getSavedTerms());
   const [themeMode, setThemeMode] = useState(() => getSavedTheme());
   const [pushNotifications, setPushNotifications] = useState(() => getSavedPushNotifications());
+  const [appFeatures, setAppFeatures] = useState(() => getSavedAppFeatures());
 
   const [cart, setCart] = useState({});
   const [pendingShopSwitch, setPendingShopSwitch] = useState(null);
@@ -444,6 +447,18 @@ function AppCoordinator() {
     saveCategories(updated);
   };
 
+  const handleUpdateCategory = (id, patch) => {
+    const updated = categories.map((cat) => (cat.id === id ? { ...cat, ...patch } : cat));
+    setCategories(updated);
+    saveCategories(updated);
+  };
+
+  const handleUpdateAppFeatures = (patch) => {
+    const updated = { ...appFeatures, ...patch };
+    setAppFeatures(updated);
+    saveAppFeatures(updated);
+  };
+
   const handleAddFoodItem = (item) => {
     const updated = [item, ...foodItems];
     setFoodItems(updated);
@@ -635,6 +650,9 @@ function AppCoordinator() {
         categories={categories}
         onAddCategory={handleAddCategory}
         onToggleCategory={handleToggleCategory}
+        onUpdateCategory={handleUpdateCategory}
+        appFeatures={appFeatures}
+        onUpdateAppFeatures={handleUpdateAppFeatures}
         foodCategories={foodCategories}
         onAddFoodCategory={handleAddFoodCategory}
         onUpdateFoodCategory={handleUpdateFoodCategory}
@@ -688,6 +706,7 @@ function AppCoordinator() {
       terms={terms}
       banners={banners}
       categories={categories}
+      appFeatures={appFeatures}
       shops={shops}
       foodCategories={foodCategories}
       foodItems={foodItems}

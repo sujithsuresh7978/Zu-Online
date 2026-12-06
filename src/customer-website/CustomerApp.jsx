@@ -15,6 +15,7 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ZuFreshPage = lazy(() => import('./pages/ZuFreshPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage'));
+const SuperZuPage = lazy(() => import('./pages/SuperZuPage'));
 
 export default function CustomerApp({
   user,
@@ -31,6 +32,7 @@ export default function CustomerApp({
   terms,
   banners,
   categories,
+  appFeatures = {},
   shops,
   foodCategories,
   foodItems,
@@ -86,7 +88,7 @@ export default function CustomerApp({
       return;
     }
     const product = foodItems.find((f) => f.id === cartKey);
-    if (product?.variants && product.variants.length > 0) {
+    if (appFeatures.portionsEnabled !== false && product?.variants && product.variants.length > 0) {
       setVariantModalProduct(product);
       setSelectedVariantIdx(0);
       return;
@@ -142,6 +144,7 @@ export default function CustomerApp({
               cartCount={totalCartCount}
               banners={banners}
               categories={categories}
+              appFeatures={appFeatures}
               shops={shops}
               foodCategories={foodCategories}
               foodItems={foodItems}
@@ -261,6 +264,18 @@ export default function CustomerApp({
         <Route
           path="/games"
           element={<GamesPage user={user} onUpdateUser={onUpdateUser} />}
+        />
+        <Route
+          path="/super-zu"
+          element={
+            <SuperZuPage
+              user={user}
+              shops={shops}
+              foodItems={foodItems}
+              orders={orders}
+              appFeatures={appFeatures}
+            />
+          }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -30,6 +30,17 @@ const KEYS = {
   TERMS: 'zu_online_terms',
   THEME: 'zu_online_theme',
   PUSH_NOTIFICATIONS: 'zu_online_push_notifications',
+  APP_FEATURES: 'zu_online_app_features',
+};
+
+export const DEFAULT_APP_FEATURES = {
+  superZuEnabled: true,
+  superZuName: 'Super Zu AI',
+  superZuGreeting:
+    'Hi! I am Super Zu, your smart delivery & savings chatbot. Ask me for Biryani, €2 Deals, open shops, coupons, or order tracking!',
+  heroBannerEnabled: true,
+  portionsEnabled: true,
+  twoEuroDealsEnabled: true,
 };
 
 export const AVAILABLE_PERMISSIONS = [
@@ -102,6 +113,14 @@ export const AVAILABLE_PERMISSIONS = [
       { id: 'view_menu', label: 'View Menu Items' },
       { id: 'add_food', label: 'Add / Edit Food Items' },
       { id: 'manage_banners', label: 'Manage Offer Banners' },
+    ],
+  },
+  {
+    id: 'features',
+    label: 'App Features & Super Zu AI',
+    subPermissions: [
+      { id: 'manage_features', label: 'Toggle App Features & Banners' },
+      { id: 'manage_chatbot', label: 'Configure Super Zu Chatbot' },
     ],
   },
   {
@@ -219,13 +238,24 @@ export function saveBanners(banners) {
 export function getSavedCategories() {
   const custom = safeRead(KEYS.CATEGORIES, null);
   if (!Array.isArray(custom) || custom.length === 0) return DEFAULT_CATEGORIES;
-  const merged = custom.map((cat) => {
-    const def = DEFAULT_CATEGORIES.find((d) => d.id === cat.id);
-    return def ? { ...def, ...cat, image: cat.image || def.image } : cat;
+  // Ordered cleanly starting with defaults so top 4 (Food, zu fresh, Super Zu, Pharmacy) render in proper sequence
+  const merged = DEFAULT_CATEGORIES.map((def) => {
+    const existing = custom.find((c) => c.id === def.id);
+    if (!existing) return def;
+    const upgradedImg =
+      existing.image && existing.image.includes('unsplash.com') && def.image?.startsWith('/images/')
+        ? def.image
+        : existing.image || def.image;
+    return {
+      ...def,
+      ...existing,
+      image: upgradedImg,
+      isVisible: existing.isVisible !== undefined ? existing.isVisible : def.isVisible,
+    };
   });
-  DEFAULT_CATEGORIES.forEach((def) => {
-    if (!merged.some((c) => c.id === def.id)) {
-      merged.push(def);
+  custom.forEach((c) => {
+    if (!merged.some((m) => m.id === c.id)) {
+      merged.push({ isVisible: true, ...c });
     }
   });
   return merged;
@@ -421,6 +451,15 @@ export function getSavedPushNotifications() {
 
 export function savePushNotifications(list) {
   safeWrite(KEYS.PUSH_NOTIFICATIONS, list);
+}
+
+export function getSavedAppFeatures() {
+  const saved = safeRead(KEYS.APP_FEATURES, null);
+  return saved ? { ...DEFAULT_APP_FEATURES, ...saved } : DEFAULT_APP_FEATURES;
+}
+
+export function saveAppFeatures(features) {
+  safeWrite(KEYS.APP_FEATURES, features);
 }
 
 export function getAllowedSubPerms(emp, mainId) {

@@ -4,6 +4,16 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.8.0] — 2026-12-06
+### Stylish 4-Category Hero Home, Super Zu AI Chatbot & Full Admin Feature Controls
+- **Yumitto/Swiggy-Style 4-Card Category Page (`HomePage.jsx`):** Unified Sky-Blue + Royal-Blue hero (Location + Search + Offer Banner Carousel) paired with a stylish 2×2 card grid displaying ONLY 4 active/preview cards (`Food Delivery`, `zu fresh`, `Super Zu`, `Pharmacy`) with studio white-cutout sample visuals (`cat-food-cutout.jpg`, `cat-fresh-cutout.jpg`, `cat-superzu-cutout.jpg`). Upcoming services stay hidden until enabled by Admin.
+- **Super Zu AI Chatbot (`/super-zu` — `SuperZuPage.jsx`):** Added an interactive smart assistant that answers food searches (`Biryani`, `Mandhi`, `Porotta`), €2 deals, open shop lists, coupon codes, wallet balance, and order status with clickable navigation links.
+- **Full Admin Parity (`CategoryManagerSection.jsx`, `StaffPortalPage.jsx`):**
+  - Added `Show on Home / Hidden` toggle, inline **Offer Badge & Subtitle editor**, and **500×500 Sample Photo upload** on App Service Categories.
+  - Added a dedicated **`Features & AI`** tab in Admin Panel to control `Super Zu` chatbot status/name/greeting, Home Hero Offer Banners, and Portion Sizes (`Quarter / Half / Full`), plus 500×500 auto-cropping on Banner uploads.
+
+---
+
 ## [v1.7.0] — 2026-12-06
 ### Clean Super App Flow: Splash -> Auth -> Category Page (/) -> Food Home (/food)
 - **Fixed Empty Cart Redirect (`CheckoutPage.jsx`, `CustomerApp.jsx`):** Opening or refreshing the app while on `/checkout` or `/cart` with an empty cart after Splash now redirects automatically to the Category Page (`/`) instead of showing `"Your cart is empty."`

@@ -26,6 +26,7 @@ import {
   EyeOff,
   RefreshCw,
   Layers,
+  Bot,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms } from '../../shared/services/storage';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
@@ -47,6 +48,7 @@ const ADMIN_NAV = [
   { id: 'category', label: 'Category', icon: Layers },
   { id: 'restaurant', label: 'Vendor', icon: Store },
   { id: 'food', label: 'Food & Banners', icon: UtensilsCrossed },
+  { id: 'features', label: 'Features & AI', icon: Bot },
   { id: 'zone', label: 'Zone', icon: MapIcon },
   { id: 'accounts', label: 'Settlements', icon: Wallet },
   { id: 'employees', label: 'Employees', icon: Users },
@@ -83,6 +85,9 @@ export default function StaffPortalPage({
   categories,
   onAddCategory,
   onToggleCategory,
+  onUpdateCategory,
+  appFeatures = {},
+  onUpdateAppFeatures,
   foodCategories = [],
   onAddFoodCategory,
   onUpdateFoodCategory,
@@ -140,7 +145,7 @@ export default function StaffPortalPage({
   const [offerSource, setOfferSource] = useState('Company Offer');
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
-  const [placement, setPlacement] = useState('food-top');
+  const [placement, setPlacement] = useState('home');
   const [imageUrl, setImageUrl] = useState('');
 
   const [foodName, setFoodName] = useState('');
@@ -212,14 +217,19 @@ export default function StaffPortalPage({
     setVerifyInput('');
   };
 
-  const handleImageFile = (e) => {
+  const handleImageFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setImageUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const cropped = await cropImageTo500x500(file);
+      setImageUrl(cropped);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') setImageUrl(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   if (!currentEmployee) {
@@ -238,7 +248,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v1.7.0</div>
+          <div className="split-version-tag">Software Version : v1.8.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">Admin & Staff Signin</h1>
@@ -695,6 +705,7 @@ export default function StaffPortalPage({
               categories={categories}
               onAddCategory={onAddCategory}
               onToggleCategory={onToggleCategory}
+              onUpdateCategory={onUpdateCategory}
               subPerms={categorySubPerms}
             />
           )}
@@ -1036,6 +1047,132 @@ export default function StaffPortalPage({
             </div>
             );
           })()}
+
+          {/* 8B. APP FEATURES & SUPER ZU AI CONTROLS */}
+          {activeTab === 'features' && (
+            <div>
+              <h1 className="sb-page-heading">App Features & Super Zu Chatbot Controls</h1>
+              <p className="section-subtitle" style={{ marginBottom: 16 }}>
+                Control every customer-facing feature, Super Zu AI Chatbot settings, home hero banners & portion selectors from here.
+              </p>
+
+              <div className="admin-grid" style={{ marginTop: 0 }}>
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Bot size={18} color="#0284c7" />
+                    Super Zu AI Chatbot Settings
+                  </h3>
+
+                  <div className="banner-list-item" style={{ marginBottom: 12 }}>
+                    <div>
+                      <b>Super Zu Chatbot Status</b>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        Shows Super Zu category card & interactive AI assistant on customer app
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={appFeatures.superZuEnabled !== false ? 'nav-btn active' : 'danger-btn'}
+                      onClick={() =>
+                        onUpdateAppFeatures?.({
+                          superZuEnabled: appFeatures.superZuEnabled === false,
+                        })
+                      }
+                    >
+                      {appFeatures.superZuEnabled !== false ? 'LIVE (Turn OFF)' : 'PAUSED (Turn ON)'}
+                    </button>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Chatbot Display Name</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={appFeatures.superZuName || 'Super Zu AI'}
+                      onChange={(e) => onUpdateAppFeatures?.({ superZuName: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Welcome Greeting Message</label>
+                    <textarea
+                      rows={3}
+                      className="form-input"
+                      value={appFeatures.superZuGreeting || ''}
+                      onChange={(e) => onUpdateAppFeatures?.({ superZuGreeting: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="panel-card">
+                  <h3 style={{ marginBottom: 12 }}>Customer Experience Feature Switches</h3>
+
+                  <div className="banner-list-item">
+                    <div>
+                      <b>Home Hero Banners & Offers Carousel</b>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        Displays rotating promo banner at top of Category Page
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={appFeatures.heroBannerEnabled !== false ? 'nav-btn active' : 'danger-btn'}
+                      onClick={() =>
+                        onUpdateAppFeatures?.({
+                          heroBannerEnabled: appFeatures.heroBannerEnabled === false,
+                        })
+                      }
+                    >
+                      {appFeatures.heroBannerEnabled !== false ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div className="banner-list-item">
+                    <div>
+                      <b>Portion Variants (Quarter / Half / Full)</b>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        Opens Quarter / Half / Full selector popup when clicking ADD+
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={appFeatures.portionsEnabled !== false ? 'nav-btn active' : 'danger-btn'}
+                      onClick={() =>
+                        onUpdateAppFeatures?.({
+                          portionsEnabled: appFeatures.portionsEnabled === false,
+                        })
+                      }
+                    >
+                      {appFeatures.portionsEnabled !== false ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => {
+                        setActiveTab('food');
+                        setSubTab('banners');
+                      }}
+                    >
+                      Add / Edit Home Offer Banners
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setActiveTab('category');
+                        setSubTab('app_services');
+                      }}
+                    >
+                      Manage 4 Home Category Cards
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 9. ZONE */}
           {activeTab === 'zone' && (

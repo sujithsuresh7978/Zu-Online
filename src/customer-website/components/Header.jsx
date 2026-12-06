@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { MapPin, UtensilsCrossed, Home, ShoppingBag, User, Leaf, Gamepad2 } from 'lucide-react';
+import { MapPin, UtensilsCrossed, Home, ShoppingBag, User, Leaf, Bot } from 'lucide-react';
 
 export default function Header({ user, savedLocation, onChangeLocation, cartCount }) {
   const { pathname } = useLocation();
@@ -52,11 +52,11 @@ export default function Header({ user, savedLocation, onChangeLocation, cartCoun
           </Link>
 
           <Link
-            to="/games"
-            className={`nav-btn sky-nav-btn ${pathname === '/games' ? 'active' : ''}`}
+            to="/super-zu"
+            className={`nav-btn sky-nav-btn ${pathname === '/super-zu' ? 'active' : ''}`}
           >
-            <Gamepad2 size={15} />
-            Games
+            <Bot size={15} />
+            Super Zu
           </Link>
 
           {cartCount > 0 && (
