@@ -396,7 +396,62 @@ function AppCoordinator() {
   };
 
   const handleUpdateOrder = (orderId, patch) => {
-    const updated = orders.map((o) => (o.id === orderId ? { ...o, ...patch } : o));
+    const existing = orders.find((o) => o.id === orderId);
+    if (!existing) return;
+
+    // Delivered orders are finalized into Accounts and CANNOT be cancelled even by Admin
+    if (existing.status === 'Delivered' && patch.status === 'Cancelled') {
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const statusChanged = Boolean(patch.status && patch.status !== existing.status);
+
+    const statusMsgMap = {
+      Pending: `🕒 Order ${orderId} placed at ${existing.shopName}.`,
+      Preparing: `🍳 ${existing.shopName} is preparing your food (${orderId})!`,
+      'Shop Accept': `🍳 ${existing.shopName} accepted & is preparing ${orderId}!`,
+      Ready: `📦 Order ${orderId} is packed & ready for pickup!`,
+      'Boy Accept': `📦 Rider accepted & ${orderId} is ready for pickup!`,
+      Pickup: `🛍️ Rider picked up your order ${orderId} from ${existing.shopName}!`,
+      Flying: `🦸‍♂️ Super Rider is flying with your food (${orderId})!`,
+      Delivered: `✅ Order ${orderId} delivered! Enjoy your meal!`,
+      Cancelled: `❌ Order ${orderId} has been cancelled.`,
+    };
+
+    const nextPatch = { ...patch };
+    if (patch.status === 'Delivered') {
+      nextPatch.accountsSettled = true;
+      nextPatch.settledAt = existing.settledAt || nowIso;
+    }
+
+    if (statusChanged) {
+      const msgText =
+        statusMsgMap[patch.status] ||
+        `Order ${orderId} status updated to ${patch.status}.`;
+      const msgEntry = {
+        id: `STAT-${Date.now()}`,
+        text: msgText,
+        sentAt: nowIso,
+      };
+      nextPatch.adminMessages = [msgEntry, ...(existing.adminMessages || [])];
+      nextPatch.statusUpdatedAt = nowIso;
+
+      const customerNotif = {
+        id: `NOTIF-${Date.now()}`,
+        orderId,
+        target: existing.customerPhone || existing.customer || existing.customerName || 'Customer',
+        status: patch.status,
+        title: `Order ${orderId} • ${patch.status}`,
+        message: msgText,
+        createdAt: nowIso,
+      };
+      const updatedNotifs = [customerNotif, ...pushNotifications];
+      setPushNotifications(updatedNotifs);
+      savePushNotifications(updatedNotifs);
+    }
+
+    const updated = orders.map((o) => (o.id === orderId ? { ...o, ...nextPatch } : o));
     setOrders(updated);
     saveOrders(updated);
   };
@@ -477,6 +532,15 @@ function AppCoordinator() {
     const updated = shops.map((s) => (s.id === shopId ? { ...s, ...patch } : s));
     setShops(updated);
     saveShops(updated);
+  };
+
+  const handleDeleteShop = (shopId) => {
+    const updatedShops = shops.filter((s) => s.id !== shopId);
+    setShops(updatedShops);
+    saveShops(updatedShops);
+    const updatedItems = foodItems.filter((f) => f.shopId !== shopId);
+    setFoodItems(updatedItems);
+    saveFoodItems(updatedItems);
   };
 
   const handleAddBanner = (newBanner) => {
@@ -725,6 +789,7 @@ function AppCoordinator() {
         onToggleShopOpen={handleToggleShopOpen}
         onAddShop={handleAddShop}
         onUpdateShop={handleUpdateShop}
+        onDeleteShop={handleDeleteShop}
         categories={categories}
         onAddCategory={handleAddCategory}
         onToggleCategory={handleToggleCategory}
@@ -796,6 +861,7 @@ function AppCoordinator() {
       foodItems={foodItems}
       zones={zones}
       orders={orders}
+      pushNotifications={pushNotifications}
       supportTickets={supportTickets}
       reviews={reviews}
       cart={cart}

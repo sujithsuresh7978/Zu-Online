@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.1.0] — 2026-12-06
+### Delete Shop Confirmation, Order Status Guardrails & Live Flying Superman Order Tracker
+- **Shop Delete with Confirmation Popup (`RestaurantsSection.jsx`, `App.jsx`):** Added a `Delete` action on restaurants with a custom confirmation popup modal (`Cancel` / `Yes, Delete Shop`) that cleanly removes the shop and its menu items across both Admin Portal and Customer Website.
+- **Order Status Confirmation, Delivered Lock & Accounts Entry (`OrdersSection.jsx`, `StaffPortalPage.jsx`, `App.jsx`):**
+  - Updated pipeline stages to **`Preparing` → `Ready` → `Pickup` → `Flying` → `Delivered` → `Cancelled`**.
+  - Added a confirmation popup before applying any order status update and automatically pushes an instant customer notification alert.
+  - Once an order is marked **`Delivered`**, it is finalized into **Settlements & Accounts** (`Delivered Revenue` + settled ledger) and the `Cancelled` option is permanently locked even for Super Admin.
+- **Customer Live Bottom Order Tracker with Flying Superman (`BottomOrderTracker.jsx`, `CustomerApp.jsx`, `index.css`):**
+  - Renders a live bottom popup bar on Customer pages with a 5-point line (`Preparing` — `Ready` — `Pickup` — `Flying` — `Delivered`) and an animated SVG **Flying Superman carrying hot food** gliding across milestones as statuses change in real time, paired with top-right customer toast notifications.
+
+---
+
 ## [v2.0.0] — 2026-12-06
 ### Super Admin Route (`/superadmin`), Auto Staff Links, Aadhaar/PCC KYC Vault, Calling Duty Logs & Staff Payroll
 - **Super Admin URL & Auto-Generated Staff Portal Links (`App.jsx`, `StaffPortalPage.jsx`, `storage.js`):**

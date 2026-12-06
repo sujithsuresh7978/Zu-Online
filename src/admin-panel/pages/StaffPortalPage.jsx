@@ -85,6 +85,7 @@ export default function StaffPortalPage({
   onToggleShopOpen,
   onAddShop,
   onUpdateShop,
+  onDeleteShop,
   categories,
   onAddCategory,
   onToggleCategory,
@@ -274,7 +275,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.0.0</div>
+          <div className="split-version-tag">Software Version : v2.1.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -487,11 +488,12 @@ export default function StaffPortalPage({
     .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD') && !o.codReceivedDate)
     .reduce((s, o) => s + Number(o.total || 0), 0);
 
-  const totalRevenue = scopedOrders.reduce((s, o) => s + Number(o.total || 0), 0);
-  const totalGst = scopedOrders.reduce((s, o) => s + Number(o.gst || 0), 0);
-  const totalPlatformFees = scopedOrders.reduce((s, o) => s + Number(o.platformFee || 0), 0);
-  const totalDeliveryFees = scopedOrders.reduce((s, o) => s + Number(o.deliveryFee || 0), 0);
-  const codTotal = scopedOrders
+  const deliveredAccountOrders = scopedOrders.filter((o) => o.status === 'Delivered');
+  const totalRevenue = deliveredAccountOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const totalGst = deliveredAccountOrders.reduce((s, o) => s + Number(o.gst || 0), 0);
+  const totalPlatformFees = deliveredAccountOrders.reduce((s, o) => s + Number(o.platformFee || 0), 0);
+  const totalDeliveryFees = deliveredAccountOrders.reduce((s, o) => s + Number(o.deliveryFee || 0), 0);
+  const codTotal = deliveredAccountOrders
     .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD'))
     .reduce((s, o) => s + Number(o.total || 0), 0);
   const onlineTotal = totalRevenue - codTotal;
@@ -754,6 +756,7 @@ export default function StaffPortalPage({
               onToggleShopOpen={onToggleShopOpen}
               onAddShop={onAddShop}
               onUpdateShop={onUpdateShop}
+              onDeleteShop={onDeleteShop}
               subPerms={restaurantSubPerms}
               isShopScoped={isShopScoped}
             />
@@ -1295,18 +1298,24 @@ export default function StaffPortalPage({
           {/* 10. SETTLEMENTS / ACCOUNTS */}
           {activeTab === 'accounts' && (
             <div>
-              <h1 className="sb-page-heading">Settlements & Accounts</h1>
+              <h1 className="sb-page-heading">Settlements & Accounts (Delivered Orders)</h1>
+              <p className="section-subtitle" style={{ marginBottom: 14 }}>
+                Only <b>Delivered</b> orders enter Settlements & Accounts and are locked from cancellation.
+              </p>
               <div className="categories-grid" style={{ marginBottom: 18 }}>
                 <div className="sb-kpi-card">
-                  <div className="sb-kpi-label">Total Revenue</div>
+                  <div className="sb-kpi-label">Delivered Revenue (Accounts)</div>
                   <div className="sb-kpi-value" style={{ color: '#0284c7' }}>€{totalRevenue.toFixed(2)}</div>
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                    {deliveredAccountOrders.length} Delivered Orders Settled
+                  </div>
                 </div>
                 <div className="sb-kpi-card">
-                  <div className="sb-kpi-label">Online Payments</div>
+                  <div className="sb-kpi-label">Online Delivered Payments</div>
                   <div className="sb-kpi-value" style={{ color: '#10b981' }}>€{onlineTotal.toFixed(2)}</div>
                 </div>
                 <div className="sb-kpi-card">
-                  <div className="sb-kpi-label">Cash on Delivery</div>
+                  <div className="sb-kpi-label">Cash on Delivery (Delivered)</div>
                   <div className="sb-kpi-value" style={{ color: '#f59e0b' }}>€{codTotal.toFixed(2)}</div>
                 </div>
                 <div className="sb-kpi-card">
@@ -1315,6 +1324,37 @@ export default function StaffPortalPage({
                     GST: €{totalGst.toFixed(2)} • Platform: €{totalPlatformFees.toFixed(2)} • Delivery: €{totalDeliveryFees.toFixed(2)}
                   </div>
                 </div>
+              </div>
+
+              <div className="panel-card">
+                <h3 style={{ marginBottom: 10 }}>Settled Delivered Orders Ledger ({deliveredAccountOrders.length})</h3>
+                {deliveredAccountOrders.length === 0 ? (
+                  <p className="section-subtitle">
+                    No Delivered orders recorded in Accounts yet. Marking an order as Delivered automatically adds it here and locks cancellation.
+                  </p>
+                ) : (
+                  deliveredAccountOrders.map((ord) => {
+                    const matchedShop = shops.find((s) => s.id === ord.shopId);
+                    const commRate = Number(matchedShop?.commissionPercent ?? 15) / 100;
+                    const gross = Number(ord.total || 0);
+                    const commissionAmt = +(Number(ord.subtotal || gross) * commRate).toFixed(2);
+                    const netShop = +Math.max(0, Number(ord.subtotal || gross) - commissionAmt).toFixed(2);
+                    return (
+                      <div key={ord.id} className="banner-list-item">
+                        <div>
+                          <b>{ord.id}</b> • {ord.shopName} ({ord.paymentMethod})
+                          <div style={{ fontSize: 12, color: '#64748b' }}>
+                            Settled: {new Date(ord.settledAt || ord.createdAt).toLocaleString()} • Commission ({Math.round(commRate * 100)}%): €{commissionAmt.toFixed(2)} • Shop Net: €{netShop.toFixed(2)}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span className="status-badge open">✓ In Accounts (Locked)</span>
+                          <b>€{gross.toFixed(2)}</b>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           )}

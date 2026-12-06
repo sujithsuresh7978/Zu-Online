@@ -6,6 +6,7 @@ import OtpAuth from './components/OtpAuth';
 import LocationGate from './components/LocationGate';
 import Header from './components/Header';
 import MobileBottomNav from './components/MobileBottomNav';
+import BottomOrderTracker from './components/BottomOrderTracker';
 import HomePage from './pages/HomePage';
 import FoodPage from './pages/FoodPage';
 
@@ -38,6 +39,7 @@ export default function CustomerApp({
   foodItems,
   zones,
   orders,
+  pushNotifications = [],
   supportTickets,
   reviews,
   cart,
@@ -280,6 +282,15 @@ export default function CustomerApp({
         <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+
+      {!hideMobileNav && (
+        <BottomOrderTracker
+          user={user}
+          orders={orders}
+          pushNotifications={pushNotifications}
+          hasBottomCart={totalCartCount > 0}
+        />
+      )}
 
       {!hideMobileNav && <MobileBottomNav />}
 

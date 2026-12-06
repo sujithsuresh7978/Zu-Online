@@ -20,13 +20,15 @@ import {
   Plus,
   Trash2,
   Check,
+  AlertTriangle,
+  Lock,
 } from 'lucide-react';
 
 const ORDER_STATUSES = [
-  'Pending',
-  'Shop Accept',
-  'Boy Accept',
+  'Preparing',
+  'Ready',
   'Pickup',
+  'Flying',
   'Delivered',
   'Cancelled',
 ];
@@ -35,11 +37,14 @@ function getStatusBadgeClass(status) {
   switch (status) {
     case 'Pending':
       return 'ym-st-pending'; // Red
+    case 'Preparing':
     case 'Shop Accept':
       return 'ym-st-shop-accept'; // Yellow
+    case 'Ready':
     case 'Boy Accept':
       return 'ym-st-boy-accept'; // Orange
     case 'Pickup':
+    case 'Flying':
       return 'ym-st-pickup'; // Blue
     case 'Delivered':
       return 'ym-st-delivered'; // Green
@@ -91,6 +96,7 @@ export default function OrdersSection({
   const [activeOrderId, setActiveOrderId] = useState(null);
   const [invoiceOrderId, setInvoiceOrderId] = useState(null);
   const [copiedInvoice, setCopiedInvoice] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
 
   // 3-party chat state
   const [chatTarget, setChatTarget] = useState('customer'); // 'customer' | 'shop' | 'boy'
@@ -575,24 +581,49 @@ export default function OrdersSection({
                     <div className="order-controls-row">
                       {canEditStatus && (
                         <div>
-                          <label className="form-label">Order Status Pipeline</label>
+                          <label className="form-label">Order Status Pipeline (Notifies Customer)</label>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {ORDER_STATUSES.map((st) => (
-                              <button
-                                key={st}
-                                type="button"
-                                className={`ym-status-pill ${getStatusBadgeClass(st)}`}
-                                style={{
-                                  border: activeOrder.status === st ? '2px solid #0f172a' : '1px solid transparent',
-                                  cursor: 'pointer',
-                                  padding: '6px 11px',
-                                }}
-                                onClick={() => onUpdateOrder(activeOrder.id, { status: st })}
-                              >
-                                {st}
-                              </button>
-                            ))}
+                            {ORDER_STATUSES.map((st) => {
+                              const isDeliveredLockedCancel =
+                                activeOrder.status === 'Delivered' && st === 'Cancelled';
+                              const isActiveSt =
+                                activeOrder.status === st ||
+                                (st === 'Preparing' &&
+                                  (activeOrder.status === 'Pending' ||
+                                    activeOrder.status === 'Shop Accept')) ||
+                                (st === 'Ready' && activeOrder.status === 'Boy Accept');
+
+                              return (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  disabled={isDeliveredLockedCancel}
+                                  className={`ym-status-pill ${getStatusBadgeClass(st)}`}
+                                  style={{
+                                    border: isActiveSt ? '2px solid #0f172a' : '1px solid transparent',
+                                    cursor: isDeliveredLockedCancel ? 'not-allowed' : 'pointer',
+                                    opacity: isDeliveredLockedCancel ? 0.45 : 1,
+                                    padding: '6px 11px',
+                                  }}
+                                  onClick={() => {
+                                    if (isDeliveredLockedCancel) return;
+                                    if (activeOrder.status === st) return;
+                                    setPendingStatusChange({ order: activeOrder, nextStatus: st });
+                                  }}
+                                >
+                                  {isDeliveredLockedCancel && (
+                                    <Lock size={11} style={{ marginRight: 4, verticalAlign: '-1px' }} />
+                                  )}
+                                  {st}
+                                </button>
+                              );
+                            })}
                           </div>
+                          {activeOrder.status === 'Delivered' && (
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1', marginTop: 6 }}>
+                              🔒 Delivered orders are locked in Accounts & cannot be cancelled even by Admin.
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -866,6 +897,76 @@ export default function OrdersSection({
               >
                 {copiedInvoice ? <Check size={16} /> : <Share2 size={16} />}
                 {copiedInvoice ? 'Copied!' : 'Share Invoice'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================
+          3) ORDER STATUS CHANGE CONFIRMATION POPUP
+         ========================================================= */}
+      {pendingStatusChange && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setPendingStatusChange(null)}
+          style={{ zIndex: 120 }}
+        >
+          <div
+            className="auth-card"
+            style={{ maxWidth: 430 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  background: '#e0f2fe',
+                  color: '#0284c7',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={22} />
+              </div>
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Confirm Order Status Update?</h3>
+            </div>
+            <p className="section-subtitle" style={{ marginBottom: 14, lineHeight: 1.5 }}>
+              Change <b>{pendingStatusChange.order.id}</b> ({pendingStatusChange.order.shopName}) from{' '}
+              <b>{pendingStatusChange.order.status}</b> to{' '}
+              <b style={{ color: '#0284c7' }}>{pendingStatusChange.nextStatus}</b>?
+            </p>
+            <div className="otp-demo-box" style={{ fontSize: 12, marginBottom: 16 }}>
+              <div>• Customer <b>{pendingStatusChange.order.customerName}</b> will receive an instant notification.</div>
+              <div>• Customer home live tracker bar updates immediately.</div>
+              {pendingStatusChange.nextStatus === 'Delivered' && (
+                <div style={{ color: '#16a34a', fontWeight: 700, marginTop: 4 }}>
+                  • Delivered order will enter Settlements & Accounts and cannot be cancelled afterwards.
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setPendingStatusChange(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  onUpdateOrder(pendingStatusChange.order.id, {
+                    status: pendingStatusChange.nextStatus,
+                  });
+                  setPendingStatusChange(null);
+                }}
+              >
+                Confirm & Notify Customer
               </button>
             </div>
           </div>

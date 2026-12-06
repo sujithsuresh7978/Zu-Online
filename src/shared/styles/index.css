@@ -4704,3 +4704,215 @@ select {
   color: var(--slate-500);
   letter-spacing: 0.4px;
 }
+
+/* ===================================================
+   v2.1.0 Live Superman Food Order Tracker & Toast
+   =================================================== */
+.customer-live-toast {
+  position: fixed;
+  top: 76px;
+  right: 18px;
+  z-index: 65;
+  max-width: min(390px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 55%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 32px rgba(2, 132, 199, 0.36);
+  animation: toastSlideIn 0.32s ease;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bottom-order-tracker-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px));
+  z-index: 46;
+}
+
+.bottom-order-tracker-dock.with-cart {
+  bottom: 92px;
+}
+
+@media (max-width: 768px) {
+  .bottom-order-tracker-dock {
+    bottom: 66px;
+  }
+
+  .bottom-order-tracker-dock.with-cart {
+    bottom: 142px;
+  }
+}
+
+.bottom-order-tracker-card {
+  background: var(--surface);
+  color: var(--slate-900);
+  border: 1.5px solid var(--sky-300);
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 34px rgba(2, 132, 199, 0.22);
+}
+
+.bot-tracker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bot-tracker-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--slate-900);
+  line-height: 1.25;
+}
+
+.bot-tracker-sub {
+  font-size: 11.5px;
+  color: var(--slate-500);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bot-tracker-view-btn {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0ea5e9, #1d4ed8);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bot-tracker-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--slate-200);
+  background: var(--sky-50);
+  color: var(--slate-700);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.bot-track-stage {
+  position: relative;
+  padding-top: 34px;
+  margin-top: 6px;
+}
+
+.bot-superman-runner {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.superman-fly-svg {
+  animation: supermanGlide 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 4px 8px rgba(14, 165, 233, 0.35));
+}
+
+@keyframes supermanGlide {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+.bot-track-rail {
+  position: relative;
+  height: 6px;
+  background: var(--slate-200);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bot-track-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #0284c7, #1d4ed8);
+  transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bot-track-nodes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: -10px;
+  position: relative;
+  z-index: 2;
+}
+
+.bot-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bot-node-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--slate-300);
+  transition: all 0.25s ease;
+}
+
+.bot-node.done .bot-node-dot {
+  background: #0ea5e9;
+  border-color: #0284c7;
+}
+
+.bot-node.current .bot-node-dot {
+  width: 16px;
+  height: 16px;
+  background: #facc15;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.25);
+}
+
+.bot-node-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--slate-500);
+  text-align: center;
+}
+
+.bot-node.done .bot-node-label,
+.bot-node.current .bot-node-label {
+  color: var(--sky-700);
+  font-weight: 800;
+}
+
+[data-theme="dark"] .bottom-order-tracker-card {
+  background: #0f172a;
+  border-color: #38bdf8;
+}
+
+[data-theme="dark"] .bot-node.done .bot-node-label,
+[data-theme="dark"] .bot-node.current .bot-node-label {
+  color: #7dd3fc;
+}

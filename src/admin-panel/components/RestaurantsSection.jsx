@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PhoneCall, Lock, Settings } from 'lucide-react';
+import { PhoneCall, Lock, Settings, Trash2, AlertTriangle } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 import { maskSecret } from '../../shared/services/security';
 import { createDefaultWeeklySchedule, isShopCurrentlyOpen } from '../../shared/services/timeSort';
@@ -13,6 +13,7 @@ export default function RestaurantsSection({
   onToggleShopOpen,
   onAddShop,
   onUpdateShop,
+  onDeleteShop,
   subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
   isShopScoped = false,
 }) {
@@ -21,6 +22,7 @@ export default function RestaurantsSection({
   const [subTab, setSubTab] = useState('default');
   const [selectedShopId, setSelectedShopId] = useState(null);
   const [shopAddedMsg, setShopAddedMsg] = useState('');
+  const [pendingDeleteShop, setPendingDeleteShop] = useState(null);
 
   // Full Restaurant Onboarding Fields
   const [shopName, setShopName] = useState('');
@@ -223,6 +225,17 @@ export default function RestaurantsSection({
                       <PhoneCall size={12} />
                     </a>
                   )}
+                  {onDeleteShop && !isShopScoped && (
+                    <button
+                      type="button"
+                      className="danger-btn"
+                      style={{ padding: '6px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      onClick={() => setPendingDeleteShop(shop)}
+                      title={`Delete ${shop.name}`}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -355,6 +368,62 @@ export default function RestaurantsSection({
           onUpdateShop={onUpdateShop}
           canEdit={canAddVendor || canToggleOpen}
         />
+      )}
+
+      {/* Delete Shop Confirmation Popup */}
+      {pendingDeleteShop && (
+        <div className="modal-backdrop" onClick={() => setPendingDeleteShop(null)} style={{ zIndex: 110 }}>
+          <div
+            className="auth-card"
+            style={{ maxWidth: 420 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <div
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  background: '#fee2e2',
+                  color: '#dc2626',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <AlertTriangle size={22} />
+              </div>
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Delete Restaurant?</h3>
+            </div>
+            <p className="section-subtitle" style={{ marginBottom: 18, lineHeight: 1.5 }}>
+              Are you sure you want to delete <b>{pendingDeleteShop.name}</b> ({pendingDeleteShop.zone})? This will also remove its menu items from the Customer Website.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setPendingDeleteShop(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger-btn"
+                style={{ padding: '10px 14px', fontSize: 13, fontWeight: 800 }}
+                onClick={() => {
+                  const deletedName = pendingDeleteShop.name;
+                  if (selectedShopId === pendingDeleteShop.id) setSelectedShopId(null);
+                  onDeleteShop(pendingDeleteShop.id);
+                  setPendingDeleteShop(null);
+                  setShopAddedMsg(`${deletedName} deleted from Admin Panel & Customer Website.`);
+                  setTimeout(() => setShopAddedMsg(''), 3500);
+                }}
+              >
+                Yes, Delete Shop
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
