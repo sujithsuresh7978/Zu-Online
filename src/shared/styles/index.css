@@ -4601,3 +4601,89 @@ select {
   color: #7dd3fc;
   border-color: #38bdf8;
 }
+
+/* ===================================================
+   v1.9.0 Moving Green/Red Toggle & Weekly Schedule Table
+   =================================================== */
+.status-moving-toggle {
+  position: relative;
+  width: 68px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  transition: background 0.24s ease, box-shadow 0.24s ease;
+  font-weight: 800;
+  font-size: 11px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.status-moving-toggle.on {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+}
+
+.status-moving-toggle.off {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+.status-moving-knob {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.24);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.status-moving-toggle.on .status-moving-knob {
+  transform: translateX(36px);
+}
+
+.status-moving-toggle.off .status-moving-knob {
+  transform: translateX(0);
+}
+
+.status-moving-text {
+  position: absolute;
+  pointer-events: none;
+  letter-spacing: 0.4px;
+}
+
+.status-moving-toggle.on .status-moving-text {
+  left: 11px;
+}
+
+.status-moving-toggle.off .status-moving-text {
+  right: 10px;
+}
+
+.schedule-table-wrap {
+  overflow-x: auto;
+}
+
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.schedule-table th,
+.schedule-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--slate-200);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.schedule-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--slate-500);
+  letter-spacing: 0.4px;
+}

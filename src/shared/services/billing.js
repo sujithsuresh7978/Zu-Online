@@ -96,7 +96,8 @@ export function calculateBill(
     0,
     itemSubtotal - (coupon?.type === 'free_delivery' ? 0 : couponDiscount)
   );
-  const gst = +(discountedSubtotal * 0.05).toFixed(2);
+  const gstRate = Number(primaryShop?.gstPercent ?? 5) / 100;
+  const gst = +(discountedSubtotal * gstRate).toFixed(2);
   const platformFee = itemSubtotal > 0 ? 0.5 : 0;
   const tip = Math.max(0, Number(tipAmount || 0));
 

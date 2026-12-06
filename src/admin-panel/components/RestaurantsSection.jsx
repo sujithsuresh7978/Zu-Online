@@ -1,19 +1,26 @@
 import { useState } from 'react';
-import { PhoneCall } from 'lucide-react';
+import { PhoneCall, Lock, Settings } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import { maskSecret } from '../../shared/services/security';
+import { createDefaultWeeklySchedule, isShopCurrentlyOpen } from '../../shared/services/timeSort';
+import RestaurantProfileModal from './RestaurantProfileModal';
 
 export default function RestaurantsSection({
   shops,
+  orders = [],
   zones,
   selectedVertical,
   onToggleShopOpen,
   onAddShop,
+  onUpdateShop,
   subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
   isShopScoped = false,
 }) {
   const canAddVendor = subPerms.includes('add_vendor');
   const canToggleOpen = subPerms.includes('toggle_open');
   const [subTab, setSubTab] = useState('default');
+  const [selectedShopId, setSelectedShopId] = useState(null);
+  const [shopAddedMsg, setShopAddedMsg] = useState('');
 
   // Full Restaurant Onboarding Fields
   const [shopName, setShopName] = useState('');
@@ -35,11 +42,6 @@ export default function RestaurantsSection({
   const [specialMention, setSpecialMention] = useState('');
   const [freeDelivery, setFreeDelivery] = useState(false);
 
-  // Category Form
-  const [catName, setCatName] = useState('');
-  const [catIcon, setCatIcon] = useState('✨');
-  const [catDesc, setCatDesc] = useState('');
-
   const handleMainImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -57,13 +59,13 @@ export default function RestaurantsSection({
 
   const handleAddShopSubmit = (e) => {
     e.preventDefault();
-    if (!shopName.trim() || !email.trim() || !phone.trim() || !fssaiNumber.trim() || !partnerLoginId.trim() || !partnerPassword) {
+    if (!shopName.trim() || !phone.trim() || !partnerLoginId.trim() || !partnerPassword) {
       return;
     }
 
     onAddShop({
       id: `shop-${Date.now()}`,
-      vertical: selectedVertical === 'all' ? 'food' : selectedVertical,
+      vertical: selectedVertical === 'all' ? 'food' : selectedVertical || 'food',
       name: shopName.trim(),
       cuisine: cuisine.trim() || 'Multi-Cuisine',
       rating: 4.7,
@@ -72,15 +74,18 @@ export default function RestaurantsSection({
       zone,
       lat: lat.trim(),
       lng: lng.trim(),
-      email: email.trim(),
+      email: email.trim() || 'partner@zuonline.com',
       phone: phone.trim(),
       altPhone: altPhone.trim(),
       mainImage: mainImage.trim(),
-      fssaiNumber: fssaiNumber.trim(),
-      gstNumber: gstNumber.trim(), // optional
+      fssaiNumber: fssaiNumber.trim() || 'PENDING-FSSAI',
+      gstNumber: gstNumber.trim(),
       openTime,
       closeTime,
+      scheduleMode: 'manual',
+      weeklySchedule: createDefaultWeeklySchedule(openTime, closeTime),
       commissionPercent: Number(commissionPercent || 15),
+      gstPercent: 5,
       partnerLoginId: partnerLoginId.trim().toUpperCase(),
       partnerPassword,
       isOpen: true,
@@ -93,6 +98,8 @@ export default function RestaurantsSection({
       emoji: '🍴',
     });
 
+    setShopAddedMsg(`${shopName.trim()} added & live on Customer Website!`);
+    setTimeout(() => setShopAddedMsg(''), 3500);
     setShopName('');
     setCuisine('');
     setMainImage('');
@@ -107,16 +114,22 @@ export default function RestaurantsSection({
     setSubTab('default');
   };
 
+  const activeModalShop = shops.find((s) => s.id === selectedShopId) || null;
+
   return (
     <div>
-      <h1 className="section-title">
-        Vendor / Restaurant Management
-      </h1>
+      <h1 className="section-title">Vendor / Restaurant Management</h1>
       {isShopScoped && (
         <p className="section-subtitle" style={{ marginBottom: 10 }}>
           Showing only the specific shop(s) assigned to your staff account.
         </p>
       )}
+      {shopAddedMsg && (
+        <div className="otp-demo-box" style={{ background: '#ecfdf5', borderColor: '#10b981', color: '#065f46' }}>
+          ✓ {shopAddedMsg}
+        </div>
+      )}
+
       <div className="subtab-bar">
         <button
           type="button"
@@ -138,48 +151,82 @@ export default function RestaurantsSection({
 
       {(subTab === 'default' || !canAddVendor) && (
         <div className="panel-card">
-          {shops.map((shop) => (
-            <div key={shop.id} className="banner-list-item" style={{ alignItems: 'flex-start' }}>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                {shop.mainImage ? (
-                  <img src={shop.mainImage} alt={shop.name} className="banner-preview-thumb" style={{ width: 64, height: 64 }} />
-                ) : (
-                  <span style={{ fontSize: 32 }}>{shop.emoji}</span>
-                )}
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>
-                    {shop.name} • <span style={{ color: '#0284c7' }}>{shop.zone}</span>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
-                    Mail: {shop.email || '-'} • Phone: <b>{shop.phone || '-'}</b> {shop.altPhone ? `• Alt: ${shop.altPhone}` : ''}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#475569' }}>
-                    FSSAI: <code>{shop.fssaiNumber || '-'}</code> • GST: {shop.gstNumber || 'Not Provided'} • Commission: <b>{shop.commissionPercent ?? 15}%</b>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
-                    Hours: {shop.openTime || '09:00'} – {shop.closeTime || '23:00'} • Partner ID: <code>{shop.partnerLoginId || '-'}</code> • Coords: {shop.lat}, {shop.lng}
+          <p className="section-subtitle" style={{ marginBottom: 12 }}>
+            Click any restaurant to open its Profile, Daily Earnings, Completed/Rejected Orders, Bank Vault & Weekly Schedule.
+          </p>
+          {shops.map((shop) => {
+            const liveOpen = isShopCurrentlyOpen(shop);
+            return (
+              <div
+                key={shop.id}
+                className="banner-list-item"
+                style={{ alignItems: 'center', cursor: 'pointer' }}
+                onClick={() => setSelectedShopId(shop.id)}
+              >
+                <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flex: 1 }}>
+                  {shop.mainImage ? (
+                    <img src={shop.mainImage} alt={shop.name} className="banner-preview-thumb" style={{ width: 64, height: 64 }} />
+                  ) : (
+                    <span style={{ fontSize: 32 }}>{shop.emoji}</span>
+                  )}
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span>{shop.name}</span>
+                      <span style={{ color: '#0284c7', fontSize: 13 }}>• {shop.zone}</span>
+                      {shop.scheduleMode === 'auto' && (
+                        <span className="perm-badge" style={{ marginTop: 0 }}>Auto Schedule</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+                      Mail: {shop.email || '-'} • Phone: <b>{shop.phone || '-'}</b>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#475569', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Lock size={11} color="#0284c7" />
+                      <span>FSSAI: <code>{maskSecret(shop.fssaiNumber, 4)}</code></span>
+                      <span>• Commission: <b>{shop.commissionPercent ?? 15}%</b></span>
+                      <span>• GST: <b>{shop.gstPercent ?? 5}%</b></span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-                {canToggleOpen && (
+                {/* Moving Green / Red On-Off Toggle Switch (Stop propagation so row click opens profile!) */}
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {canToggleOpen && (
+                    <button
+                      type="button"
+                      className={`status-moving-toggle ${liveOpen ? 'on' : 'off'}`}
+                      onClick={() => onToggleShopOpen(shop.id)}
+                      title={liveOpen ? 'Shop Open (Tap to Close)' : 'Shop Closed (Tap to Open)'}
+                      aria-label={`Toggle ${shop.name} status`}
+                    >
+                      <span className="status-moving-knob" />
+                      <span className="status-moving-text">{liveOpen ? 'ON' : 'OFF'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className={shop.isOpen ? 'nav-btn active' : 'danger-btn'}
-                    onClick={() => onToggleShopOpen(shop.id)}
+                    className="nav-btn"
+                    style={{ padding: '6px 10px', fontSize: 12 }}
+                    onClick={() => setSelectedShopId(shop.id)}
                   >
-                    {shop.isOpen ? 'OPEN (Turn OFF)' : 'CLOSED (Turn ON)'}
+                    <Settings size={13} /> Profile
                   </button>
-                )}
-                {shop.phone && (
-                  <a href={`tel:${shop.phone}`} className="nav-btn" style={{ textDecoration: 'none', padding: '5px 10px', fontSize: 12 }}>
-                    <PhoneCall size={12} /> Call Shop
-                  </a>
-                )}
+                  {shop.phone && (
+                    <a
+                      href={`tel:${shop.phone}`}
+                      className="nav-btn"
+                      style={{ textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}
+                    >
+                      <PhoneCall size={12} />
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -197,60 +244,59 @@ export default function RestaurantsSection({
                 <input type="text" className="form-input" value={shopName} onChange={(e) => setShopName(e.target.value)} required />
               </div>
               <div>
-                <label className="form-label">Cuisine / Type</label>
-                <input type="text" className="form-input" placeholder="e.g. Indian • Grill" value={cuisine} onChange={(e) => setCuisine(e.target.value)} />
+                <label className="form-label">Cuisine / Speciality</label>
+                <input type="text" className="form-input" placeholder="e.g. Biryani • Grill" value={cuisine} onChange={(e) => setCuisine(e.target.value)} />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
-                <label className="form-label">Mail ID *</label>
-                <input type="email" className="form-input" placeholder="shop@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <label className="form-label">Shop Mail ID</label>
+                <input type="email" className="form-input" value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div>
-                <label className="form-label">Main Shop Image (URL or Upload)</label>
-                <input type="url" className="form-input" placeholder="https://..." value={mainImage} onChange={(e) => setMainImage(e.target.value)} style={{ marginBottom: 6 }} />
+                <label className="form-label">Primary Phone Number *</label>
+                <input type="tel" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div>
+                <label className="form-label">Alternative Phone Number</label>
+                <input type="tel" className="form-input" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Shop Main Image (500×500 Auto-Crop)</label>
                 <input type="file" accept="image/*" onChange={handleMainImageUpload} style={{ fontSize: 12 }} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label className="form-label">Shop Mobile Number *</label>
-                <input type="tel" className="form-input" placeholder="+356 2133 4401" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-              </div>
-              <div>
-                <label className="form-label">Alternative Number</label>
-                <input type="tel" className="form-input" placeholder="+356 9933 4402" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 140px', gap: 12 }}>
-              <div>
-                <label className="form-label">FSSAI Licence Number *</label>
-                <input type="text" className="form-input" placeholder="FSSAI-123456" value={fssaiNumber} onChange={(e) => setFssaiNumber(e.target.value)} required />
-              </div>
-              <div>
-                <label className="form-label">GST Number (Optional)</label>
-                <input type="text" className="form-input" placeholder="Leave blank if none" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">Our Commission (%)</label>
-                <input type="number" min="0" max="60" className="form-input" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} required />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
               <div>
-                <label className="form-label">Opening Time *</label>
-                <input type="time" className="form-input" value={openTime} onChange={(e) => setOpenTime(e.target.value)} required />
+                <label className="form-label">FSSAI Number</label>
+                <input type="text" className="form-input" placeholder="Optional for test" value={fssaiNumber} onChange={(e) => setFssaiNumber(e.target.value)} />
               </div>
               <div>
-                <label className="form-label">Closing Time *</label>
-                <input type="time" className="form-input" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} required />
+                <label className="form-label">GST Number (Optional)</label>
+                <input type="text" className="form-input" placeholder="Optional" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
               </div>
               <div>
-                <label className="form-label">Zone *</label>
+                <label className="form-label">Commission (%)</label>
+                <input type="number" min="0" max="50" className="form-input" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+              <div>
+                <label className="form-label">Open Time</label>
+                <input type="time" className="form-input" value={openTime} onChange={(e) => setOpenTime(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Close Time</label>
+                <input type="time" className="form-input" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} />
+              </div>
+              <div>
+                <label className="form-label">Zone</label>
                 <select className="form-input" value={zone} onChange={(e) => setZone(e.target.value)}>
                   {zones.map((z) => <option key={z.id} value={z.name}>{z.name}</option>)}
                 </select>
@@ -259,12 +305,12 @@ export default function RestaurantsSection({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div>
-                <label className="form-label">Location Latitude *</label>
-                <input type="text" className="form-input" value={lat} onChange={(e) => setLat(e.target.value)} required />
+                <label className="form-label">Latitude</label>
+                <input type="text" className="form-input" value={lat} onChange={(e) => setLat(e.target.value)} />
               </div>
               <div>
-                <label className="form-label">Location Longitude *</label>
-                <input type="text" className="form-input" value={lng} onChange={(e) => setLng(e.target.value)} required />
+                <label className="form-label">Longitude</label>
+                <input type="text" className="form-input" value={lng} onChange={(e) => setLng(e.target.value)} />
               </div>
             </div>
 
@@ -273,7 +319,7 @@ export default function RestaurantsSection({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label className="form-label">Partner Login ID *</label>
-                  <input type="text" className="form-input" placeholder="e.g. SHOP_NEW01" value={partnerLoginId} onChange={(e) => setPartnerLoginId(e.target.value)} required />
+                  <input type="text" className="form-input" placeholder="e.g. SHOP_AMMA01" value={partnerLoginId} onChange={(e) => setPartnerLoginId(e.target.value)} required />
                 </div>
                 <div>
                   <label className="form-label">Partner Password *</label>
@@ -297,6 +343,18 @@ export default function RestaurantsSection({
             </button>
           </form>
         </div>
+      )}
+
+      {activeModalShop && (
+        <RestaurantProfileModal
+          key={activeModalShop.id}
+          shop={activeModalShop}
+          zones={zones}
+          orders={orders}
+          onClose={() => setSelectedShopId(null)}
+          onUpdateShop={onUpdateShop}
+          canEdit={canAddVendor || canToggleOpen}
+        />
       )}
     </div>
   );

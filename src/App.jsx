@@ -47,6 +47,7 @@ import {
   saveZones,
   saveAppFeatures,
 } from './shared/services/storage';
+import { isShopCurrentlyOpen } from './shared/services/timeSort';
 
 function AppCoordinator() {
   const { pathname } = useLocation();
@@ -74,6 +75,31 @@ function AppCoordinator() {
   const [themeMode, setThemeMode] = useState(() => getSavedTheme());
   const [pushNotifications, setPushNotifications] = useState(() => getSavedPushNotifications());
   const [appFeatures, setAppFeatures] = useState(() => getSavedAppFeatures());
+  const [scheduleTick, setScheduleTick] = useState(() => Date.now());
+
+  // Live cross-tab localStorage sync (so Admin Panel changes reflect immediately on Customer Website tabs!)
+  useEffect(() => {
+    const onStorageSync = () => {
+      setShops(getSavedShops());
+      setFoodItems(getSavedFoodItems());
+      setFoodCategories(getSavedFoodCategories());
+      setCategories(getSavedCategories());
+      setBanners(getSavedBanners());
+      setOrders(getSavedOrders());
+      setDeliveryBoys(getSavedDeliveryBoys());
+      setZones(getSavedZones());
+      setAppFeatures(getSavedAppFeatures());
+      setTerms(getSavedTerms());
+      setCustomersDirectory(getSavedCustomers());
+      setEmployees(getSavedEmployees());
+    };
+    window.addEventListener('storage', onStorageSync);
+    const interval = setInterval(() => setScheduleTick(Date.now()), 30000);
+    return () => {
+      window.removeEventListener('storage', onStorageSync);
+      clearInterval(interval);
+    };
+  }, []);
 
   const [cart, setCart] = useState({});
   const [pendingShopSwitch, setPendingShopSwitch] = useState(null);
@@ -404,13 +430,23 @@ function AppCoordinator() {
   };
 
   const handleToggleShopOpen = (shopId) => {
-    const updated = shops.map((s) => (s.id === shopId ? { ...s, isOpen: !s.isOpen } : s));
+    const updated = shops.map((s) => {
+      if (s.id !== shopId) return s;
+      const nextOpen = !isShopCurrentlyOpen(s);
+      return { ...s, isOpen: nextOpen, scheduleMode: 'manual' };
+    });
     setShops(updated);
     saveShops(updated);
   };
 
   const handleAddShop = (shop) => {
     const updated = [shop, ...shops];
+    setShops(updated);
+    saveShops(updated);
+  };
+
+  const handleUpdateShop = (shopId, patch) => {
+    const updated = shops.map((s) => (s.id === shopId ? { ...s, ...patch } : s));
     setShops(updated);
     saveShops(updated);
   };
@@ -519,6 +555,12 @@ function AppCoordinator() {
 
   const handleAddDeliveryBoy = (boy) => {
     const updated = [boy, ...deliveryBoys];
+    setDeliveryBoys(updated);
+    saveDeliveryBoys(updated);
+  };
+
+  const handleUpdateDeliveryBoy = (boyId, patch) => {
+    const updated = deliveryBoys.map((b) => (b.id === boyId ? { ...b, ...patch } : b));
     setDeliveryBoys(updated);
     saveDeliveryBoys(updated);
   };
@@ -647,6 +689,7 @@ function AppCoordinator() {
         shops={shops}
         onToggleShopOpen={handleToggleShopOpen}
         onAddShop={handleAddShop}
+        onUpdateShop={handleUpdateShop}
         categories={categories}
         onAddCategory={handleAddCategory}
         onToggleCategory={handleToggleCategory}
@@ -666,6 +709,7 @@ function AppCoordinator() {
         onDeleteBanner={handleDeleteBanner}
         deliveryBoys={deliveryBoys}
         onAddDeliveryBoy={handleAddDeliveryBoy}
+        onUpdateDeliveryBoy={handleUpdateDeliveryBoy}
         onToggleRiderDuty={handleToggleRiderDuty}
         zones={zones}
         onAddZone={handleAddZone}
@@ -688,7 +732,12 @@ function AppCoordinator() {
     );
   }
 
-  // Layer 1: Customer Website (/)
+  // Layer 1: Customer Website (/) — evaluate automatic weekly 2-slot schedules live
+  const customerShops = shops.map((s) => ({
+    ...s,
+    isOpen: isShopCurrentlyOpen(s, new Date(scheduleTick)),
+  }));
+
   return (
     <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>
       <CustomerApp
@@ -707,7 +756,7 @@ function AppCoordinator() {
       banners={banners}
       categories={categories}
       appFeatures={appFeatures}
-      shops={shops}
+      shops={customerShops}
       foodCategories={foodCategories}
       foodItems={foodItems}
       zones={zones}

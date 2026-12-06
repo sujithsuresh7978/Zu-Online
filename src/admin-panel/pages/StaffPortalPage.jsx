@@ -82,6 +82,7 @@ export default function StaffPortalPage({
   shops,
   onToggleShopOpen,
   onAddShop,
+  onUpdateShop,
   categories,
   onAddCategory,
   onToggleCategory,
@@ -101,6 +102,7 @@ export default function StaffPortalPage({
   onDeleteBanner,
   deliveryBoys,
   onAddDeliveryBoy,
+  onUpdateDeliveryBoy,
   onToggleRiderDuty,
   zones,
   onAddZone,
@@ -248,7 +250,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v1.8.0</div>
+          <div className="split-version-tag">Software Version : v1.9.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">Admin & Staff Signin</h1>
@@ -688,8 +690,10 @@ export default function StaffPortalPage({
           {activeTab === 'delivery' && (
             <DeliveryBoysSection
               deliveryBoys={deliveryBoys}
+              orders={scopedOrders}
               zones={zones}
               onAddDeliveryBoy={onAddDeliveryBoy}
+              onUpdateDeliveryBoy={onUpdateDeliveryBoy}
               onToggleRiderDuty={onToggleRiderDuty}
               subPerms={deliverySubPerms}
             />
@@ -714,10 +718,12 @@ export default function StaffPortalPage({
           {activeTab === 'restaurant' && (
             <RestaurantsSection
               shops={scopedShops}
+              orders={scopedOrders}
               zones={zones}
               selectedVertical={selectedVertical}
               onToggleShopOpen={onToggleShopOpen}
               onAddShop={onAddShop}
+              onUpdateShop={onUpdateShop}
               subPerms={restaurantSubPerms}
               isShopScoped={isShopScoped}
             />

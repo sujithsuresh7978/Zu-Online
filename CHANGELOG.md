@@ -4,6 +4,19 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.9.0] — 2026-12-06
+### Live Multi-Tab Sync, Full Shop & Rider Profiles, Mon–Sun 2-Slot Auto Schedule & Protected Document Vault
+- **Real-Time Cross-Tab Store Sync (`App.jsx`):** Added `window.addEventListener('storage', ...)` so newly added restaurants, dishes, categories, and status updates in `/staff` reflect immediately on open Customer Website tabs without stale state.
+- **Full Restaurant Profile & Settings (`RestaurantProfileModal.jsx`, `RestaurantsSection.jsx`):**
+  - Replaced plain outside ON/OFF buttons with animated **Green/Red Moving Toggle Switches** (`.status-moving-toggle`).
+  - Clicking any restaurant opens its full profile: **Daily Earnings**, **Net Payout**, **Completed / Rejected / Refunded / Active Order Stats** (read-only ledger), full **Edit Details** (FSSAI, optional GST, Mobile, Email, Password, 500×500 Shop Image), and **Settings** (Commission %, GST %, Bank Details).
+- **Monday–Sunday Automatic 2-Slot Schedule (`timeSort.js`):** Each shop now supports an automatic Monday–Sunday weekly schedule with **up to 2 time slots per day** (morning + evening split) and Day-Off toggles (e.g. Sunday off -> automatically displays Closed in the Customer App!).
+- **Delivery Boy Full Profile & Protected KYC Vault (`DeliveryBoysSection.jsx`, `security.js`):**
+  - Clicking a rider opens their full profile with Delivered Orders, COD Collected, Working Time, Bank Details & KYC Documents.
+  - Sensitive document IDs (`FSSAI`, `GST`, `Driving Licence`, `Aadhaar/Passport`, `Bank Account`, `Partner Password`, `ID Photos`) are sealed in storage via `security.js` vault encoding and masked by default in Admin UI until explicitly revealed.
+
+---
+
 ## [v1.8.0] — 2026-12-06
 ### Stylish 4-Category Hero Home, Super Zu AI Chatbot & Full Admin Feature Controls
 - **Yumitto/Swiggy-Style 4-Card Category Page (`HomePage.jsx`):** Unified Sky-Blue + Royal-Blue hero (Location + Search + Offer Banner Carousel) paired with a stylish 2×2 card grid displaying ONLY 4 active/preview cards (`Food Delivery`, `zu fresh`, `Super Zu`, `Pharmacy`) with studio white-cutout sample visuals (`cat-food-cutout.jpg`, `cat-fresh-cutout.jpg`, `cat-superzu-cutout.jpg`). Upcoming services stay hidden until enabled by Admin.

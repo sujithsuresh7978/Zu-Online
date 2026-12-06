@@ -9,6 +9,12 @@ import {
   SAMPLE_FOOD_ITEMS,
   SAMPLE_INITIAL_ORDERS,
 } from '../data/initialData';
+import {
+  sealRiderSecrets,
+  sealShopSecrets,
+  unsealRiderSecrets,
+  unsealShopSecrets,
+} from './security';
 
 const KEYS = {
   USER: 'zu_online_user',
@@ -270,12 +276,12 @@ export function getSavedShops() {
   if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_SHOPS;
   return saved.map((shop) => {
     const def = DEFAULT_SHOPS.find((d) => d.id === shop.id);
-    return def ? { ...def, ...shop } : shop;
+    return unsealShopSecrets(def ? { ...def, ...shop } : shop);
   });
 }
 
 export function saveShops(shops) {
-  safeWrite(KEYS.SHOPS, shops);
+  safeWrite(KEYS.SHOPS, (shops || []).map(sealShopSecrets));
 }
 
 export function getSavedFoodItems() {
@@ -339,12 +345,12 @@ export function getSavedDeliveryBoys() {
   if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_DELIVERY_BOYS;
   return saved.map((boy) => {
     const def = DEFAULT_DELIVERY_BOYS.find((d) => d.id === boy.id);
-    return def ? { ...def, ...boy } : boy;
+    return unsealRiderSecrets(def ? { ...def, ...boy } : boy);
   });
 }
 
 export function saveDeliveryBoys(boys) {
-  safeWrite(KEYS.DELIVERY_BOYS, boys);
+  safeWrite(KEYS.DELIVERY_BOYS, (boys || []).map(sealRiderSecrets));
 }
 
 export function getSavedZones() {
