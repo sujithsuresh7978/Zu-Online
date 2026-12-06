@@ -15,6 +15,9 @@ dist-ssr/
 .env.local
 .env.*.local
 
+# Shared local dev DB (cross-browser sync)
+.zu-shared-db.json
+
 # Editor / OS files
 .vscode/*
 !.vscode/extensions.json

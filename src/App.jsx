@@ -46,6 +46,8 @@ import {
   saveUser,
   saveZones,
   saveAppFeatures,
+  subscribeSharedSync,
+  syncWithSharedServer,
 } from './shared/services/storage';
 import { isShopCurrentlyOpen } from './shared/services/timeSort';
 
@@ -77,9 +79,9 @@ function AppCoordinator() {
   const [appFeatures, setAppFeatures] = useState(() => getSavedAppFeatures());
   const [scheduleTick, setScheduleTick] = useState(() => Date.now());
 
-  // Live cross-tab localStorage sync (so Admin Panel changes reflect immediately on Customer Website tabs!)
+  // Live cross-tab & cross-browser sync (so Admin Panel changes reflect immediately in Chrome & all browsers!)
   useEffect(() => {
-    const onStorageSync = () => {
+    const refreshFromLocal = () => {
       setShops(getSavedShops());
       setFoodItems(getSavedFoodItems());
       setFoodCategories(getSavedFoodCategories());
@@ -92,11 +94,24 @@ function AppCoordinator() {
       setTerms(getSavedTerms());
       setCustomersDirectory(getSavedCustomers());
       setEmployees(getSavedEmployees());
+      setSupportTickets(getSavedSupportTickets());
+      setReviews(getSavedReviews());
+      setPushNotifications(getSavedPushNotifications());
     };
-    window.addEventListener('storage', onStorageSync);
+
+    const pullRemote = () => {
+      syncWithSharedServer(refreshFromLocal);
+    };
+
+    pullRemote();
+    const unsubscribeStream = subscribeSharedSync(refreshFromLocal);
+    window.addEventListener('storage', refreshFromLocal);
+    window.addEventListener('focus', pullRemote);
     const interval = setInterval(() => setScheduleTick(Date.now()), 30000);
     return () => {
-      window.removeEventListener('storage', onStorageSync);
+      unsubscribeStream();
+      window.removeEventListener('storage', refreshFromLocal);
+      window.removeEventListener('focus', pullRemote);
       clearInterval(interval);
     };
   }, []);

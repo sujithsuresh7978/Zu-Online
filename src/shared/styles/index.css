@@ -53,9 +53,9 @@ select {
 
 .app-container {
   width: 100%;
-  max-width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 clamp(14px, 2.5vw, 36px) 60px;
+  padding: 0 20px 60px;
 }
 
 /* Header */
@@ -71,9 +71,9 @@ select {
 
 .header-inner {
   width: 100%;
-  max-width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 12px clamp(14px, 2.5vw, 36px);
+  padding: 12px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1499,7 +1499,7 @@ select {
   overflow: hidden;
   background: linear-gradient(145deg, #1d4ed8 0%, #0284c7 48%, #38bdf8 100%);
   color: var(--white);
-  padding: 16px 18px 18px;
+  padding: 16px 0 18px;
   border-bottom-left-radius: 26px;
   border-bottom-right-radius: 26px;
   box-shadow: 0 12px 30px rgba(2, 132, 199, 0.26);
@@ -1509,9 +1509,9 @@ select {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 clamp(4px, 1.5vw, 20px);
+  padding: 0 20px;
 }
 
 .y-hero-topbar {
@@ -3491,10 +3491,22 @@ select {
    Universal Mobile Screen Optimization (320px - 640px)
    =================================================== */
 @media (max-width: 640px) {
+  .app-container {
+    padding: 0 12px 60px;
+  }
+
+  .header-inner {
+    padding: 10px 12px;
+  }
+
   .y-hero-wrapper {
-    padding: 12px 12px 16px;
+    padding: 12px 0 16px;
     border-bottom-left-radius: 20px;
     border-bottom-right-radius: 20px;
+  }
+
+  .y-hero-inner {
+    padding: 0 12px;
   }
 
   .y-hero-banner-grid {
@@ -3860,14 +3872,18 @@ select {
   z-index: 40;
   background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 55%, #1d4ed8 100%);
   box-shadow: 0 6px 22px rgba(2, 132, 199, 0.22);
-  padding: 12px clamp(14px, 2.5vw, 32px);
+  padding: 12px 0;
 }
 
 .z-classic-topbar-inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -3881,8 +3897,8 @@ select {
 .z-classic-search-wrap {
   position: relative;
   flex: 1;
-  min-width: 240px;
-  max-width: 520px;
+  min-width: 190px;
+  max-width: 360px;
 }
 
 .z-classic-search-icon {
@@ -4160,6 +4176,7 @@ select {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    padding: 0 12px;
   }
 
   .z-classic-brand-row {

@@ -196,6 +196,27 @@ export const DEFAULT_EMPLOYEES = [
   },
 ];
 
+const SHARED_SYNC_KEYS = [
+  KEYS.BANNERS,
+  KEYS.CATEGORIES,
+  KEYS.FOOD_CATEGORIES,
+  KEYS.SHOPS,
+  KEYS.FOOD_ITEMS,
+  KEYS.ORDERS,
+  KEYS.DELIVERY_BOYS,
+  KEYS.ZONES,
+  KEYS.EMPLOYEES,
+  KEYS.SUPPORT_TICKETS,
+  KEYS.REVIEWS,
+  KEYS.CUSTOMERS,
+  KEYS.EMP_WORK_LOGS,
+  KEYS.TERMS,
+  KEYS.PUSH_NOTIFICATIONS,
+  KEYS.APP_FEATURES,
+];
+
+let isApplyingRemoteSync = false;
+
 function safeRead(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -207,10 +228,92 @@ function safeRead(key, fallback) {
 
 function safeWrite(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    if (!isApplyingRemoteSync && SHARED_SYNC_KEYS.includes(key) && typeof fetch === 'function') {
+      fetch('/api/zu-db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, value }),
+      }).catch(() => {});
+    }
   } catch (err) {
     console.error('Failed to save to localStorage:', err);
   }
+}
+
+export async function syncWithSharedServer(onSynced) {
+  if (typeof fetch !== 'function') return;
+  try {
+    const res = await fetch('/api/zu-db', { cache: 'no-store' });
+    if (!res.ok) return;
+    const serverDb = await res.json();
+    if (!serverDb || typeof serverDb !== 'object') return;
+
+    let changedLocal = false;
+    const bootstrapPatch = {};
+
+    isApplyingRemoteSync = true;
+    try {
+      SHARED_SYNC_KEYS.forEach((key) => {
+        if (serverDb[key] !== undefined) {
+          const remoteStr = JSON.stringify(serverDb[key]);
+          const localStr = localStorage.getItem(key);
+          if (remoteStr !== localStr) {
+            localStorage.setItem(key, remoteStr);
+            changedLocal = true;
+          }
+        } else {
+          const localStr = localStorage.getItem(key);
+          if (localStr) {
+            try {
+              bootstrapPatch[key] = JSON.parse(localStr);
+            } catch {
+              // ignore corrupt local entry
+            }
+          }
+        }
+      });
+    } finally {
+      isApplyingRemoteSync = false;
+    }
+
+    if (Object.keys(bootstrapPatch).length > 0) {
+      fetch('/api/zu-db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patch: bootstrapPatch }),
+      }).catch(() => {});
+    }
+
+    if (changedLocal && typeof onSynced === 'function') {
+      onSynced();
+    }
+  } catch {
+    // Offline or static hosting without Vite sync middleware — fallback cleanly to localStorage
+  }
+}
+
+export function subscribeSharedSync(onSynced) {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+  let es = null;
+  try {
+    es = new EventSource('/api/zu-db/stream');
+    es.onmessage = () => {
+      syncWithSharedServer(onSynced);
+    };
+  } catch {
+    // Ignore when running static build without SSE endpoint
+  }
+  return () => {
+    try {
+      es?.close();
+    } catch {
+      // ignore close error
+    }
+  };
 }
 
 export function getSavedUser() {

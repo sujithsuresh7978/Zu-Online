@@ -4,6 +4,16 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.9.1] — 2026-12-06
+### Cross-Browser Shared DB Sync (Chrome / Edge / Mobile) & Zomato/Flipkart Standard Centered Desktop Width
+- **True Cross-Browser Real-Time Sync (`vite.config.js`, `storage.js`, `App.jsx`):**
+  - Added a local Vite server sync middleware (`/api/zu-db` + SSE `/api/zu-db/stream` persisted to `.zu-shared-db.json`) alongside `localStorage`.
+  - Newly added restaurants (such as `Ammas Restaurant`), dishes, banners, categories, orders, and rider updates created in Admin Portal (`/staff`) in any browser now sync instantaneously to **Chrome**, Edge, and mobile devices on the same network.
+- **Zomato / Flipkart Standard Centered Desktop Container (`index.css`):**
+  - Updated `.app-container`, `.header-inner`, `.y-hero-inner`, and `.z-classic-topbar-inner` from edge-to-edge `max-width: 100%` to a balanced centered desktop layout (`max-width: 1120px; margin: 0 auto`) with clean side gutters, crisp 3-column restaurant cards on desktop, and full-bleed responsive mobile layout (`<= 640px`).
+
+---
+
 ## [v1.9.0] — 2026-12-06
 ### Live Multi-Tab Sync, Full Shop & Rider Profiles, Mon–Sun 2-Slot Auto Schedule & Protected Document Vault
 - **Real-Time Cross-Tab Store Sync (`App.jsx`):** Added `window.addEventListener('storage', ...)` so newly added restaurants, dishes, categories, and status updates in `/staff` reflect immediately on open Customer Website tabs without stale state.
