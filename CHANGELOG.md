@@ -4,6 +4,21 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.0.0] — 2026-12-06
+### Super Admin Route (`/superadmin`), Auto Staff Links, Aadhaar/PCC KYC Vault, Calling Duty Logs & Staff Payroll
+- **Super Admin URL & Auto-Generated Staff Portal Links (`App.jsx`, `StaffPortalPage.jsx`, `storage.js`):**
+  - Renamed main Admin Portal link from `/staff` to **`/superadmin`** (bare `/staff` redirects cleanly to `/superadmin`).
+  - Typing **Staff Name** and **Position** automatically generates a unique **Company Staff ID** (`ZU-EMP-102`+) and personal Staff Link (`/staff/<name-position>`), with pre-filled staff login screen, **Copy Link + Credentials**, and **Mail Login Info** (`mailto:`).
+- **Complete Staff Profile, KYC & Protected Vault (`StaffProfileModal.jsx`, `EmployeesSection.jsx`, `security.js`):**
+  - Captures and displays Aadhaar Number, Mobile Number, Current Residential Address, `500×500` Profile Photo, `500×500` Aadhaar Photo, PCC (Police Clearance Certificate) upload/viewer, and Bank Payout Details.
+  - Sensitive staff PII (Password, Aadhaar number/photo, PCC, Bank A/C & IFSC) is sealed via `security.js` Vault storage and masked until explicitly revealed by Admin.
+- **Customer-Calling Duty & Working Hours Ledger:**
+  - Tracks automatic login/logout working sessions plus manual **Daily Customer-Calling Duty Time** records (`Date`, `Start/End Time`, `Duty Type`, `Calls Handled`, `Duration`).
+- **Full Staff Payroll, Increment, Advance/Withdrawal & Pre-Salary Email:**
+  - Tracks Current Monthly Salary, Salary Increments (with history), Customer-Calling Incentives, Advance Payments, Withdrawals, Net Payable Balance, **Send Pre-Salary Email Statement** (`mailto:` + copyable slip), and a scheduled **Auto Monthly Salary** setting for the future automated payout phase.
+
+---
+
 ## [v1.9.1] — 2026-12-06
 ### Cross-Browser Shared DB Sync (Chrome / Edge / Mobile) & Zomato/Flipkart Standard Centered Desktop Width
 - **True Cross-Browser Real-Time Sync (`vite.config.js`, `storage.js`, `App.jsx`):**

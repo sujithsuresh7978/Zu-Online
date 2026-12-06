@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, useLocation } from 'react-router-dom';
 
 const CustomerApp = lazy(() => import('./customer-website/CustomerApp'));
 const AdminApp = lazy(() => import('./admin-panel/AdminApp'));
@@ -94,6 +94,7 @@ function AppCoordinator() {
       setTerms(getSavedTerms());
       setCustomersDirectory(getSavedCustomers());
       setEmployees(getSavedEmployees());
+      setEmpWorkLogs(getSavedEmpWorkLogs());
       setSupportTickets(getSavedSupportTickets());
       setReviews(getSavedReviews());
       setPushNotifications(getSavedPushNotifications());
@@ -380,6 +381,18 @@ function AppCoordinator() {
     const updated = employees.filter((e) => e.id !== id);
     setEmployees(updated);
     saveEmployees(updated);
+  };
+
+  const handleAddEmpWorkLog = (logEntry) => {
+    const updatedLogs = [logEntry, ...empWorkLogs];
+    setEmpWorkLogs(updatedLogs);
+    saveEmpWorkLogs(updatedLogs);
+  };
+
+  const handleDeleteEmpWorkLog = (logId) => {
+    const updatedLogs = empWorkLogs.filter((l) => l.id !== logId);
+    setEmpWorkLogs(updatedLogs);
+    saveEmpWorkLogs(updatedLogs);
   };
 
   const handleUpdateOrder = (orderId, patch) => {
@@ -683,10 +696,15 @@ function AppCoordinator() {
     }
   };
 
-  // Layer 2: Admin Panel Portal (/staff)
-  if (pathname.startsWith('/staff')) {
+  // Layer 2: Super Admin Portal (/superadmin) & Auto-Generated Staff Links (/staff/<slug>)
+  const hasEmpQuery = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('emp');
+  if ((pathname === '/staff' || pathname === '/staff/') && !hasEmpQuery) {
+    return <Navigate to="/superadmin" replace />;
+  }
+
+  if (pathname.startsWith('/superadmin') || pathname.startsWith('/staff')) {
     return (
-      <Suspense fallback={<div className="route-loader">Loading zu online Staff Portal...</div>}>
+      <Suspense fallback={<div className="route-loader">Loading zu online Super Admin Portal...</div>}>
         <AdminApp
         staffSession={staffSession}
         employees={employees}
@@ -696,6 +714,8 @@ function AppCoordinator() {
         onAddEmployee={handleAddEmployee}
         onUpdateEmployee={handleUpdateEmployee}
         onDeleteEmployee={handleDeleteEmployee}
+        onAddEmpWorkLog={handleAddEmpWorkLog}
+        onDeleteEmpWorkLog={handleDeleteEmpWorkLog}
         orders={orders}
         onUpdateOrder={handleUpdateOrder}
         onMarkCodReceived={handleMarkCodReceived}

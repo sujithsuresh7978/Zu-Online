@@ -1,8 +1,8 @@
-# zu online — Multi-Service Super App & RBAC Admin Portal (`v1.9.1`)
+# zu online — Multi-Service Super App & RBAC Super Admin Portal (`v2.0.0`)
 
 A modern, Zomato/Flipkart-proportioned responsive **Sky-Blue** React + Vite multi-service delivery & lifestyle super app featuring:
 1. **Customer Web & PWA Application (`/`)** — fast food discovery, smart time-sorted categories, cart, coupons, wallet, live order tracking, and Dark/Light/System theme support.
-2. **Separate Office Admin & Staff Portal (`/staff`)** — Role-Based Access Control (RBAC) with granular sub-permissions, shop-scoped staff access, 3-party order chat/call, COD settlement ledger, and rider/vendor onboarding.
+2. **Separate Super Admin & Staff Portal (`/superadmin` & `/staff/<name-position>`)** — Role-Based Access Control (RBAC) with granular sub-permissions, auto-generated staff login URLs, Aadhaar/PCC KYC Vault, daily customer-calling duty records, payroll (increments, incentives, advances, withdrawals, pre-salary emails), and rider/vendor onboarding.
 
 > Built & maintained by **Sujith Suresh** (`@sujithsuresh7978`) • Version history in [CHANGELOG.md](./CHANGELOG.md)
 
@@ -17,7 +17,7 @@ A modern, Zomato/Flipkart-proportioned responsive **Sky-Blue** React + Vite mult
 - **Shop Menus, Deals & Billing Engine:** `€2 Deals`, Top Offers, Shop Special Mentions, coupon discounts (`ZU50`, `FREEDEL`, `FLAT2`), GST calculation, rider tips, wallet balance deductions, and instant savings celebration popup.
 - **Installable PWA + Responsive Design:** Full-width fluid desktop grid + mobile bottom navigation bar (`Home`, `Wallet`, `zu fresh`, `Games`, `Profile`).
 
-### 2. Separate Office Admin & Staff Portal (`/staff`)
+### 2. Separate Super Admin & Staff Portal (`/superadmin`)
 - **Split-Screen Branded Auth & Attendance:** Automatic clock-in / clock-out working time tracking for office employees.
 - **Granular RBAC + Shop Scoping:** Super Admin assigns main modules **plus exact sub-permissions** (e.g., `Delivery Boys -> Basic Details Only` hides DL/Aadhaar docs & working-time toggles) and optionally restricts an employee to specific shop(s) only.
 - **Orders Pipeline & 3-Party Communication:**
@@ -43,8 +43,8 @@ Zu-Online/
     │   ├── components/          # SplashScreen, OtpAuth, LocationGate, Header, BannerCarousel, MobileBottomNav
     │   ├── pages/               # HomePage, FoodPage, ShopDetailPage, CartPage, CheckoutPage, ProfilePage, ZuFreshPage, GamesPage
     │   └── CustomerApp.jsx
-    ├── admin-panel/             # Layer 2: Office Admin & Staff Portal (/staff)
-    │   ├── components/          # OrdersSection, CodSettlementSection, CategoryManagerSection, RestaurantsSection, DeliveryBoysSection, EmployeesSection, CustomerProfileModal
+    ├── admin-panel/             # Layer 2: Super Admin Portal (/superadmin) & Staff Links (/staff/<slug>)
+    │   ├── components/          # OrdersSection, CodSettlementSection, CategoryManagerSection, RestaurantsSection, RestaurantProfileModal, DeliveryBoysSection, EmployeesSection, StaffProfileModal, CustomerProfileModal
     │   ├── pages/               # StaffPortalPage
     │   └── AdminApp.jsx
     └── shared/                  # Layer 3: Shared Data, Business Services & Design System
@@ -70,6 +70,6 @@ npm run dev
 ```
 
 - **Customer App:** `http://localhost:5173/`
-- **Admin / Staff Portal:** `http://localhost:5173/staff`
+- **Super Admin Portal:** `http://localhost:5173/superadmin`
   - **Super Admin:** ID `SUJITH` / Password `admin123` (Full Access)
-  - **Shop-Scoped Sample Staff:** ID `EMP101` / Password `staff123` (Scoped to Spice Hub Kitchen + Basic Rider Details Only)
+  - **Staff Auto-Links:** `http://localhost:5173/staff/<name-position>` (e.g. `EMP101` / Password `staff123`)

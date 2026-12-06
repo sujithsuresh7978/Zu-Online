@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   Shield,
   LayoutDashboard,
@@ -74,6 +74,8 @@ export default function StaffPortalPage({
   onAddEmployee,
   onUpdateEmployee,
   onDeleteEmployee,
+  onAddEmpWorkLog,
+  onDeleteEmpWorkLog,
   orders,
   onUpdateOrder,
   onMarkCodReceived,
@@ -122,7 +124,28 @@ export default function StaffPortalPage({
   onSendPushNotification,
 }) {
   const [searchParams] = useSearchParams();
-  const [empIdInput, setEmpIdInput] = useState(searchParams.get('emp') || '');
+  const { pathname } = useLocation();
+  const staffSlugFromUrl = pathname.startsWith('/staff/')
+    ? decodeURIComponent(pathname.replace('/staff/', '').replace(/\/+$/, ''))
+    : '';
+  const matchedUrlStaff = staffSlugFromUrl
+    ? employees.find(
+        (e) =>
+          e.slug === staffSlugFromUrl ||
+          e.id.toLowerCase() === staffSlugFromUrl.toLowerCase() ||
+          (e.companyId || '').toLowerCase() === staffSlugFromUrl.toLowerCase()
+      ) || null
+    : null;
+
+  const [empIdInput, setEmpIdInput] = useState(
+    () => matchedUrlStaff?.email || matchedUrlStaff?.id || searchParams.get('emp') || ''
+  );
+
+  useEffect(() => {
+    if (!empIdInput && matchedUrlStaff) {
+      setEmpIdInput(matchedUrlStaff.email || matchedUrlStaff.id);
+    }
+  }, [matchedUrlStaff, empIdInput]);
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -207,6 +230,7 @@ export default function StaffPortalPage({
     const matched = employees.find(
       (emp) =>
         (emp.id.toUpperCase() === identifier.toUpperCase() ||
+          (emp.companyId || '').toUpperCase() === identifier.toUpperCase() ||
           (emp.email && emp.email.toLowerCase() === identifier.toLowerCase())) &&
         emp.password === passwordInput
     );
@@ -250,15 +274,21 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v1.9.1</div>
+          <div className="split-version-tag">Software Version : v2.0.0</div>
 
           <div className="split-form-box">
-            <h1 className="split-form-title">Admin & Staff Signin</h1>
-            <p className="split-form-sub">Welcome back, login to your panel.</p>
+            <h1 className="split-form-title">
+              {matchedUrlStaff ? 'Staff Portal Signin' : 'Super Admin & Staff Signin'}
+            </h1>
+            <p className="split-form-sub">
+              {matchedUrlStaff
+                ? `Welcome ${matchedUrlStaff.name} (${matchedUrlStaff.roleTitle}) • ID: ${matchedUrlStaff.companyId || matchedUrlStaff.id}`
+                : 'Welcome back, login to your Super Admin panel.'}
+            </p>
 
             <form onSubmit={handleLoginSubmit} style={{ marginTop: 26 }}>
               <div className="form-group">
-                <label className="form-label">Employee ID or Email</label>
+                <label className="form-label">Company Staff ID or Mail ID</label>
                 <input
                   type="text"
                   className="form-input split-input"
@@ -1298,6 +1328,8 @@ export default function StaffPortalPage({
               onAddEmployee={onAddEmployee}
               onUpdateEmployee={onUpdateEmployee}
               onDeleteEmployee={onDeleteEmployee}
+              onAddEmpWorkLog={onAddEmpWorkLog}
+              onDeleteEmpWorkLog={onDeleteEmpWorkLog}
               subPerms={empSubPerms}
             />
           )}

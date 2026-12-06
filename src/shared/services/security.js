@@ -115,3 +115,39 @@ export function unsealRiderSecrets(boy) {
       : undefined,
   };
 }
+
+export function sealEmployeeSecrets(emp) {
+  if (!emp) return emp;
+  return {
+    ...emp,
+    password: sealSecret(emp.password),
+    aadhaarNumber: sealSecret(emp.aadhaarNumber),
+    aadhaarPhoto: sealSecret(emp.aadhaarPhoto),
+    pccFile: sealSecret(emp.pccFile),
+    bankDetails: emp.bankDetails
+      ? {
+          ...emp.bankDetails,
+          accountNumber: sealSecret(emp.bankDetails.accountNumber),
+          ibanOrIfsc: sealSecret(emp.bankDetails.ibanOrIfsc),
+        }
+      : undefined,
+  };
+}
+
+export function unsealEmployeeSecrets(emp) {
+  if (!emp) return emp;
+  return {
+    ...emp,
+    password: unsealSecret(emp.password),
+    aadhaarNumber: unsealSecret(emp.aadhaarNumber),
+    aadhaarPhoto: unsealSecret(emp.aadhaarPhoto),
+    pccFile: unsealSecret(emp.pccFile),
+    bankDetails: emp.bankDetails
+      ? {
+          ...emp.bankDetails,
+          accountNumber: unsealSecret(emp.bankDetails.accountNumber),
+          ibanOrIfsc: unsealSecret(emp.bankDetails.ibanOrIfsc),
+        }
+      : undefined,
+  };
+}

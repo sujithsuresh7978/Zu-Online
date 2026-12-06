@@ -10,8 +10,10 @@ import {
   SAMPLE_INITIAL_ORDERS,
 } from '../data/initialData';
 import {
+  sealEmployeeSecrets,
   sealRiderSecrets,
   sealShopSecrets,
+  unsealEmployeeSecrets,
   unsealRiderSecrets,
   unsealShopSecrets,
 } from './security';
@@ -167,13 +169,44 @@ export const AVAILABLE_PERMISSIONS = [
   },
 ];
 
+export function buildStaffSlug(name, position, fallbackId = 'staff') {
+  const cleanPart = (val) =>
+    String(val || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  const n = cleanPart(name);
+  const p = cleanPart(position);
+  const combined = [n, p].filter(Boolean).join('-');
+  return combined || cleanPart(fallbackId) || 'staff';
+}
+
+export function getNextCompanyStaffId(employees = []) {
+  let maxNum = 100;
+  employees.forEach((emp) => {
+    const m = String(emp.companyId || emp.id || '').match(/(\d+)/);
+    if (m) {
+      const val = Number(m[1]);
+      if (Number.isFinite(val) && val > maxNum) maxNum = val;
+    }
+  });
+  return `ZU-EMP-${maxNum + 1}`;
+}
+
 export const DEFAULT_EMPLOYEES = [
   {
     id: 'SUJITH',
+    companyId: 'ZU-ADMIN-01',
+    slug: 'sujith-super-admin',
     email: 'sujith@zuonline.com',
     name: 'Sujith (Super Admin)',
     roleTitle: 'Founder & Super Admin',
+    phone: '+91 8921605824',
+    currentAddress: 'Mellieha, Malta / Kerala HQ',
+    aadhaarNumber: '',
     password: 'admin123',
+    baseSalary: 0,
+    currentSalary: 0,
     permissions: AVAILABLE_PERMISSIONS.map((p) => p.id),
     subPermissions: {},
     assignedShopIds: [], // empty = all shops
@@ -181,10 +214,29 @@ export const DEFAULT_EMPLOYEES = [
   },
   {
     id: 'EMP101',
+    companyId: 'ZU-EMP-101',
+    slug: 'marketing-food-staff-orders-banners-ops',
     email: 'staff@zuonline.com',
     name: 'Marketing & Food Staff',
     roleTitle: 'Orders & Banners Ops',
+    phone: '+356 9900 1101',
+    currentAddress: 'Sliema Office, Malta',
+    aadhaarNumber: '482190345101',
     password: 'staff123',
+    shiftTiming: '09:00 AM - 06:00 PM',
+    baseSalary: 950,
+    currentSalary: 950,
+    incentives: [],
+    payoutLedger: [],
+    incrementHistory: [],
+    bankDetails: {
+      accountHolder: 'Marketing & Food Staff',
+      bankName: 'Bank of Valletta',
+      accountNumber: 'MT84VALL220130000000400101',
+      ibanOrIfsc: 'VALLMTMT',
+    },
+    autoSalaryEnabled: false,
+    autoSalaryDay: '1',
     permissions: ['orders', 'food', 'delivery'],
     subPermissions: {
       orders: ['view_orders', 'edit_status', 'chat_call'],
@@ -479,18 +531,21 @@ export function getSavedEmployees() {
   };
   return emps.map((emp) => {
     const def = DEFAULT_EMPLOYEES.find((d) => d.id === emp.id);
-    return {
+    const merged = unsealEmployeeSecrets({
       ...(def || {}),
       ...emp,
+      companyId: emp.companyId || def?.companyId || emp.id,
+      slug: emp.slug || buildStaffSlug(emp.name, emp.roleTitle, emp.id),
       permissions: Array.from(
         new Set((emp.permissions || []).map((p) => legacyMap[p] || p))
       ),
-    };
+    });
+    return merged;
   });
 }
 
 export function saveEmployees(employees) {
-  safeWrite(KEYS.EMPLOYEES, employees);
+  safeWrite(KEYS.EMPLOYEES, (employees || []).map(sealEmployeeSecrets));
 }
 
 export function getStaffSession() {
