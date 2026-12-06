@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v1.7.0] — 2026-12-06
+### Clean Super App Flow: Splash -> Auth -> Category Page (/) -> Food Home (/food)
+- **Fixed Empty Cart Redirect (`CheckoutPage.jsx`, `CustomerApp.jsx`):** Opening or refreshing the app while on `/checkout` or `/cart` with an empty cart after Splash now redirects automatically to the Category Page (`/`) instead of showing `"Your cart is empty."`
+- **Dedicated Super App Category Page (`HomePage.jsx` at `/`):** Displays Super App service categories (`Food`, `Grocery`, `Pharmacy`, `Mobile Carwash & Repair`, `Taxi`, `Job Application`, `Job Hiring`, `Room Booking & Rental`, `Second Sale`). Tapping `Food` opens the Food Home Page (`/food`).
+- **Dedicated Food Home Page (`FoodPage.jsx` at `/food`):** Hosts the pure Zomato-style Food experience (Filters, Food Categories with `>` scroll arrow, Matching Products First with Shop Name & Quarter/Half/Full `+ Add`, Top Brands strip, 3-col Desktop / 1-col Phone Shop Grid, and Expandable Bottom Cart Popup).
+- **Logged-Out Onboarding Flow (`CustomerApp.jsx`, `OtpAuth.jsx`):** Logged-out customers transition smoothly from Splash -> Login/Register (`Name + Mobile` or `Name + Email`) -> Category Page (`/`) -> Food Home Page (`/food`).
+
+---
+
 ## [v1.6.0] — 2026-12-06
 ### Expandable Bottom Cart Popup, Single-Shop Cart Rule & Quarter/Half/Full Portions
 - **Full-Width Shop Menu + Expandable Bottom Cart (`ShopDetailPage.jsx`, `BottomCartBar.jsx`):** Removed permanent `Cart & Bill Summary` sidebar on shop pages. Cart only appears as a sleek expandable bottom popup when items are added, with `+`/`-` controls, per-item **Remove** (trash) button, and **Clear Cart**.

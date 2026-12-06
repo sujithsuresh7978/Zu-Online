@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { X, AlertTriangle, Check } from 'lucide-react';
 import SplashScreen from './components/SplashScreen';
 import OtpAuth from './components/OtpAuth';
@@ -63,8 +63,22 @@ export default function CustomerApp({
   onAddReview,
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [variantModalProduct, setVariantModalProduct] = useState(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+
+  const handleSplashComplete = () => {
+    // Always land on Category Home Page (/) after Splash if sitting on empty checkout/cart
+    if (pathname === '/checkout' || (pathname === '/cart' && Object.keys(cart).length === 0)) {
+      navigate('/', { replace: true });
+    }
+    onFinishSplash();
+  };
+
+  const handleAuthComplete = (loggedInUser) => {
+    onLoginSuccess(loggedInUser);
+    navigate('/', { replace: true });
+  };
 
   const handleRequestAdd = (cartKey) => {
     if (cartKey.includes('::')) {
@@ -82,12 +96,12 @@ export default function CustomerApp({
 
   // Always show Superhero Splash Intro first on app open
   if (showSplash) {
-    return <SplashScreen isLoggedIn={Boolean(user)} onFinish={onFinishSplash} />;
+    return <SplashScreen isLoggedIn={Boolean(user)} onFinish={handleSplashComplete} />;
   }
 
-  // Only show OTP Login if customer is NOT logged in (e.g. first time or after Logout)
+  // Only show Login / Register if customer is NOT logged in
   if (!user) {
-    return <OtpAuth terms={terms} onLoginSuccess={onLoginSuccess} />;
+    return <OtpAuth terms={terms} onLoginSuccess={handleAuthComplete} />;
   }
 
   if (!savedLocation || editingLocation) {
@@ -101,7 +115,8 @@ export default function CustomerApp({
   }
 
   const totalCartCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
-  const hideTopHeader = pathname === '/' || pathname === '/cart' || pathname === '/checkout';
+  const hideTopHeader =
+    pathname === '/' || pathname === '/food' || pathname === '/cart' || pathname === '/checkout';
   const hideMobileNav = pathname === '/cart' || pathname === '/checkout';
 
   return (
@@ -142,11 +157,14 @@ export default function CustomerApp({
           path="/food"
           element={
             <FoodPage
-              banners={banners}
+              user={user}
+              savedLocation={savedLocation}
+              onChangeLocation={onStartEditLocation}
               shops={shops}
               foodCategories={foodCategories}
               foodItems={foodItems}
               cart={cart}
+              cartCount={totalCartCount}
               onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
               onDeleteCartItem={onDeleteCartItem}

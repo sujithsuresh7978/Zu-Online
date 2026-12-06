@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Banknote,
@@ -142,16 +142,7 @@ export default function CheckoutPage({
   }
 
   if (cartItemsList.length === 0) {
-    return (
-      <main className="app-container" style={{ paddingTop: 24 }}>
-        <div className="panel-card" style={{ textAlign: 'center', padding: 32 }}>
-          <p className="section-subtitle">Your cart is empty.</p>
-          <Link to="/food" className="btn-primary" style={{ marginTop: 12 }}>
-            Browse Food
-          </Link>
-        </div>
-      </main>
-    );
+    return <Navigate to="/" replace />;
   }
 
   return (

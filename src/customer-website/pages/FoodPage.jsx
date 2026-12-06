@@ -1,408 +1,326 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  MapPin,
+  ChevronDown,
+  ChevronRight,
   Search,
-  ArrowLeft,
-  Tag,
+  Home as HomeIcon,
+  UtensilsCrossed,
+  Leaf,
+  Gamepad2,
   ShoppingBag,
-  Store,
+  User,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
-import BannerCarousel from '../components/BannerCarousel';
 import ShopCard from '../components/ShopCard';
 import TopBrandsStrip from '../components/TopBrandsStrip';
+import CategoryProductList from '../components/CategoryProductList';
 import BottomCartBar from '../components/BottomCartBar';
 import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
 
-const FILTERS = [
-  { id: 'all', label: 'All Shops' },
-  { id: 'top_offers', label: 'Top Offers' },
-  { id: 'nearest', label: 'Nearest Shops' },
-  { id: 'budget', label: 'Budget Friendly' },
+const FOOD_FILTERS = [
+  { id: 'all', label: 'All' },
   { id: 'free_delivery', label: 'Free Delivery' },
+  { id: 'top_rated', label: 'Rating 4.6+' },
+  { id: 'top_offers', label: 'Top Offers' },
+  { id: 'nearest', label: 'Nearest' },
 ];
 
 export default function FoodPage({
-  banners,
-  shops,
+  user,
+  savedLocation,
+  onChangeLocation,
+  shops = [],
   foodCategories = [],
-  foodItems,
-  cart,
+  foodItems = [],
+  cart = {},
+  cartCount = 0,
   onAddToCart,
   onRemoveFromCart,
   onDeleteCartItem,
   onClearCart,
 }) {
-  const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const catStripRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [selectedFoodCatId, setSelectedFoodCatId] = useState(null);
-  const [selectedSubCat, setSelectedSubCat] = useState('ALL');
-  const [failedFoodImg, setFailedFoodImg] = useState({});
 
-  const openShopIds = new Set(shops.filter((s) => s.isOpen).map((s) => s.id));
-  const sortedCategories = sortFoodCategoriesByTime(foodCategories);
-
-  const selectedCategoryObj = sortedCategories.find((c) => c.id === selectedFoodCatId) || null;
-
-  // Category-wise multi-shop food items when a Food Category (e.g. Biryani, Mandhi, Salad) is clicked
-  const categoryMatchedFoods = selectedCategoryObj
-    ? foodItems.filter((item) => {
-        if (!openShopIds.has(item.shopId)) return false;
-        if (item.isAvailable === false) return false;
-        const matchesCat =
-          item.foodCategoryId === selectedCategoryObj.id ||
-          (item.category || '').toLowerCase() === selectedCategoryObj.name.toLowerCase() ||
-          item.name.toLowerCase().includes(selectedCategoryObj.name.toLowerCase());
-        if (!matchesCat) return false;
-        if (selectedSubCat !== 'ALL') {
-          return (
-            (item.subCategory || '').toLowerCase() === selectedSubCat.toLowerCase() ||
-            item.name.toLowerCase().includes(selectedSubCat.toLowerCase())
-          );
-        }
-        return true;
-      })
-    : [];
-
-  const highlightedFoods = foodItems.filter(
-    (item) =>
-      openShopIds.has(item.shopId) &&
-      item.isAvailable !== false &&
-      (item.isTwoEuro || item.isTopOffer) &&
-      (item.name.toLowerCase().includes(query.toLowerCase()) ||
-        item.restaurant.toLowerCase().includes(query.toLowerCase()))
+  const displayName = user?.name?.trim() || 'Profile';
+  const sortedCategories = useMemo(
+    () => sortFoodCategoriesByTime(foodCategories),
+    [foodCategories]
   );
 
-  const filteredShops = shops.filter((shop) => {
-    const matchesSearch =
-      shop.name.toLowerCase().includes(query.toLowerCase()) ||
-      shop.cuisine.toLowerCase().includes(query.toLowerCase());
-    if (!matchesSearch) return false;
+  const openShopIds = useMemo(
+    () => new Set(shops.filter((s) => s.isOpen).map((s) => s.id)),
+    [shops]
+  );
 
-    if (activeFilter === 'top_offers') return shop.hasTopOffer;
-    if (activeFilter === 'nearest') return shop.isNearest || shop.distanceKm <= 2;
-    if (activeFilter === 'budget') return shop.isBudgetFriendly;
-    if (activeFilter === 'free_delivery') return shop.freeDelivery;
-    return true;
-  });
+  const selectedCatObj = sortedCategories.find((c) => c.id === selectedFoodCatId) || null;
 
-  const sortedShops = [...filteredShops].sort((a, b) => {
-    if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
-    return a.distanceKm - b.distanceKm;
-  });
+  // List ALL matching Food Products first when a Food Category is clicked
+  const categoryMatchedFoods = useMemo(() => {
+    if (!selectedCatObj) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return foodItems.filter((item) => {
+      if (!openShopIds.has(item.shopId)) return false;
+      if (item.isAvailable === false) return false;
+      const catNameLower = selectedCatObj.name.toLowerCase();
+      const matchesCat =
+        item.foodCategoryId === selectedCatObj.id ||
+        (item.category || '').toLowerCase() === catNameLower ||
+        (item.subCategory || '').toLowerCase().includes(catNameLower) ||
+        item.name.toLowerCase().includes(catNameLower);
+      if (!matchesCat) return false;
+      if (q) {
+        return (
+          item.name.toLowerCase().includes(q) ||
+          (item.restaurant || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [selectedCatObj, foodItems, openShopIds, searchQuery]);
 
-  const firstBatchShops = sortedShops.slice(0, 3);
-  const restShops = sortedShops.slice(3);
-  const totalCartCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
+  const filteredShops = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    return shops
+      .filter((shop) => {
+        if (q) {
+          const shopMatch =
+            shop.name.toLowerCase().includes(q) ||
+            (shop.cuisine || '').toLowerCase().includes(q) ||
+            (shop.zone || '').toLowerCase().includes(q);
+          const itemMatch = foodItems.some(
+            (it) =>
+              it.shopId === shop.id &&
+              it.isAvailable !== false &&
+              it.name.toLowerCase().includes(q)
+          );
+          if (!shopMatch && !itemMatch) return false;
+        }
+
+        if (selectedCatObj) {
+          const catNameLower = selectedCatObj.name.toLowerCase();
+          const hasMatchingFood = foodItems.some(
+            (it) =>
+              it.shopId === shop.id &&
+              it.isAvailable !== false &&
+              (it.foodCategoryId === selectedCatObj.id ||
+                (it.category || '').toLowerCase() === catNameLower ||
+                (it.subCategory || '').toLowerCase().includes(catNameLower) ||
+                it.name.toLowerCase().includes(catNameLower))
+          );
+          if (!hasMatchingFood) return false;
+        }
+
+        if (activeFilter === 'free_delivery') return shop.freeDelivery;
+        if (activeFilter === 'top_rated') return Number(shop.rating || 0) >= 4.6;
+        if (activeFilter === 'top_offers') return shop.hasTopOffer;
+        if (activeFilter === 'nearest') return shop.isNearest;
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+        return Number(a.distanceKm || 99) - Number(b.distanceKm || 99);
+      });
+  }, [shops, foodItems, searchQuery, selectedCatObj, activeFilter]);
+
+  const scrollCategoriesRight = () => {
+    catStripRef.current?.scrollBy({ left: 260, behavior: 'smooth' });
+  };
 
   return (
-    <main className="app-container" style={{ paddingBottom: 105 }}>
-      <div style={{ marginTop: 14 }}>
-        <Link to="/" className="nav-btn" style={{ display: 'inline-flex' }}>
-          <ArrowLeft size={15} />
-          Back to Services
-        </Link>
-      </div>
+    <div style={{ paddingBottom: cartCount > 0 ? 150 : 90 }}>
+      {/* Classic Zomato-Style Pure Food Top Bar */}
+      <header className="z-classic-topbar">
+        <div className="z-classic-topbar-inner">
+          <div className="z-classic-brand-row">
+            <Link to="/" className="brand-logo" style={{ textDecoration: 'none' }}>
+              <div className="brand-badge sky-badge-glass">zu</div>
+              <div className="brand-text" style={{ color: '#ffffff' }}>
+                zu <span style={{ color: '#bae6fd' }}>food</span>
+              </div>
+            </Link>
 
-      {/* Compact Top Offer Banner (Reduced width & sleek height) */}
-      <div className="compact-food-banner-wrap">
-        <BannerCarousel banners={banners} placement="food-top" />
-      </div>
-
-      {/* Time-Sorted Food Categories Strip Directly Below Banner (Biryani, Mandhi, Salad, Breakfast Special...) */}
-      <section style={{ marginTop: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 800 }}>Explore by Food Category</h2>
-          {selectedCategoryObj && (
             <button
               type="button"
-              className="nav-btn"
-              style={{ padding: '5px 10px', fontSize: 12 }}
-              onClick={() => {
-                setSelectedFoodCatId(null);
-                setSelectedSubCat('ALL');
-              }}
+              className="location-pill sky-location-glass"
+              onClick={onChangeLocation}
             >
-              <X size={13} /> Clear Category
+              <MapPin size={14} />
+              <span className="location-pill-text">
+                {savedLocation?.label || 'Set Location'}
+              </span>
+              <ChevronDown size={14} />
             </button>
-          )}
-        </div>
-
-        <div className="fcat-strip">
-          {sortedCategories.map((cat) => {
-            const isSelected = selectedFoodCatId === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                className={`fcat-chip-card ${isSelected ? 'selected' : ''}`}
-                onClick={() => {
-                  if (isSelected) {
-                    setSelectedFoodCatId(null);
-                    setSelectedSubCat('ALL');
-                  } else {
-                    setSelectedFoodCatId(cat.id);
-                    setSelectedSubCat('ALL');
-                  }
-                }}
-              >
-                <div className="fcat-avatar-wrap">
-                  {cat.image ? (
-                    <img src={cat.image} alt={cat.name} className="fcat-avatar-img" />
-                  ) : (
-                    <span style={{ fontSize: 28 }}>{cat.icon || '🍽️'}</span>
-                  )}
-                </div>
-                <div className="fcat-name">{cat.name}</div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Multi-Shop Food Listing when a Food Category is selected (Shop Name clearly on RIGHT!) */}
-      {selectedCategoryObj && (
-        <section className="panel-card" style={{ marginTop: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-            <div>
-              <h2 style={{ fontSize: 19, fontWeight: 800 }}>
-                {selectedCategoryObj.icon} {selectedCategoryObj.name} Across All Shops
-              </h2>
-              <p className="section-subtitle">
-                Pick a subcategory or add directly — shop name is shown on the right!
-              </p>
-            </div>
           </div>
 
-          {/* Subcategories Filter Pills */}
-          {(selectedCategoryObj.subCategories || []).length > 0 && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+          <div className="z-classic-search-wrap">
+            <Search size={17} className="z-classic-search-icon" />
+            <input
+              type="text"
+              className="z-classic-search-input"
+              placeholder="Search for restaurant, biryani, porotta, dish..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
               <button
                 type="button"
-                className={`nav-btn ${selectedSubCat === 'ALL' ? 'active' : ''}`}
-                style={{ padding: '6px 12px', fontSize: 12 }}
-                onClick={() => setSelectedSubCat('ALL')}
+                className="z-classic-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
               >
-                All {selectedCategoryObj.name}
+                <X size={15} />
               </button>
-              {selectedCategoryObj.subCategories.map((sub) => (
-                <button
-                  key={sub}
-                  type="button"
-                  className={`nav-btn ${selectedSubCat === sub ? 'active' : ''}`}
-                  style={{ padding: '6px 12px', fontSize: 12 }}
-                  onClick={() => setSelectedSubCat(sub)}
-                >
-                  {sub}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {categoryMatchedFoods.length === 0 ? (
-            <p className="section-subtitle">
-              No items found in this subcategory yet.
-            </p>
-          ) : (
-            <div style={{ display: 'grid', gap: 12 }}>
-              {categoryMatchedFoods.map((item) => {
-                const qty = cart[item.id] || 0;
-                const shop = shops.find((s) => s.id === item.shopId);
-                return (
-                  <div key={item.id} className="cat-food-row">
-                    {/* Left: Food Photo + Dish Info + Add */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
-                      <div className="cat-food-thumb">
-                        {item.image && !failedFoodImg[item.id] ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            onError={() => setFailedFoodImg((p) => ({ ...p, [item.id]: true }))}
-                          />
-                        ) : (
-                          <span style={{ fontSize: 28 }}>{item.emoji}</span>
-                        )}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: 15 }}>{item.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--slate-500)' }}>
-                          {item.subCategory || item.category} • ★ {item.rating}
-                        </div>
-                        <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span style={{ fontWeight: 800, fontSize: 15 }}>€{Number(item.price).toFixed(2)}</span>
-                          {qty === 0 ? (
-                            <button type="button" className="add-btn" onClick={() => onAddToCart(item.id)}>
-                              + Add
-                            </button>
-                          ) : (
-                            <div className="qty-control">
-                              <button type="button" className="qty-btn" onClick={() => onRemoveFromCart(item.id)}>-</button>
-                              <span style={{ fontWeight: 700, fontSize: 13 }}>{qty}</span>
-                              <button type="button" className="qty-btn" onClick={() => onAddToCart(item.id)}>+</button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right Side: Shop Name & Quick Visit */}
-                    <button
-                      type="button"
-                      className="cat-food-shop-right"
-                      onClick={() => navigate(`/food/shop/${item.shopId}`)}
-                      title={`Open ${item.restaurant}`}
-                    >
-                      <Store size={15} color="#0284c7" />
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 800, fontSize: 13, color: '#0369a1' }}>
-                          {shop?.name || item.restaurant}
-                        </div>
-                        <div style={{ fontSize: 11, color: 'var(--slate-500)' }}>
-                          {shop?.time || item.time} • View Shop →
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Search Bar */}
-      <div className="food-toolbar">
-        <div>
-          <h1 className="section-title">What’s on your mind?</h1>
-          <p className="section-subtitle">
-            Shop offers, €2 deals & top-rated restaurants near you
-          </p>
-        </div>
-
-        <div className="search-box">
-          <Search size={16} className="search-icon" />
-          <input
-            type="text"
-            className="search-input"
-            placeholder="Search restaurants, €2 foods, biryani, mandhi..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
-
-      {/* Top Offers & €2 Foods Strip */}
-      {highlightedFoods.length > 0 && (
-        <section style={{ marginTop: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <Tag size={18} color="#0284c7" />
-            <h2 style={{ fontSize: 18, fontWeight: 800 }}>Top Offers & €2 Foods</h2>
+            )}
           </div>
 
-          <div className="horizontal-strip">
-            {highlightedFoods.map((item) => {
-              const qty = cart[item.id] || 0;
-              return (
-                <div key={item.id} className="deal-mini-card" style={{ padding: 0, overflow: 'hidden' }}>
-                  <div style={{ height: 118, position: 'relative', background: '#e0f2fe', display: 'grid', placeItems: 'center' }}>
-                    {item.image && !failedFoodImg[item.id] ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        onError={() => setFailedFoodImg((prev) => ({ ...prev, [item.id]: true }))}
-                      />
-                    ) : (
-                      <span style={{ fontSize: 38 }}>{item.emoji}</span>
-                    )}
-                    {item.isTwoEuro ? (
-                      <span className="status-badge open" style={{ background: '#0284c7', position: 'absolute', top: 8, left: 8 }}>
-                        €2 DEAL
-                      </span>
-                    ) : (
-                      <span className="status-badge open" style={{ position: 'absolute', top: 8, left: 8 }}>
-                        TOP OFFER
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ padding: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
-                    <div style={{ fontSize: 12, color: '#64748b' }}>{item.restaurant}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-                      <div>
-                        <span style={{ fontWeight: 800, fontSize: 15 }}>€{Number(item.price).toFixed(2)}</span>
-                        {item.originalPrice > item.price && (
-                          <span style={{ fontSize: 12, color: '#94a3b8', textDecoration: 'line-through', marginLeft: 5 }}>
-                            €{Number(item.originalPrice).toFixed(2)}
-                          </span>
-                        )}
-                      </div>
+          <nav className="header-actions desktop-only-nav">
+            <Link to="/" className="nav-btn sky-nav-btn">
+              <HomeIcon size={15} /> Categories
+            </Link>
+            <Link to="/food" className="nav-btn sky-nav-btn active">
+              <UtensilsCrossed size={15} /> Food
+            </Link>
+            <Link to="/zu-fresh" className="nav-btn sky-nav-btn">
+              <Leaf size={15} /> zu fresh
+            </Link>
+            <Link to="/games" className="nav-btn sky-nav-btn">
+              <Gamepad2 size={15} /> Games
+            </Link>
+            {cartCount > 0 && (
+              <Link to="/cart" className="nav-btn sky-nav-btn">
+                <ShoppingBag size={15} /> Cart ({cartCount})
+              </Link>
+            )}
+            <Link to="/profile" className="nav-btn sky-nav-btn">
+              <User size={15} /> {displayName.split(' ')[0]}
+            </Link>
+          </nav>
+        </div>
+      </header>
 
-                      {qty === 0 ? (
-                        <button type="button" className="add-btn" onClick={() => onAddToCart(item.id)}>
-                          + Add
-                        </button>
-                      ) : (
-                        <div className="qty-control">
-                          <button type="button" className="qty-btn" onClick={() => onRemoveFromCart(item.id)}>
-                            -
-                          </button>
-                          <span style={{ fontWeight: 700, fontSize: 13 }}>{qty}</span>
-                          <button type="button" className="qty-btn" onClick={() => onAddToCart(item.id)}>
-                            +
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Top Brands Strip & Shop Filter Pills / Restaurants Grid */}
-      <TopBrandsStrip shops={shops} foodItems={foodItems} />
-
-      <section style={{ marginTop: 22 }}>
-        <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 12 }}>
-          All Restaurants Delivering to You
-        </h2>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-          {FILTERS.map((f) => (
+      <main className="app-container" style={{ paddingTop: 14 }}>
+        {/* 1. Classic Filter Pills */}
+        <section className="z-filter-bar" style={{ paddingTop: 2 }}>
+          <span className="z-filter-label">
+            <SlidersHorizontal size={14} /> Filters
+          </span>
+          {FOOD_FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
-              className={`nav-btn ${activeFilter === f.id ? 'active' : ''}`}
+              className={`z-filter-pill ${activeFilter === f.id ? 'active' : ''}`}
               onClick={() => setActiveFilter(f.id)}
             >
               {f.label}
             </button>
           ))}
-        </div>
+        </section>
 
-        <div className="z-shops-grid">
-          {firstBatchShops.map((shop) => (
-            <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
-          ))}
-        </div>
+        {/* 2. Food Categories Strip ("Inspiration for your order") with Right Scroll Arrow */}
+        {sortedCategories.length > 0 && (
+          <section className="z-section-block" style={{ marginTop: 18 }}>
+            <h2 className="z-classic-heading">Inspiration for your order</h2>
 
-        {sortedShops.length > 0 && (
-          <div style={{ margin: '26px 0' }}>
-            <BannerCarousel banners={banners} placement="food-mid" />
-          </div>
+            <div className="z-scroll-row-wrap">
+              <div className="fcat-strip" ref={catStripRef}>
+                {sortedCategories.map((cat) => {
+                  const isSelected = selectedFoodCatId === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`fcat-chip-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() =>
+                        setSelectedFoodCatId(isSelected ? null : cat.id)
+                      }
+                    >
+                      <div className="fcat-avatar-wrap">
+                        {cat.image ? (
+                          <img
+                            src={cat.image}
+                            alt={cat.name}
+                            className="fcat-avatar-img"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span style={{ fontSize: 28 }}>{cat.icon || '🍽️'}</span>
+                        )}
+                      </div>
+                      <div className="fcat-name">{cat.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                className="z-scroll-arrow-btn"
+                onClick={scrollCategoriesRight}
+                aria-label="Scroll Food Categories Right"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </section>
         )}
 
-        {restShops.length > 0 && (
-          <div className="z-shops-grid">
-            {restShops.map((shop) => (
-              <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
-            ))}
-          </div>
+        {/* 3. Matching Products First When a Food Category is Clicked */}
+        {selectedCatObj && (
+          <CategoryProductList
+            title={`${selectedCatObj.name} Items`}
+            items={categoryMatchedFoods}
+            shops={shops}
+            cart={cart}
+            onAddToCart={onAddToCart}
+            onRemoveFromCart={onRemoveFromCart}
+          />
         )}
-      </section>
+
+        {/* 4. Top Brands For You */}
+        <TopBrandsStrip shops={shops} foodItems={foodItems} />
+
+        {/* 5. Restaurants Grid (3 per row on Desktop, 1 per row on Phone) */}
+        <section className="z-section-block">
+          <h2 className="z-classic-heading">
+            {selectedCatObj
+              ? `${selectedCatObj.name} Restaurants in ${savedLocation?.label || 'Your Area'}`
+              : `Food Delivery Restaurants in ${savedLocation?.label || 'Your Area'}`}
+          </h2>
+
+          {filteredShops.length === 0 ? (
+            <div className="panel-card" style={{ textAlign: 'center', padding: 28 }}>
+              <p style={{ fontWeight: 700, fontSize: 15 }}>
+                No matching open shops found for this selection.
+              </p>
+              <button
+                type="button"
+                className="nav-btn active"
+                style={{ marginTop: 12 }}
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveFilter('all');
+                  setSelectedFoodCatId(null);
+                }}
+              >
+                Reset
+              </button>
+            </div>
+          ) : (
+            <div className="z-shops-grid">
+              {filteredShops.map((shop) => (
+                <ShopCard key={shop.id} shop={shop} foodItems={foodItems} />
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
 
       <BottomCartBar
         cart={cart}
@@ -413,6 +331,6 @@ export default function FoodPage({
         onDeleteCartItem={onDeleteCartItem}
         onClearCart={onClearCart}
       />
-    </main>
+    </div>
   );
 }
