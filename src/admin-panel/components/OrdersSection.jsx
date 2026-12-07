@@ -13,7 +13,6 @@ import {
   User,
   Bike,
   Send,
-  X,
   ShoppingBag,
   MessageSquare,
   RefreshCw,
@@ -22,6 +21,7 @@ import {
   Check,
   AlertTriangle,
   Lock,
+  ArrowLeft,
 } from 'lucide-react';
 
 const ORDER_STATUSES = [
@@ -30,6 +30,7 @@ const ORDER_STATUSES = [
   'Pickup',
   'Flying',
   'Delivered',
+  'Rejected',
   'Cancelled',
 ];
 
@@ -48,6 +49,7 @@ function getStatusBadgeClass(status) {
       return 'ym-st-pickup'; // Blue
     case 'Delivered':
       return 'ym-st-delivered'; // Green
+    case 'Rejected':
     case 'Cancelled':
       return 'ym-st-cancelled';
     default:
@@ -99,7 +101,7 @@ export default function OrdersSection({
   const [pendingStatusChange, setPendingStatusChange] = useState(null);
 
   // 3-party chat state
-  const [chatTarget, setChatTarget] = useState('customer'); // 'customer' | 'shop' | 'boy'
+  const [chatTarget, setChatTarget] = useState('customer');
   const [chatText, setChatText] = useState('');
 
   // Order Item Edit / Replacement state
@@ -164,7 +166,6 @@ export default function OrdersSection({
   };
 
   const handleReplaceItem = (ord, oldItem, newProduct) => {
-    // Safety rule: Online Paid orders strictly require exact same unit price!
     if (!isCodOrder(ord) && Number(newProduct.price) !== Number(oldItem.price)) {
       alert(`Online paid order requires exact same price (€${Number(oldItem.price).toFixed(2)}).`);
       return;
@@ -257,7 +258,7 @@ export default function OrdersSection({
           <hr/>
           <p style="font-size:13px;">
             Subtotal: €${Number(ord.subtotal || 0).toFixed(2)}<br/>
-            GST (5%): €${Number(ord.gst || 0).toFixed(2)}<br/>
+            GST: €${Number(ord.gst || 0).toFixed(2)}<br/>
             Delivery Fee: €${Number(ord.deliveryFee || 0).toFixed(2)}<br/>
             Platform Fee: €${Number(ord.platformFee || 0).toFixed(2)}
           </p>
@@ -269,6 +270,476 @@ export default function OrdersSection({
     `);
     win.document.close();
   };
+
+  // =========================================================
+  // DEDICATED FULL PAGE: INVOICE VIEW
+  // =========================================================
+  if (invoiceOrder) {
+    return (
+      <div>
+        <div className="panel-card" style={{ marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button type="button" className="nav-btn" onClick={() => setInvoiceOrderId(null)}>
+              <ArrowLeft size={15} /> Back to {headingTitle}
+            </button>
+            <h1 style={{ fontSize: 20, fontWeight: 900, margin: 0 }}>Invoice • {invoiceOrder.id}</h1>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn-primary" style={{ width: 'auto', padding: '8px 14px', fontSize: 12 }} onClick={() => handlePrintInvoice(invoiceOrder)}>
+              <Printer size={15} /> Print Invoice
+            </button>
+            <button type="button" className="nav-btn" onClick={() => handleShareInvoice(invoiceOrder)}>
+              {copiedInvoice ? <Check size={15} /> : <Share2 size={15} />}
+              {copiedInvoice ? 'Copied!' : 'Share Invoice'}
+            </button>
+          </div>
+        </div>
+
+        <div className="panel-card" style={{ maxWidth: 680 }}>
+          <div className="detail-subcard" style={{ fontSize: 13 }}>
+            <div><b>Shop:</b> {invoiceOrder.shopName}</div>
+            <div><b>Customer:</b> {invoiceOrder.customerName} ({invoiceOrder.customerPhone || invoiceOrder.customer})</div>
+            <div><b>Address:</b> {invoiceOrder.location}</div>
+            <hr style={{ margin: '10px 0', borderColor: '#e2e8f0' }} />
+            {(invoiceOrder.items || []).map((i) => (
+              <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span>{i.qty} × {i.name}</span>
+                <b>€{(i.qty * i.price).toFixed(2)}</b>
+              </div>
+            ))}
+            <hr style={{ margin: '10px 0', borderColor: '#e2e8f0' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Subtotal + GST + Fees</span>
+              <b>€{Number(invoiceOrder.total).toFixed(2)}</b>
+            </div>
+            <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+              Payment: {invoiceOrder.paymentMethod} ({invoiceOrder.paymentStatus})
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================
+  // DEDICATED FULL PAGE: ORDER DETAILS, STATUS & 3-PARTY CHAT
+  // =========================================================
+  if (activeOrder) {
+    const shop = shops.find((s) => s.name === activeOrder.shopName || s.id === activeOrder.shopId);
+    const rider = deliveryBoys.find((d) => d.id === activeOrder.deliveryBoyId);
+    const custPhone = activeOrder.customerPhone || activeOrder.customer;
+    const isCod = isCodOrder(activeOrder);
+    const threads = activeOrder.chatThreads || { customer: [], shop: [], boy: [] };
+    const activeThread = threads[chatTarget] || [];
+
+    return (
+      <div>
+        <div
+          className="panel-card"
+          style={{ marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="nav-btn" onClick={() => setActiveOrderId(null)}>
+              <ArrowLeft size={15} /> Back to {headingTitle}
+            </button>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h1 style={{ fontSize: 20, fontWeight: 900, margin: 0 }}>Order {activeOrder.id}</h1>
+                <span className={`ym-status-pill ${getStatusBadgeClass(activeOrder.status)}`}>
+                  {activeOrder.status || 'Pending'}
+                </span>
+                <span className="perm-badge" style={{ marginTop: 0 }}>
+                  {isCod ? 'COD Order' : 'Online Paid'}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                {new Date(activeOrder.createdAt).toLocaleString()} • {activeOrder.paymentMethod}
+              </div>
+            </div>
+          </div>
+
+          <button type="button" className="nav-btn" onClick={() => setInvoiceOrderId(activeOrder.id)}>
+            <Printer size={14} /> View Invoice Page
+          </button>
+        </div>
+
+        <div className="panel-card">
+          <div className="order-detail-grid">
+            <div className="detail-subcard">
+              <div className="detail-heading"><User size={14} /> Customer</div>
+              <div style={{ marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => onSelectCustomerFromOrder(activeOrder)}
+                >
+                  {activeOrder.customerName || 'Customer'} (Profile & Wallet)
+                </button>
+              </div>
+              <div style={{ fontSize: 12, marginTop: 4 }}>
+                Mobile: <b>{custPhone || '-'}</b>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4, marginTop: 4, fontSize: 12 }}>
+                <MapPin size={13} color="#0284c7" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{activeOrder.location}</span>
+              </div>
+              {custPhone && (
+                <a href={`tel:${custPhone}`} className="btn-primary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
+                  <PhoneCall size={12} /> Call Customer
+                </a>
+              )}
+            </div>
+
+            <div className="detail-subcard">
+              <div className="detail-heading"><Store size={14} /> Shop</div>
+              <div style={{ marginTop: 6, fontWeight: 700 }}>{shop?.name || activeOrder.shopName}</div>
+              <div style={{ fontSize: 12 }}>Zone: {shop?.zone || '-'}</div>
+              <div style={{ fontSize: 12 }}>Phone: <b>{shop?.phone || '-'}</b></div>
+              {shop?.phone && (
+                <a href={`tel:${shop.phone}`} className="btn-secondary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
+                  <PhoneCall size={12} /> Call Shop
+                </a>
+              )}
+            </div>
+
+            <div className="detail-subcard">
+              <div className="detail-heading"><Bike size={14} /> Delivery Boy</div>
+              <div style={{ marginTop: 6, fontWeight: 700 }}>
+                {rider ? rider.name : 'Not Assigned'}
+              </div>
+              <div style={{ fontSize: 12 }}>
+                {rider ? `${rider.vehicle} • ${rider.phone}` : 'Assign a rider below'}
+              </div>
+              {rider?.phone && (
+                <a href={`tel:${rider.phone}`} className="btn-secondary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
+                  <PhoneCall size={12} /> Call Delivery Boy
+                </a>
+              )}
+            </div>
+          </div>
+
+          {(canEditStatus || canAssignRider) && (
+            <div className="order-controls-row">
+              {canEditStatus && (
+                <div>
+                  <label className="form-label">Order Status Pipeline (Notifies Customer)</label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {ORDER_STATUSES.map((st) => {
+                      const isDeliveredLockedCancel =
+                        activeOrder.status === 'Delivered' &&
+                        (st === 'Cancelled' || st === 'Rejected');
+                      const isActiveSt =
+                        activeOrder.status === st ||
+                        (st === 'Preparing' &&
+                          (activeOrder.status === 'Pending' ||
+                            activeOrder.status === 'Shop Accept')) ||
+                        (st === 'Ready' && activeOrder.status === 'Boy Accept');
+
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={isDeliveredLockedCancel}
+                          className={`ym-status-pill ${getStatusBadgeClass(st)}`}
+                          style={{
+                            border: isActiveSt ? '2px solid #0f172a' : '1px solid transparent',
+                            cursor: isDeliveredLockedCancel ? 'not-allowed' : 'pointer',
+                            opacity: isDeliveredLockedCancel ? 0.45 : 1,
+                            padding: '6px 11px',
+                          }}
+                          onClick={() => {
+                            if (isDeliveredLockedCancel) return;
+                            if (activeOrder.status === st) return;
+                            setPendingStatusChange({ order: activeOrder, nextStatus: st });
+                          }}
+                        >
+                          {isDeliveredLockedCancel && (
+                            <Lock size={11} style={{ marginRight: 4, verticalAlign: '-1px' }} />
+                          )}
+                          {st}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {activeOrder.status === 'Delivered' && (
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1', marginTop: 6 }}>
+                      🔒 Delivered orders are locked in Accounts & cannot be cancelled or rejected even by Admin.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {canAssignRider && (
+                <div>
+                  <label className="form-label">Assign / Unassign Delivery Boy</label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <select
+                      className="form-input"
+                      style={{ width: 'auto', minWidth: 220, padding: '7px 10px', fontSize: 13 }}
+                      value={activeOrder.deliveryBoyId || ''}
+                      onChange={(e) => onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value })}
+                    >
+                      <option value="">-- Select Delivery Boy --</option>
+                      {deliveryBoys.map((db) => (
+                        <option key={db.id} value={db.id}>
+                          {db.name} ({db.zone})
+                        </option>
+                      ))}
+                    </select>
+                    {activeOrder.deliveryBoyId && (
+                      <button
+                        type="button"
+                        className="danger-btn"
+                        onClick={() => onUpdateOrder(activeOrder.id, { deliveryBoyId: '' })}
+                      >
+                        Unassign
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="detail-subcard" style={{ marginTop: 14, background: '#f8fafc' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              <div className="detail-heading">
+                Ordered Products ({(activeOrder.items || []).length})
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: isCod ? '#0284c7' : '#d97706' }}>
+                {isCod
+                  ? 'COD Rule: Any product can be edited or added'
+                  : 'Online Paid Rule: Unavailable item can ONLY be replaced with same-price product'}
+              </span>
+            </div>
+
+            {(activeOrder.items || []).map((it) => {
+              const samePriceOptions = foodItems.filter(
+                (f) => f.id !== it.id && Number(f.price) === Number(it.price)
+              );
+              const replaceCandidates = isCod
+                ? foodItems.filter((f) => f.id !== it.id)
+                : samePriceOptions;
+
+              return (
+                <div key={it.id} className="banner-list-item" style={{ background: '#fff', flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div>
+                      <b>{it.qty} × {it.name}</b>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        Unit Price: €{Number(it.price).toFixed(2)} • Line Total: €{(it.qty * it.price).toFixed(2)}
+                      </div>
+                    </div>
+
+                    {canReplaceItems && (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="nav-btn"
+                          style={{ padding: '5px 10px', fontSize: 12 }}
+                          onClick={() => setReplacingItemId(replacingItemId === it.id ? null : it.id)}
+                        >
+                          <RefreshCw size={12} /> Replace (Unavailable)
+                        </button>
+                        {isCod && (
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            onClick={() => handleCodRemoveItem(activeOrder, it.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {replacingItemId === it.id && (
+                    <div style={{ padding: 10, background: '#f0f9ff', borderRadius: 8, border: '1px solid #bae6fd' }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#0369a1' }}>
+                        {isCod
+                          ? 'Select replacement product (COD allows any product):'
+                          : `Select same-price replacement (€${Number(it.price).toFixed(2)} only):`}
+                      </div>
+                      {replaceCandidates.length === 0 ? (
+                        <div style={{ fontSize: 12, color: '#b91c1c' }}>
+                          No other product available at €{Number(it.price).toFixed(2)}. Issue a wallet refund from Customer Profile instead.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {replaceCandidates.map((cand) => (
+                            <button
+                              key={cand.id}
+                              type="button"
+                              className="nav-btn"
+                              style={{ padding: '5px 10px', fontSize: 12 }}
+                              onClick={() => handleReplaceItem(activeOrder, it, cand)}
+                            >
+                              {cand.name} (€{Number(cand.price).toFixed(2)})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {canReplaceItems && isCod && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <select
+                  className="form-input"
+                  style={{ flex: 1, minWidth: 200, padding: '7px 10px', fontSize: 13 }}
+                  value={codAddProductId}
+                  onChange={(e) => setCodAddProductId(e.target.value)}
+                >
+                  {foodItems.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} (€{Number(f.price).toFixed(2)})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: '8px 14px', fontSize: 12 }}
+                  onClick={() => handleCodAddProduct(activeOrder)}
+                >
+                  <Plus size={14} /> Add Product (COD)
+                </button>
+              </div>
+            )}
+
+            <div style={{ marginTop: 10, fontWeight: 800, textAlign: 'right', fontSize: 15 }}>
+              Order Grand Total: €{Number(activeOrder.total).toFixed(2)}
+            </div>
+          </div>
+
+          {canChatCall && (
+            <div className="detail-subcard" style={{ marginTop: 14 }}>
+              <div className="detail-heading" style={{ marginBottom: 10 }}>
+                <MessageSquare size={14} /> Direct In-App Message / Chat (Customer, Shop & Delivery Boy)
+              </div>
+
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+                {[
+                  { id: 'customer', label: 'Customer Chat' },
+                  { id: 'shop', label: 'Shop Chat' },
+                  { id: 'boy', label: 'Delivery Boy Chat' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`nav-btn ${chatTarget === tab.id ? 'active' : ''}`}
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                    onClick={() => setChatTarget(tab.id)}
+                  >
+                    {tab.label} ({(threads[tab.id] || []).length})
+                  </button>
+                ))}
+              </div>
+
+              <div className="ym-chat-box">
+                {activeThread.length === 0 ? (
+                  <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                    No messages sent to {chatTarget} on this order yet.
+                  </div>
+                ) : (
+                  activeThread.map((m) => (
+                    <div key={m.id} className="ym-chat-bubble">
+                      <div>{m.text}</div>
+                      <div style={{ fontSize: 10, opacity: 0.75, marginTop: 2 }}>
+                        {new Date(m.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!chatText.trim()) return;
+                  onSendOrderChat(activeOrder.id, chatTarget, chatText.trim());
+                  setChatText('');
+                }}
+                style={{ display: 'flex', gap: 8, marginTop: 8 }}
+              >
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{ padding: '8px 11px', fontSize: 13 }}
+                  placeholder={`Message ${chatTarget} inside app...`}
+                  value={chatText}
+                  onChange={(e) => setChatText(e.target.value)}
+                />
+                <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: 13 }}>
+                  <Send size={14} /> Send
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+
+        {/* ORDER STATUS CHANGE CONFIRMATION DIALOG */}
+        {pendingStatusChange && (
+          <div className="modal-backdrop" onClick={() => setPendingStatusChange(null)} style={{ zIndex: 120 }}>
+            <div className="auth-card" style={{ maxWidth: 430 }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 12,
+                    background: '#e0f2fe',
+                    color: '#0284c7',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <AlertTriangle size={22} />
+                </div>
+                <h3 style={{ fontSize: 18, fontWeight: 800 }}>Confirm Order Status Update?</h3>
+              </div>
+              <p className="section-subtitle" style={{ marginBottom: 14, lineHeight: 1.5 }}>
+                Change <b>{pendingStatusChange.order.id}</b> ({pendingStatusChange.order.shopName}) from{' '}
+                <b>{pendingStatusChange.order.status}</b> to{' '}
+                <b style={{ color: '#0284c7' }}>{pendingStatusChange.nextStatus}</b>?
+              </p>
+              <div className="otp-demo-box" style={{ fontSize: 12, marginBottom: 16 }}>
+                <div>• Customer <b>{pendingStatusChange.order.customerName}</b> will receive an instant notification.</div>
+                <div>• Customer home live tracker bar updates immediately.</div>
+                {pendingStatusChange.nextStatus === 'Delivered' && (
+                  <div style={{ color: '#16a34a', fontWeight: 700, marginTop: 4 }}>
+                    • Delivered order will enter Settlements & Accounts and cannot be cancelled afterwards.
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <button type="button" className="btn-secondary" onClick={() => setPendingStatusChange(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    onUpdateOrder(pendingStatusChange.order.id, {
+                      status: pendingStatusChange.nextStatus,
+                    });
+                    setPendingStatusChange(null);
+                  }}
+                >
+                  Confirm & Notify Customer
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -450,7 +921,7 @@ export default function OrdersSection({
                             <button
                               type="button"
                               className="ym-icon-btn-eye"
-                              title="Open Full Order Details"
+                              title="Open Full Order Page"
                               onClick={() => {
                                 setActiveOrderId(ord.id);
                                 setReplacingItemId(null);
@@ -461,7 +932,7 @@ export default function OrdersSection({
                             <button
                               type="button"
                               className="ym-icon-btn-print"
-                              title="Print / Share Invoice"
+                              title="Open Invoice Page"
                               onClick={() => setInvoiceOrderId(ord.id)}
                             >
                               <Printer size={14} />
@@ -477,501 +948,6 @@ export default function OrdersSection({
           </table>
         </div>
       </div>
-
-      {/* =========================================================
-          1) FULL ORDER DETAILS & 3-PARTY CHAT / SMART ITEM EDITOR
-         ========================================================= */}
-      {activeOrder && (
-        <div className="modal-backdrop" onClick={() => setActiveOrderId(null)}>
-          <div
-            className="auth-card"
-            style={{ maxWidth: 760, maxHeight: '92vh', overflowY: 'auto' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {(() => {
-              const shop = shops.find((s) => s.name === activeOrder.shopName || s.id === activeOrder.shopId);
-              const rider = deliveryBoys.find((d) => d.id === activeOrder.deliveryBoyId);
-              const custPhone = activeOrder.customerPhone || activeOrder.customer;
-              const isCod = isCodOrder(activeOrder);
-              const threads = activeOrder.chatThreads || { customer: [], shop: [], boy: [] };
-              const activeThread = threads[chatTarget] || [];
-
-              return (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <h2 style={{ fontSize: 20, fontWeight: 800 }}>Order {activeOrder.id}</h2>
-                        <span className={`ym-status-pill ${getStatusBadgeClass(activeOrder.status)}`}>
-                          {activeOrder.status || 'Pending'}
-                        </span>
-                        <span className="perm-badge" style={{ marginTop: 0 }}>
-                          {isCod ? 'COD Order' : 'Online Paid'}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                        {new Date(activeOrder.createdAt).toLocaleString()} • {activeOrder.paymentMethod}
-                      </div>
-                    </div>
-                    <button type="button" className="nav-btn" onClick={() => setActiveOrderId(null)}>
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  {/* 3-Party Direct Call & Details */}
-                  <div className="order-detail-grid">
-                    {/* Customer */}
-                    <div className="detail-subcard">
-                      <div className="detail-heading"><User size={14} /> Customer</div>
-                      <div style={{ marginTop: 6 }}>
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => onSelectCustomerFromOrder(activeOrder)}
-                        >
-                          {activeOrder.customerName || 'Customer'} (Profile & Wallet)
-                        </button>
-                      </div>
-                      <div style={{ fontSize: 12, marginTop: 4 }}>
-                        Mobile: <b>{custPhone || '-'}</b>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4, marginTop: 4, fontSize: 12 }}>
-                        <MapPin size={13} color="#0284c7" style={{ flexShrink: 0, marginTop: 2 }} />
-                        <span>{activeOrder.location}</span>
-                      </div>
-                      {custPhone && (
-                        <a href={`tel:${custPhone}`} className="btn-primary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
-                          <PhoneCall size={12} /> Call Customer
-                        </a>
-                      )}
-                    </div>
-
-                    {/* Shop */}
-                    <div className="detail-subcard">
-                      <div className="detail-heading"><Store size={14} /> Shop</div>
-                      <div style={{ marginTop: 6, fontWeight: 700 }}>{shop?.name || activeOrder.shopName}</div>
-                      <div style={{ fontSize: 12 }}>Zone: {shop?.zone || '-'}</div>
-                      <div style={{ fontSize: 12 }}>Phone: <b>{shop?.phone || '-'}</b></div>
-                      {shop?.phone && (
-                        <a href={`tel:${shop.phone}`} className="btn-secondary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
-                          <PhoneCall size={12} /> Call Shop
-                        </a>
-                      )}
-                    </div>
-
-                    {/* Delivery Boy */}
-                    <div className="detail-subcard">
-                      <div className="detail-heading"><Bike size={14} /> Delivery Boy</div>
-                      <div style={{ marginTop: 6, fontWeight: 700 }}>
-                        {rider ? rider.name : 'Not Assigned'}
-                      </div>
-                      <div style={{ fontSize: 12 }}>
-                        {rider ? `${rider.vehicle} • ${rider.phone}` : 'Assign a rider below'}
-                      </div>
-                      {rider?.phone && (
-                        <a href={`tel:${rider.phone}`} className="btn-secondary" style={{ padding: '6px 10px', fontSize: 12, textDecoration: 'none', marginTop: 8 }}>
-                          <PhoneCall size={12} /> Call Delivery Boy
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Order Status & Rider Assign/Unassign */}
-                  {(canEditStatus || canAssignRider) && (
-                    <div className="order-controls-row">
-                      {canEditStatus && (
-                        <div>
-                          <label className="form-label">Order Status Pipeline (Notifies Customer)</label>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {ORDER_STATUSES.map((st) => {
-                              const isDeliveredLockedCancel =
-                                activeOrder.status === 'Delivered' && st === 'Cancelled';
-                              const isActiveSt =
-                                activeOrder.status === st ||
-                                (st === 'Preparing' &&
-                                  (activeOrder.status === 'Pending' ||
-                                    activeOrder.status === 'Shop Accept')) ||
-                                (st === 'Ready' && activeOrder.status === 'Boy Accept');
-
-                              return (
-                                <button
-                                  key={st}
-                                  type="button"
-                                  disabled={isDeliveredLockedCancel}
-                                  className={`ym-status-pill ${getStatusBadgeClass(st)}`}
-                                  style={{
-                                    border: isActiveSt ? '2px solid #0f172a' : '1px solid transparent',
-                                    cursor: isDeliveredLockedCancel ? 'not-allowed' : 'pointer',
-                                    opacity: isDeliveredLockedCancel ? 0.45 : 1,
-                                    padding: '6px 11px',
-                                  }}
-                                  onClick={() => {
-                                    if (isDeliveredLockedCancel) return;
-                                    if (activeOrder.status === st) return;
-                                    setPendingStatusChange({ order: activeOrder, nextStatus: st });
-                                  }}
-                                >
-                                  {isDeliveredLockedCancel && (
-                                    <Lock size={11} style={{ marginRight: 4, verticalAlign: '-1px' }} />
-                                  )}
-                                  {st}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {activeOrder.status === 'Delivered' && (
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1', marginTop: 6 }}>
-                              🔒 Delivered orders are locked in Accounts & cannot be cancelled even by Admin.
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {canAssignRider && (
-                        <div>
-                          <label className="form-label">Assign / Unassign Delivery Boy</label>
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                            <select
-                              className="form-input"
-                              style={{ width: 'auto', minWidth: 220, padding: '7px 10px', fontSize: 13 }}
-                              value={activeOrder.deliveryBoyId || ''}
-                              onChange={(e) => onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value })}
-                            >
-                              <option value="">-- Select Delivery Boy --</option>
-                              {deliveryBoys.map((db) => (
-                                <option key={db.id} value={db.id}>
-                                  {db.name} ({db.zone})
-                                </option>
-                              ))}
-                            </select>
-                            {activeOrder.deliveryBoyId && (
-                              <button
-                                type="button"
-                                className="danger-btn"
-                                onClick={() => onUpdateOrder(activeOrder.id, { deliveryBoyId: '' })}
-                              >
-                                Unassign
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Smart Order Products Editor (COD vs Online Paid Rules!) */}
-                  <div className="detail-subcard" style={{ marginTop: 14, background: '#f8fafc' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                      <div className="detail-heading">
-                        Ordered Products ({(activeOrder.items || []).length})
-                      </div>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: isCod ? '#0284c7' : '#d97706' }}>
-                        {isCod
-                          ? 'COD Rule: Any product can be edited or added'
-                          : 'Online Paid Rule: Unavailable item can ONLY be replaced with same-price product'}
-                      </span>
-                    </div>
-
-                    {(activeOrder.items || []).map((it) => {
-                      const samePriceOptions = foodItems.filter(
-                        (f) => f.id !== it.id && Number(f.price) === Number(it.price)
-                      );
-                      const replaceCandidates = isCod
-                        ? foodItems.filter((f) => f.id !== it.id)
-                        : samePriceOptions;
-
-                      return (
-                        <div key={it.id} className="banner-list-item" style={{ background: '#fff', flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                            <div>
-                              <b>{it.qty} × {it.name}</b>
-                              <div style={{ fontSize: 12, color: '#64748b' }}>
-                                Unit Price: €{Number(it.price).toFixed(2)} • Line Total: €{(it.qty * it.price).toFixed(2)}
-                              </div>
-                            </div>
-
-                            {canReplaceItems && (
-                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  className="nav-btn"
-                                  style={{ padding: '5px 10px', fontSize: 12 }}
-                                  onClick={() => setReplacingItemId(replacingItemId === it.id ? null : it.id)}
-                                >
-                                  <RefreshCw size={12} /> Replace (Unavailable)
-                                </button>
-                                {isCod && (
-                                  <button
-                                    type="button"
-                                    className="danger-btn"
-                                    onClick={() => handleCodRemoveItem(activeOrder, it.id)}
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          {replacingItemId === it.id && (
-                            <div style={{ padding: 10, background: '#f0f9ff', borderRadius: 8, border: '1px solid #bae6fd' }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#0369a1' }}>
-                                {isCod
-                                  ? 'Select replacement product (COD allows any product):'
-                                  : `Select same-price replacement (€${Number(it.price).toFixed(2)} only):`}
-                              </div>
-                              {replaceCandidates.length === 0 ? (
-                                <div style={{ fontSize: 12, color: '#b91c1c' }}>
-                                  No other product available at €{Number(it.price).toFixed(2)}. Issue a wallet refund from Customer Profile instead.
-                                </div>
-                              ) : (
-                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                  {replaceCandidates.map((cand) => (
-                                    <button
-                                      key={cand.id}
-                                      type="button"
-                                      className="nav-btn"
-                                      style={{ padding: '5px 10px', fontSize: 12 }}
-                                      onClick={() => handleReplaceItem(activeOrder, it, cand)}
-                                    >
-                                      {cand.name} (€{Number(cand.price).toFixed(2)})
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    {/* COD Only: Add Any New Product */}
-                    {canReplaceItems && isCod && (
-                      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                        <select
-                          className="form-input"
-                          style={{ flex: 1, minWidth: 200, padding: '7px 10px', fontSize: 13 }}
-                          value={codAddProductId}
-                          onChange={(e) => setCodAddProductId(e.target.value)}
-                        >
-                          {foodItems.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name} (€{Number(f.price).toFixed(2)})
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          style={{ padding: '8px 14px', fontSize: 12 }}
-                          onClick={() => handleCodAddProduct(activeOrder)}
-                        >
-                          <Plus size={14} /> Add Product (COD)
-                        </button>
-                      </div>
-                    )}
-
-                    <div style={{ marginTop: 10, fontWeight: 800, textAlign: 'right', fontSize: 15 }}>
-                      Order Grand Total: €{Number(activeOrder.total).toFixed(2)}
-                    </div>
-                  </div>
-
-                  {/* 3-Party Direct In-App Chat (Customer / Shop / Delivery Boy) */}
-                  {canChatCall && (
-                    <div className="detail-subcard" style={{ marginTop: 14 }}>
-                    <div className="detail-heading" style={{ marginBottom: 10 }}>
-                      <MessageSquare size={14} /> Direct In-App Message / Chat (Customer, Shop & Delivery Boy)
-                    </div>
-
-                    <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-                      {[
-                        { id: 'customer', label: 'Customer Chat' },
-                        { id: 'shop', label: 'Shop Chat' },
-                        { id: 'boy', label: 'Delivery Boy Chat' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          className={`nav-btn ${chatTarget === tab.id ? 'active' : ''}`}
-                          style={{ padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => setChatTarget(tab.id)}
-                        >
-                          {tab.label} ({(threads[tab.id] || []).length})
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="ym-chat-box">
-                      {activeThread.length === 0 ? (
-                        <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                          No messages sent to {chatTarget} on this order yet.
-                        </div>
-                      ) : (
-                        activeThread.map((m) => (
-                          <div key={m.id} className="ym-chat-bubble">
-                            <div>{m.text}</div>
-                            <div style={{ fontSize: 10, opacity: 0.75, marginTop: 2 }}>
-                              {new Date(m.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!chatText.trim()) return;
-                        onSendOrderChat(activeOrder.id, chatTarget, chatText.trim());
-                        setChatText('');
-                      }}
-                      style={{ display: 'flex', gap: 8, marginTop: 8 }}
-                    >
-                      <input
-                        type="text"
-                        className="form-input"
-                        style={{ padding: '8px 11px', fontSize: 13 }}
-                        placeholder={`Message ${chatTarget} inside app...`}
-                        value={chatText}
-                        onChange={(e) => setChatText(e.target.value)}
-                      />
-                      <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: 13 }}>
-                        <Send size={14} /> Send
-                      </button>
-                    </form>
-                  </div>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================
-          2) INVOICE PRINT & SHARE MODAL (Second Action Icon)
-         ========================================================= */}
-      {invoiceOrder && (
-        <div className="modal-backdrop" onClick={() => setInvoiceOrderId(null)}>
-          <div className="auth-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 style={{ fontSize: 18, fontWeight: 800 }}>Invoice • {invoiceOrder.id}</h2>
-              <button type="button" className="nav-btn" onClick={() => setInvoiceOrderId(null)}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="detail-subcard" style={{ fontSize: 13 }}>
-              <div><b>Shop:</b> {invoiceOrder.shopName}</div>
-              <div><b>Customer:</b> {invoiceOrder.customerName} ({invoiceOrder.customerPhone || invoiceOrder.customer})</div>
-              <div><b>Address:</b> {invoiceOrder.location}</div>
-              <hr style={{ margin: '10px 0', borderColor: '#e2e8f0' }} />
-              {(invoiceOrder.items || []).map((i) => (
-                <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span>{i.qty} × {i.name}</span>
-                  <b>€{(i.qty * i.price).toFixed(2)}</b>
-                </div>
-              ))}
-              <hr style={{ margin: '10px 0', borderColor: '#e2e8f0' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Subtotal + GST + Fees</span>
-                <b>€{Number(invoiceOrder.total).toFixed(2)}</b>
-              </div>
-              <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
-                Payment: {invoiceOrder.paymentMethod} ({invoiceOrder.paymentStatus})
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => handlePrintInvoice(invoiceOrder)}
-              >
-                <Printer size={16} /> Print Invoice
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => handleShareInvoice(invoiceOrder)}
-              >
-                {copiedInvoice ? <Check size={16} /> : <Share2 size={16} />}
-                {copiedInvoice ? 'Copied!' : 'Share Invoice'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================
-          3) ORDER STATUS CHANGE CONFIRMATION POPUP
-         ========================================================= */}
-      {pendingStatusChange && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setPendingStatusChange(null)}
-          style={{ zIndex: 120 }}
-        >
-          <div
-            className="auth-card"
-            style={{ maxWidth: 430 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  background: '#e0f2fe',
-                  color: '#0284c7',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <AlertTriangle size={22} />
-              </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Confirm Order Status Update?</h3>
-            </div>
-            <p className="section-subtitle" style={{ marginBottom: 14, lineHeight: 1.5 }}>
-              Change <b>{pendingStatusChange.order.id}</b> ({pendingStatusChange.order.shopName}) from{' '}
-              <b>{pendingStatusChange.order.status}</b> to{' '}
-              <b style={{ color: '#0284c7' }}>{pendingStatusChange.nextStatus}</b>?
-            </p>
-            <div className="otp-demo-box" style={{ fontSize: 12, marginBottom: 16 }}>
-              <div>• Customer <b>{pendingStatusChange.order.customerName}</b> will receive an instant notification.</div>
-              <div>• Customer home live tracker bar updates immediately.</div>
-              {pendingStatusChange.nextStatus === 'Delivered' && (
-                <div style={{ color: '#16a34a', fontWeight: 700, marginTop: 4 }}>
-                  • Delivered order will enter Settlements & Accounts and cannot be cancelled afterwards.
-                </div>
-              )}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setPendingStatusChange(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
-                  onUpdateOrder(pendingStatusChange.order.id, {
-                    status: pendingStatusChange.nextStatus,
-                  });
-                  setPendingStatusChange(null);
-                }}
-              >
-                Confirm & Notify Customer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

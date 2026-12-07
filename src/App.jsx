@@ -399,8 +399,11 @@ function AppCoordinator() {
     const existing = orders.find((o) => o.id === orderId);
     if (!existing) return;
 
-    // Delivered orders are finalized into Accounts and CANNOT be cancelled even by Admin
-    if (existing.status === 'Delivered' && patch.status === 'Cancelled') {
+    // Delivered orders are finalized into Accounts and CANNOT be cancelled or rejected even by Admin
+    if (
+      existing.status === 'Delivered' &&
+      (patch.status === 'Cancelled' || patch.status === 'Rejected')
+    ) {
       return;
     }
 
@@ -416,6 +419,7 @@ function AppCoordinator() {
       Pickup: `🛍️ Rider picked up your order ${orderId} from ${existing.shopName}!`,
       Flying: `🦸‍♂️ Super Rider is flying with your food (${orderId})!`,
       Delivered: `✅ Order ${orderId} delivered! Enjoy your meal!`,
+      Rejected: `⚠️ Order ${orderId} was rejected by the shop/admin.`,
       Cancelled: `❌ Order ${orderId} has been cancelled.`,
     };
 
@@ -853,11 +857,13 @@ function AppCoordinator() {
     );
   }
 
-  // Layer 1: Customer Website (/) — evaluate automatic weekly 2-slot schedules live
-  const customerShops = shops.map((s) => ({
-    ...s,
-    isOpen: isShopCurrentlyOpen(s, new Date(scheduleTick)),
-  }));
+  // Layer 1: Customer Website (/) — show only approved shops & evaluate Mon-Sun 2-slot schedule live
+  const customerShops = shops
+    .filter((s) => s.approvalStatus !== 'pending')
+    .map((s) => ({
+      ...s,
+      isOpen: isShopCurrentlyOpen(s, new Date(scheduleTick)),
+    }));
 
   return (
     <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>

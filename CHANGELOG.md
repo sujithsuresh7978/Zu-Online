@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.3.0] — 2026-12-07
+### Expandable Orders (9 Sub-Pages) & Vendor (4 Sub-Pages) Navigation, Full-Page Order/Invoice Views & Dual Shop Images
+- **Orders Sidebar Sub-Pages (`StaffPortalPage.jsx`, `OrdersSection.jsx`, `App.jsx`):**
+  - Expanded Orders into **9 dedicated sub-pages**: **All Orders**, **Pending Orders**, **Unassigned Orders**, **Cancel Orders**, **Reject Orders**, **Delivered Orders**, **COD Orders**, **Wallet Orders**, and **Online Payment Orders**.
+  - Added `'Rejected'` status cleanly across Orders pipeline & customer notifications while locking Delivered orders from both cancellation and rejection.
+  - Converted both **Order Details** and **Invoice** views from modal popups into dedicated full-screen pages (`← Back to <Order List>`).
+- **Vendors Sidebar Sub-Pages & Complete Onboarding (`RestaurantsSection.jsx`, `ShopWorkspacePage.jsx`, `ShopDetailPage.jsx`, `imageCrop.js`):**
+  - Expanded Vendor into **4 dedicated sub-pages**: **All Restaurants**, **Add Restaurant** (full page), **Pending Restaurant List** (awaiting Admin approval before going live on Customer Website), and **Zone-Wise Restaurants**.
+  - Full-Page **Add Restaurant** includes Shop Name, Mobile, Mail ID, mandatory FSSAI, optional GST (not compulsory), Opening/Closing & Mon–Sun 2-slot timing, Bank Payout Details, Commission % & Shop GST %, Partner Login ID/Password, plus **Dual Shop Images** (Outside Cover `500×500` + Shop Top Banner `900×360` displayed at top inside `ShopDetailPage`).
+
+---
+
 ## [v2.2.0] — 2026-12-07
 ### Full-Page Workspaces & Complete CRUD Across Shops, Shop Products, Delivery Boys & Staff
 - **Full-Page Shop Management (`ShopWorkspacePage.jsx`, `RestaurantsSection.jsx`):**

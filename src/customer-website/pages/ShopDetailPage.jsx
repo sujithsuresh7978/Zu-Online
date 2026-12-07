@@ -41,6 +41,33 @@ export default function ShopDetailPage({
         </Link>
       </div>
 
+      {/* Shop Top Banner Image (Shown when clicked into Shop) */}
+      {(shop.coverBannerImage || shop.mainImage) && (
+        <div
+          style={{
+            marginTop: 14,
+            borderRadius: 18,
+            overflow: 'hidden',
+            height: 'clamp(150px, 24vw, 240px)',
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.1)',
+            position: 'relative',
+          }}
+        >
+          <img
+            src={shop.coverBannerImage || shop.mainImage}
+            alt={`${shop.name} Banner`}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'linear-gradient(180deg, transparent 40%, rgba(15, 23, 42, 0.55) 100%)',
+            }}
+          />
+        </div>
+      )}
+
       {/* Shop Header */}
       <section className="panel-card" style={{ marginTop: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>

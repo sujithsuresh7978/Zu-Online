@@ -25,7 +25,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
-import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import { cropBannerImage, cropImageTo500x500 } from '../../shared/services/imageCrop';
 import { maskSecret } from '../../shared/services/security';
 import {
   WEEK_DAYS,
@@ -99,6 +99,8 @@ export default function ShopWorkspacePage({
   const [partnerLoginId, setPartnerLoginId] = useState(shop.partnerLoginId || '');
   const [partnerPassword, setPartnerPassword] = useState(shop.partnerPassword || '');
   const [mainImage, setMainImage] = useState(shop.mainImage || '');
+  const [coverBannerImage, setCoverBannerImage] = useState(shop.coverBannerImage || '');
+  const [approvalStatus, setApprovalStatus] = useState(shop.approvalStatus || 'approved');
   const [specialMention, setSpecialMention] = useState(shop.specialMention || '');
   const [freeDelivery, setFreeDelivery] = useState(Boolean(shop.freeDelivery));
   const [lat, setLat] = useState(shop.lat || '35.9122');
@@ -415,6 +417,8 @@ export default function ShopWorkspacePage({
       partnerLoginId: partnerLoginId.trim().toUpperCase(),
       partnerPassword,
       mainImage,
+      coverBannerImage,
+      approvalStatus,
       specialMention: specialMention.trim(),
       freeDelivery,
       lat: lat.trim(),
@@ -506,6 +510,20 @@ export default function ShopWorkspacePage({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {shop.approvalStatus === 'pending' && canEdit && (
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ width: 'auto', background: '#16a34a', padding: '7px 14px', fontSize: 12 }}
+              onClick={() => {
+                setApprovalStatus('approved');
+                onUpdateShop(shop.id, { approvalStatus: 'approved', isOpen: true });
+                flashSaved(`${shop.name} Approved & Live on Customer Website!`);
+              }}
+            >
+              ✓ Approve & Go Live
+            </button>
+          )}
           {onToggleShopOpen && (
             <button
               type="button"
@@ -1173,9 +1191,9 @@ export default function ShopWorkspacePage({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'center' }}>
-              <div>
-                <label className="form-label">Update Shop Image (500×500 Auto-Crop)</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start' }}>
+              <div className="detail-subcard">
+                <label className="form-label">Outside Card Cover Image (500×500)</label>
                 <input
                   type="file"
                   accept="image/*"
@@ -1187,10 +1205,45 @@ export default function ShopWorkspacePage({
                     setMainImage(cropped);
                   }}
                 />
+                {mainImage && (
+                  <img src={mainImage} alt="Outside cover" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                )}
               </div>
+              <div className="detail-subcard">
+                <label className="form-label">Shop Top Banner Image (Shown inside Shop Page)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ fontSize: 12 }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const banner = await cropBannerImage(file);
+                    setCoverBannerImage(banner);
+                  }}
+                />
+                {coverBannerImage && (
+                  <img src={coverBannerImage} alt="Top banner" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
               <label className="perm-check">
                 <input type="checkbox" checked={freeDelivery} onChange={(e) => setFreeDelivery(e.target.checked)} />
                 Free Delivery Enabled
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
+                Approval Status:
+                <select
+                  className="form-input"
+                  style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }}
+                  value={approvalStatus}
+                  onChange={(e) => setApprovalStatus(e.target.value)}
+                >
+                  <option value="approved">Approved (Live)</option>
+                  <option value="pending">Pending Review</option>
+                </select>
               </label>
             </div>
 

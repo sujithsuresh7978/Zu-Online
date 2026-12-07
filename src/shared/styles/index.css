@@ -2661,6 +2661,52 @@ select {
   font-weight: 700;
 }
 
+.sb-subnav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0 6px 14px;
+  margin-left: 10px;
+  border-left: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+.sb-subnav-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sb-subnav-item:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.sb-subnav-item.active {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.sb-subnav-count {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.24);
+  color: #ffffff;
+}
+
 .sb-nav-label {
   font-size: 10px;
   line-height: 1.15;

@@ -1,4 +1,4 @@
-# zu online — Multi-Service Super App & RBAC Super Admin Portal (`v2.2.0`)
+# zu online — Multi-Service Super App & RBAC Super Admin Portal (`v2.3.0`)
 
 A modern, Zomato/Flipkart-proportioned responsive **Sky-Blue** React + Vite multi-service delivery & lifestyle super app featuring:
 1. **Customer Web & PWA Application (`/`)** — fast food discovery, smart time-sorted categories, cart, coupons, wallet, live order tracking, and Dark/Light/System theme support.

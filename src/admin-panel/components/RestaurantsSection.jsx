@@ -1,8 +1,21 @@
-import { useState } from 'react';
-import { PhoneCall, Lock, Settings, Trash2, AlertTriangle } from 'lucide-react';
-import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Lock,
+  MapPin,
+  PhoneCall,
+  Settings,
+  Store,
+  Trash2,
+} from 'lucide-react';
+import { cropBannerImage, cropImageTo500x500 } from '../../shared/services/imageCrop';
 import { maskSecret } from '../../shared/services/security';
-import { createDefaultWeeklySchedule, isShopCurrentlyOpen } from '../../shared/services/timeSort';
+import {
+  WEEK_DAYS,
+  createDefaultWeeklySchedule,
+  isShopCurrentlyOpen,
+} from '../../shared/services/timeSort';
 import ShopWorkspacePage from './ShopWorkspacePage';
 
 export default function RestaurantsSection({
@@ -22,18 +35,28 @@ export default function RestaurantsSection({
   onToggleFoodAvailable,
   subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
   isShopScoped = false,
+  subTab: externalSubTab,
+  onChangeSubTab,
 }) {
   const canAddVendor = subPerms.includes('add_vendor');
   const canToggleOpen = subPerms.includes('toggle_open');
-  const [subTab, setSubTab] = useState('default');
+  const [localSubTab, setLocalSubTab] = useState('default');
+  const subTab = externalSubTab || localSubTab;
+  const setSubTab = (next) => {
+    setLocalSubTab(next);
+    if (onChangeSubTab) onChangeSubTab(next);
+  };
+
   const [selectedShopId, setSelectedShopId] = useState(null);
   const [shopAddedMsg, setShopAddedMsg] = useState('');
   const [pendingDeleteShop, setPendingDeleteShop] = useState(null);
+  const [selectedZoneFilter, setSelectedZoneFilter] = useState('ALL');
 
-  // Full Restaurant Onboarding Fields
+  // Full-Page Restaurant Onboarding Fields
   const [shopName, setShopName] = useState('');
   const [cuisine, setCuisine] = useState('');
   const [mainImage, setMainImage] = useState('');
+  const [coverBannerImage, setCoverBannerImage] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
@@ -41,7 +64,16 @@ export default function RestaurantsSection({
   const [gstNumber, setGstNumber] = useState('');
   const [openTime, setOpenTime] = useState('09:00');
   const [closeTime, setCloseTime] = useState('23:00');
+  const [scheduleMode, setScheduleMode] = useState('auto');
+  const [weeklySchedule, setWeeklySchedule] = useState(() =>
+    createDefaultWeeklySchedule('09:00', '23:00')
+  );
   const [commissionPercent, setCommissionPercent] = useState('15');
+  const [gstPercent, setGstPercent] = useState('5');
+  const [bankHolder, setBankHolder] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [bankAccount, setBankAccount] = useState('');
+  const [bankCode, setBankCode] = useState('');
   const [partnerLoginId, setPartnerLoginId] = useState('');
   const [partnerPassword, setPartnerPassword] = useState('');
   const [zone, setZone] = useState(zones[0]?.name || 'Sliema');
@@ -49,6 +81,22 @@ export default function RestaurantsSection({
   const [lng, setLng] = useState('14.5041');
   const [specialMention, setSpecialMention] = useState('');
   const [freeDelivery, setFreeDelivery] = useState(false);
+  const [approvalStatus, setApprovalStatus] = useState('approved');
+
+  const pendingShops = useMemo(
+    () => shops.filter((s) => s.approvalStatus === 'pending'),
+    [shops]
+  );
+
+  const approvedShops = useMemo(
+    () => shops.filter((s) => s.approvalStatus !== 'pending'),
+    [shops]
+  );
+
+  const zoneFilteredShops = useMemo(() => {
+    if (selectedZoneFilter === 'ALL') return shops;
+    return shops.filter((s) => (s.zone || '').toLowerCase() === selectedZoneFilter.toLowerCase());
+  }, [shops, selectedZoneFilter]);
 
   const handleMainImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -65,9 +113,31 @@ export default function RestaurantsSection({
     }
   };
 
+  const handleCoverBannerUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const cropped = await cropBannerImage(file);
+      setCoverBannerImage(cropped);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') setCoverBannerImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleAddShopSubmit = (e) => {
     e.preventDefault();
-    if (!shopName.trim() || !phone.trim() || !partnerLoginId.trim() || !partnerPassword) {
+    if (
+      !shopName.trim() ||
+      !phone.trim() ||
+      !email.trim() ||
+      !fssaiNumber.trim() ||
+      !partnerLoginId.trim() ||
+      !partnerPassword
+    ) {
       return;
     }
 
@@ -82,21 +152,29 @@ export default function RestaurantsSection({
       zone,
       lat: lat.trim(),
       lng: lng.trim(),
-      email: email.trim() || 'partner@zuonline.com',
+      email: email.trim(),
       phone: phone.trim(),
       altPhone: altPhone.trim(),
       mainImage: mainImage.trim(),
-      fssaiNumber: fssaiNumber.trim() || 'PENDING-FSSAI',
-      gstNumber: gstNumber.trim(),
+      coverBannerImage: coverBannerImage.trim(),
+      fssaiNumber: fssaiNumber.trim(),
+      gstNumber: gstNumber.trim(), // Optional — not compulsory
       openTime,
       closeTime,
-      scheduleMode: 'manual',
-      weeklySchedule: createDefaultWeeklySchedule(openTime, closeTime),
+      scheduleMode,
+      weeklySchedule,
       commissionPercent: Number(commissionPercent || 15),
-      gstPercent: 5,
+      gstPercent: Number(gstPercent || 5),
+      bankDetails: {
+        holderName: bankHolder.trim() || shopName.trim(),
+        bankName: bankName.trim(),
+        accountNumber: bankAccount.trim(),
+        ibanOrIfsc: bankCode.trim().toUpperCase(),
+      },
       partnerLoginId: partnerLoginId.trim().toUpperCase(),
       partnerPassword,
-      isOpen: true,
+      approvalStatus,
+      isOpen: approvalStatus !== 'pending',
       freeDelivery,
       isBudgetFriendly: true,
       isNearest: true,
@@ -106,20 +184,30 @@ export default function RestaurantsSection({
       emoji: '🍴',
     });
 
-    setShopAddedMsg(`${shopName.trim()} added & live on Customer Website!`);
+    setShopAddedMsg(
+      approvalStatus === 'pending'
+        ? `${shopName.trim()} saved to Pending Restaurant List for Admin verification!`
+        : `${shopName.trim()} added & live on Customer Website!`
+    );
     setTimeout(() => setShopAddedMsg(''), 3500);
+
     setShopName('');
     setCuisine('');
     setMainImage('');
+    setCoverBannerImage('');
     setEmail('');
     setPhone('');
     setAltPhone('');
     setFssaiNumber('');
     setGstNumber('');
+    setBankHolder('');
+    setBankName('');
+    setBankAccount('');
+    setBankCode('');
     setPartnerLoginId('');
     setPartnerPassword('');
     setSpecialMention('');
-    setSubTab('default');
+    setSubTab(approvalStatus === 'pending' ? 'pending_shops' : 'default');
   };
 
   const activeWorkspaceShop = shops.find((s) => s.id === selectedShopId) || null;
@@ -147,6 +235,122 @@ export default function RestaurantsSection({
     );
   }
 
+  const renderShopRow = (shop) => {
+    const liveOpen = isShopCurrentlyOpen(shop);
+    const isPending = shop.approvalStatus === 'pending';
+
+    return (
+      <div
+        key={shop.id}
+        className="banner-list-item"
+        style={{ alignItems: 'center', cursor: 'pointer' }}
+        onClick={() => setSelectedShopId(shop.id)}
+      >
+        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flex: 1 }}>
+          {shop.mainImage ? (
+            <img
+              src={shop.mainImage}
+              alt={shop.name}
+              className="banner-preview-thumb"
+              style={{ width: 64, height: 64 }}
+            />
+          ) : (
+            <span style={{ fontSize: 32 }}>{shop.emoji}</span>
+          )}
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span>{shop.name}</span>
+              <span style={{ color: '#0284c7', fontSize: 13 }}>• {shop.zone}</span>
+              {isPending && (
+                <span className="status-badge soon" style={{ marginTop: 0 }}>
+                  PENDING APPROVAL
+                </span>
+              )}
+              {shop.scheduleMode === 'auto' && (
+                <span className="perm-badge" style={{ marginTop: 0 }}>
+                  Auto Schedule
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+              Mail: {shop.email || '-'} • Phone: <b>{shop.phone || '-'}</b> • Hours:{' '}
+              {shop.openTime || '09:00'}–{shop.closeTime || '23:00'}
+            </div>
+            <div style={{ fontSize: 12, color: '#475569', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Lock size={11} color="#0284c7" />
+              <span>FSSAI: <code>{maskSecret(shop.fssaiNumber, 4)}</code></span>
+              {shop.gstNumber && (
+                <span>• GST: <code>{maskSecret(shop.gstNumber, 4)}</code></span>
+              )}
+              <span>• Commission: <b>{shop.commissionPercent ?? 15}%</b></span>
+              <span>• Shop GST: <b>{shop.gstPercent ?? 5}%</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isPending && canAddVendor && (
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ width: 'auto', background: '#16a34a', padding: '6px 12px', fontSize: 12 }}
+              onClick={() => {
+                onUpdateShop(shop.id, { approvalStatus: 'approved', isOpen: true });
+                setShopAddedMsg(`${shop.name} Approved & Live on Customer Website!`);
+                setTimeout(() => setShopAddedMsg(''), 3000);
+              }}
+            >
+              <CheckCircle2 size={13} /> Approve Live
+            </button>
+          )}
+          {canToggleOpen && !isPending && (
+            <button
+              type="button"
+              className={`status-moving-toggle ${liveOpen ? 'on' : 'off'}`}
+              onClick={() => onToggleShopOpen(shop.id)}
+              title={liveOpen ? 'Shop Open (Tap to Close)' : 'Shop Closed (Tap to Open)'}
+              aria-label={`Toggle ${shop.name} status`}
+            >
+              <span className="status-moving-knob" />
+              <span className="status-moving-text">{liveOpen ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="nav-btn"
+            style={{ padding: '6px 10px', fontSize: 12 }}
+            onClick={() => setSelectedShopId(shop.id)}
+          >
+            <Settings size={13} /> Open Page
+          </button>
+          {shop.phone && (
+            <a
+              href={`tel:${shop.phone}`}
+              className="nav-btn"
+              style={{ textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}
+            >
+              <PhoneCall size={12} />
+            </a>
+          )}
+          {onDeleteShop && !isShopScoped && (
+            <button
+              type="button"
+              className="danger-btn"
+              style={{ padding: '6px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              onClick={() => setPendingDeleteShop(shop)}
+              title={`Delete ${shop.name}`}
+            >
+              <Trash2 size={13} /> Delete
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       <h1 className="section-title">Vendor / Restaurant Management</h1>
@@ -156,18 +360,24 @@ export default function RestaurantsSection({
         </p>
       )}
       {shopAddedMsg && (
-        <div className="otp-demo-box" style={{ background: '#ecfdf5', borderColor: '#10b981', color: '#065f46' }}>
+        <div
+          className="otp-demo-box"
+          style={{ background: '#ecfdf5', borderColor: '#10b981', color: '#065f46' }}
+        >
           ✓ {shopAddedMsg}
         </div>
       )}
 
+      {/* 4 Dedicated Vendor Sub-Pages */}
       <div className="subtab-bar">
         <button
           type="button"
           className={`nav-btn ${subTab === 'default' ? 'active' : ''}`}
           onClick={() => setSubTab('default')}
         >
-          {isShopScoped ? `Assigned Shops (${shops.length})` : `All Restaurants (${shops.length})`}
+          {isShopScoped
+            ? `Assigned Shops (${shops.length})`
+            : `All Restaurants (${approvedShops.length})`}
         </button>
         {canAddVendor && (
           <button
@@ -175,212 +385,473 @@ export default function RestaurantsSection({
             className={`nav-btn ${subTab === 'add_shop' ? 'active' : ''}`}
             onClick={() => setSubTab('add_shop')}
           >
-            Add Restaurant (Full Setup)
+            + Add Restaurant
           </button>
         )}
+        {!isShopScoped && (
+          <button
+            type="button"
+            className={`nav-btn ${subTab === 'pending_shops' ? 'active' : ''}`}
+            onClick={() => setSubTab('pending_shops')}
+          >
+            Pending Restaurant List ({pendingShops.length})
+          </button>
+        )}
+        <button
+          type="button"
+          className={`nav-btn ${subTab === 'zone_wise' ? 'active' : ''}`}
+          onClick={() => setSubTab('zone_wise')}
+        >
+          Zone-Wise Restaurants
+        </button>
       </div>
 
-      {(subTab === 'default' || !canAddVendor) && (
+      {/* 1. ALL RESTAURANTS */}
+      {(subTab === 'default' || (!canAddVendor && subTab === 'add_shop')) && (
         <div className="panel-card">
           <p className="section-subtitle" style={{ marginBottom: 12 }}>
-            Click any restaurant to open its Profile, Daily Earnings, Completed/Rejected Orders, Bank Vault & Weekly Schedule.
+            Click any restaurant to open its Full Page Workspace (Orders, Date Statements, Products CRUD, Withdrawals, Bank Vault, Commission/GST & Mon–Sun Schedule).
           </p>
-          {shops.map((shop) => {
-            const liveOpen = isShopCurrentlyOpen(shop);
-            return (
-              <div
-                key={shop.id}
-                className="banner-list-item"
-                style={{ alignItems: 'center', cursor: 'pointer' }}
-                onClick={() => setSelectedShopId(shop.id)}
-              >
-                <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flex: 1 }}>
-                  {shop.mainImage ? (
-                    <img src={shop.mainImage} alt={shop.name} className="banner-preview-thumb" style={{ width: 64, height: 64 }} />
-                  ) : (
-                    <span style={{ fontSize: 32 }}>{shop.emoji}</span>
-                  )}
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span>{shop.name}</span>
-                      <span style={{ color: '#0284c7', fontSize: 13 }}>• {shop.zone}</span>
-                      {shop.scheduleMode === 'auto' && (
-                        <span className="perm-badge" style={{ marginTop: 0 }}>Auto Schedule</span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
-                      Mail: {shop.email || '-'} • Phone: <b>{shop.phone || '-'}</b>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#475569', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <Lock size={11} color="#0284c7" />
-                      <span>FSSAI: <code>{maskSecret(shop.fssaiNumber, 4)}</code></span>
-                      <span>• Commission: <b>{shop.commissionPercent ?? 15}%</b></span>
-                      <span>• GST: <b>{shop.gstPercent ?? 5}%</b></span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Moving Green / Red On-Off Toggle Switch (Stop propagation so row click opens profile!) */}
-                <div
-                  style={{ display: 'flex', alignItems: 'center', gap: 12 }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {canToggleOpen && (
-                    <button
-                      type="button"
-                      className={`status-moving-toggle ${liveOpen ? 'on' : 'off'}`}
-                      onClick={() => onToggleShopOpen(shop.id)}
-                      title={liveOpen ? 'Shop Open (Tap to Close)' : 'Shop Closed (Tap to Open)'}
-                      aria-label={`Toggle ${shop.name} status`}
-                    >
-                      <span className="status-moving-knob" />
-                      <span className="status-moving-text">{liveOpen ? 'ON' : 'OFF'}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="nav-btn"
-                    style={{ padding: '6px 10px', fontSize: 12 }}
-                    onClick={() => setSelectedShopId(shop.id)}
-                  >
-                    <Settings size={13} /> Profile
-                  </button>
-                  {shop.phone && (
-                    <a
-                      href={`tel:${shop.phone}`}
-                      className="nav-btn"
-                      style={{ textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}
-                    >
-                      <PhoneCall size={12} />
-                    </a>
-                  )}
-                  {onDeleteShop && !isShopScoped && (
-                    <button
-                      type="button"
-                      className="danger-btn"
-                      style={{ padding: '6px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                      onClick={() => setPendingDeleteShop(shop)}
-                      title={`Delete ${shop.name}`}
-                    >
-                      <Trash2 size={13} /> Delete
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {(isShopScoped ? shops : approvedShops).length === 0 ? (
+            <p className="section-subtitle">No active approved restaurants listed.</p>
+          ) : (
+            (isShopScoped ? shops : approvedShops).map(renderShopRow)
+          )}
         </div>
       )}
 
+      {/* 2. PENDING RESTAURANT LIST */}
+      {subTab === 'pending_shops' && !isShopScoped && (
+        <div className="panel-card">
+          <h3 style={{ marginBottom: 8 }}>Pending Restaurant Verification ({pendingShops.length})</h3>
+          <p className="section-subtitle" style={{ marginBottom: 14 }}>
+            Restaurants awaiting Super Admin document/bank verification before appearing on Customer Website.
+          </p>
+          {pendingShops.length === 0 ? (
+            <p className="section-subtitle">
+              No restaurants pending review. You can also save new onboarding forms as "Pending Review" from the Add Restaurant page.
+            </p>
+          ) : (
+            pendingShops.map(renderShopRow)
+          )}
+        </div>
+      )}
+
+      {/* 3. ZONE-WISE RESTAURANTS */}
+      {subTab === 'zone_wise' && (
+        <div className="panel-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <div>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <MapPin size={17} color="#0284c7" /> Zone-Wise Restaurants
+              </h3>
+              <p className="section-subtitle">
+                Filter restaurants by delivery zone ({zoneFilteredShops.length} shown).
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`nav-btn ${selectedZoneFilter === 'ALL' ? 'active' : ''}`}
+                onClick={() => setSelectedZoneFilter('ALL')}
+              >
+                All Zones ({shops.length})
+              </button>
+              {zones.map((z) => {
+                const count = shops.filter(
+                  (s) => (s.zone || '').toLowerCase() === z.name.toLowerCase()
+                ).length;
+                return (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={`nav-btn ${selectedZoneFilter === z.name ? 'active' : ''}`}
+                    onClick={() => setSelectedZoneFilter(z.name)}
+                  >
+                    {z.name} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {zoneFilteredShops.length === 0 ? (
+            <p className="section-subtitle">No restaurants assigned to this zone yet.</p>
+          ) : (
+            zoneFilteredShops.map(renderShopRow)
+          )}
+        </div>
+      )}
+
+      {/* 4. ADD RESTAURANT (DEDICATED FULL PAGE) */}
       {subTab === 'add_shop' && canAddVendor && (
-        <div className="panel-card" style={{ maxWidth: 720 }}>
-          <h3 style={{ marginBottom: 6 }}>New Restaurant Onboarding Procedure</h3>
+        <div className="panel-card">
+          <h3 style={{ marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Store size={18} color="#0284c7" /> Add New Restaurant (Full Onboarding Page)
+          </h3>
           <p className="section-subtitle" style={{ marginBottom: 16 }}>
-            Complete legal, contact, commission, location coordinates & partner login credentials.
+            Enter shop details, mandatory FSSAI, optional GST, Bank Payout Details, Outside Card Image & Shop Top Banner, Partner Credentials, and Weekly Mon–Sun Open/Close Schedule.
           </p>
 
-          <form onSubmit={handleAddShopSubmit} style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <form onSubmit={handleAddShopSubmit} style={{ display: 'grid', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Shop Name *</label>
-                <input type="text" className="form-input" value={shopName} onChange={(e) => setShopName(e.target.value)} required />
+                <input
+                  type="text"
+                  className="form-input"
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  required
+                />
               </div>
               <div>
                 <label className="form-label">Cuisine / Speciality</label>
-                <input type="text" className="form-input" placeholder="e.g. Biryani • Grill" value={cuisine} onChange={(e) => setCuisine(e.target.value)} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label className="form-label">Shop Mail ID</label>
-                <input type="email" className="form-input" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">Primary Phone Number *</label>
-                <input type="tel" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label className="form-label">Alternative Phone Number</label>
-                <input type="tel" className="form-input" value={altPhone} onChange={(e) => setAltPhone(e.target.value)} />
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Kerala Food • Biryani • Grill"
+                  value={cuisine}
+                  onChange={(e) => setCuisine(e.target.value)}
+                />
               </div>
               <div>
-                <label className="form-label">Shop Main Image (500×500 Auto-Crop)</label>
-                <input type="file" accept="image/*" onChange={handleMainImageUpload} style={{ fontSize: 12 }} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-              <div>
-                <label className="form-label">FSSAI Number</label>
-                <input type="text" className="form-input" placeholder="Optional for test" value={fssaiNumber} onChange={(e) => setFssaiNumber(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">GST Number (Optional)</label>
-                <input type="text" className="form-input" placeholder="Optional" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">Commission (%)</label>
-                <input type="number" min="0" max="50" className="form-input" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-              <div>
-                <label className="form-label">Open Time</label>
-                <input type="time" className="form-input" value={openTime} onChange={(e) => setOpenTime(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">Close Time</label>
-                <input type="time" className="form-input" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} />
-              </div>
-              <div>
-                <label className="form-label">Zone</label>
+                <label className="form-label">Zone *</label>
                 <select className="form-input" value={zone} onChange={(e) => setZone(e.target.value)}>
-                  {zones.map((z) => <option key={z.id} value={z.name}>{z.name}</option>)}
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.name}>
+                      {z.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
               <div>
-                <label className="form-label">Latitude</label>
-                <input type="text" className="form-input" value={lat} onChange={(e) => setLat(e.target.value)} />
+                <label className="form-label">Shop Mobile Number *</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                />
               </div>
               <div>
-                <label className="form-label">Longitude</label>
-                <input type="text" className="form-input" value={lng} onChange={(e) => setLng(e.target.value)} />
+                <label className="form-label">Shop Mail ID *</label>
+                <input
+                  type="email"
+                  className="form-input"
+                  placeholder="shop@zuonline.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="form-label">Alternative Mobile</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  value={altPhone}
+                  onChange={(e) => setAltPhone(e.target.value)}
+                />
               </div>
             </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+              <div>
+                <label className="form-label">FSSAI Number *</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Mandatory FSSAI License No"
+                  value={fssaiNumber}
+                  onChange={(e) => setFssaiNumber(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="form-label">GST Number (If available — Optional)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Not compulsory"
+                  value={gstNumber}
+                  onChange={(e) => setGstNumber(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label">Default Open Time</label>
+                <input
+                  type="time"
+                  className="form-input"
+                  value={openTime}
+                  onChange={(e) => {
+                    setOpenTime(e.target.value);
+                    setWeeklySchedule(createDefaultWeeklySchedule(e.target.value, closeTime));
+                  }}
+                />
+              </div>
+              <div>
+                <label className="form-label">Default Close Time</label>
+                <input
+                  type="time"
+                  className="form-input"
+                  value={closeTime}
+                  onChange={(e) => {
+                    setCloseTime(e.target.value);
+                    setWeeklySchedule(createDefaultWeeklySchedule(openTime, e.target.value));
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Dual Shop Images: Outside Card + Shop Detail Top Banner */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+              <div className="detail-subcard">
+                <label className="form-label">1. Shop Outside Image (Shown on Home Card — 500×500)</label>
+                <input type="file" accept="image/*" onChange={handleMainImageUpload} style={{ fontSize: 12 }} />
+                {mainImage && (
+                  <img src={mainImage} alt="Shop outside preview" style={{ width: 68, height: 68, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                )}
+              </div>
+              <div className="detail-subcard">
+                <label className="form-label">2. Shop Inside Top Banner Image (Shown when Shop is clicked)</label>
+                <input type="file" accept="image/*" onChange={handleCoverBannerUpload} style={{ fontSize: 12 }} />
+                {coverBannerImage && (
+                  <img src={coverBannerImage} alt="Shop banner preview" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                )}
+              </div>
+            </div>
+
+            {/* Bank Payout Details */}
             <div className="otp-demo-box" style={{ marginBottom: 0 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Future Partner App Login Credentials (Assigned by Admin)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>Shop Bank Details (Vault Protected)</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Account Holder Name"
+                  value={bankHolder}
+                  onChange={(e) => setBankHolder(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Bank Name"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Account Number / IBAN"
+                  value={bankAccount}
+                  onChange={(e) => setBankAccount(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="IFSC / BIC Code"
+                  value={bankCode}
+                  onChange={(e) => setBankCode(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Settings: Commission %, GST %, Coordinates & Monday-Sunday Schedule */}
+            <div className="detail-subcard">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <b>Shop Settings (Commission %, GST % & Monday–Sunday Timing)</b>
+                <button
+                  type="button"
+                  className={`nav-btn ${scheduleMode === 'auto' ? 'active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => setScheduleMode(scheduleMode === 'auto' ? 'manual' : 'auto')}
+                >
+                  {scheduleMode === 'auto' ? 'Mon–Sun Auto Timing: ON' : 'Manual Open/Close'}
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 10 }}>
+                <div>
+                  <label className="form-label">Platform Commission (%)</label>
+                  <input type="number" min="0" max="50" className="form-input" value={commissionPercent} onChange={(e) => setCommissionPercent(e.target.value)} />
+                </div>
+                <div>
+                  <label className="form-label">Shop GST Rate (%)</label>
+                  <input type="number" min="0" max="30" step="0.5" className="form-input" value={gstPercent} onChange={(e) => setGstPercent(e.target.value)} />
+                </div>
+                <div>
+                  <label className="form-label">Latitude</label>
+                  <input type="text" className="form-input" value={lat} onChange={(e) => setLat(e.target.value)} />
+                </div>
+                <div>
+                  <label className="form-label">Longitude</label>
+                  <input type="text" className="form-input" value={lng} onChange={(e) => setLng(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="schedule-table-wrap">
+                <table className="schedule-table">
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th>Available</th>
+                      <th>Slot 1</th>
+                      <th>Slot 2 (Evening)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {WEEK_DAYS.map((d) => {
+                      const cfg = weeklySchedule[d.key] || {};
+                      return (
+                        <tr key={d.key}>
+                          <td><b>{d.label}</b></td>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(cfg.enabled)}
+                              onChange={(e) =>
+                                setWeeklySchedule((prev) => ({
+                                  ...prev,
+                                  [d.key]: { ...cfg, enabled: e.target.checked },
+                                }))
+                              }
+                            />{' '}
+                            <span style={{ fontSize: 11 }}>{cfg.enabled ? 'Open' : 'Off'}</span>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <input
+                                type="time"
+                                className="form-input"
+                                style={{ padding: '4px 6px', fontSize: 11 }}
+                                disabled={!cfg.enabled}
+                                value={cfg.slot1Start || ''}
+                                onChange={(e) =>
+                                  setWeeklySchedule((prev) => ({
+                                    ...prev,
+                                    [d.key]: { ...cfg, slot1Start: e.target.value },
+                                  }))
+                                }
+                              />
+                              <input
+                                type="time"
+                                className="form-input"
+                                style={{ padding: '4px 6px', fontSize: 11 }}
+                                disabled={!cfg.enabled}
+                                value={cfg.slot1End || ''}
+                                onChange={(e) =>
+                                  setWeeklySchedule((prev) => ({
+                                    ...prev,
+                                    [d.key]: { ...cfg, slot1End: e.target.value },
+                                  }))
+                                }
+                              />
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <input
+                                type="time"
+                                className="form-input"
+                                style={{ padding: '4px 6px', fontSize: 11 }}
+                                disabled={!cfg.enabled}
+                                value={cfg.slot2Start || ''}
+                                onChange={(e) =>
+                                  setWeeklySchedule((prev) => ({
+                                    ...prev,
+                                    [d.key]: { ...cfg, slot2Start: e.target.value },
+                                  }))
+                                }
+                              />
+                              <input
+                                type="time"
+                                className="form-input"
+                                style={{ padding: '4px 6px', fontSize: 11 }}
+                                disabled={!cfg.enabled}
+                                value={cfg.slot2End || ''}
+                                onChange={(e) =>
+                                  setWeeklySchedule((prev) => ({
+                                    ...prev,
+                                    [d.key]: { ...cfg, slot2End: e.target.value },
+                                  }))
+                                }
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Partner ID & Password + Approval Status */}
+            <div className="otp-demo-box" style={{ marginBottom: 0 }}>
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>Shop Partner App Login ID & Password + Onboarding Status</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
                 <div>
                   <label className="form-label">Partner Login ID *</label>
-                  <input type="text" className="form-input" placeholder="e.g. SHOP_AMMA01" value={partnerLoginId} onChange={(e) => setPartnerLoginId(e.target.value)} required />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. SHOP_AMMA01"
+                    value={partnerLoginId}
+                    onChange={(e) => setPartnerLoginId(e.target.value)}
+                    required
+                  />
                 </div>
                 <div>
                   <label className="form-label">Partner Password *</label>
-                  <input type="text" className="form-input" placeholder="Set password" value={partnerPassword} onChange={(e) => setPartnerPassword(e.target.value)} required />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Set password"
+                    value={partnerPassword}
+                    onChange={(e) => setPartnerPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Approval Queue</label>
+                  <select
+                    className="form-input"
+                    value={approvalStatus}
+                    onChange={(e) => setApprovalStatus(e.target.value)}
+                  >
+                    <option value="approved">Approve & Publish Live Now</option>
+                    <option value="pending">Save to Pending Restaurant List</option>
+                  </select>
                 </div>
               </div>
             </div>
 
-            <div>
-              <label className="form-label">Shop Special Mention</label>
-              <input type="text" className="form-input" placeholder="Highlight dish or speciality" value={specialMention} onChange={(e) => setSpecialMention(e.target.value)} />
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, alignItems: 'center' }}>
+              <div>
+                <label className="form-label">Shop Special Mention</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Highlight dish or speciality"
+                  value={specialMention}
+                  onChange={(e) => setSpecialMention(e.target.value)}
+                />
+              </div>
+              <label className="perm-check" style={{ marginTop: 18 }}>
+                <input
+                  type="checkbox"
+                  checked={freeDelivery}
+                  onChange={(e) => setFreeDelivery(e.target.checked)}
+                />
+                Free Delivery Enabled
+              </label>
             </div>
 
-            <label className="perm-check">
-              <input type="checkbox" checked={freeDelivery} onChange={(e) => setFreeDelivery(e.target.checked)} />
-              Free Delivery Enabled
-            </label>
-
-            <button type="submit" className="btn-primary">
+            <button type="submit" className="btn-primary" style={{ maxWidth: 320 }}>
               Complete Shop Onboarding
             </button>
           </form>
@@ -389,7 +860,11 @@ export default function RestaurantsSection({
 
       {/* Delete Shop Confirmation Popup */}
       {pendingDeleteShop && (
-        <div className="modal-backdrop" onClick={() => setPendingDeleteShop(null)} style={{ zIndex: 110 }}>
+        <div
+          className="modal-backdrop"
+          onClick={() => setPendingDeleteShop(null)}
+          style={{ zIndex: 110 }}
+        >
           <div
             className="auth-card"
             style={{ maxWidth: 420 }}

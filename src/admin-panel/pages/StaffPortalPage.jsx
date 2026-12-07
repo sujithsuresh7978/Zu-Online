@@ -158,9 +158,11 @@ export default function StaffPortalPage({
   const [showForgotHelp, setShowForgotHelp] = useState(false);
   const [loginError, setLoginError] = useState('');
 
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [activeTab, setActiveTab] = useState('');
   const [subTab, setSubTab] = useState('default');
+  const [orderSubPage, setOrderSubPage] = useState('all');
+  const [vendorSubPage, setVendorSubPage] = useState('default');
   const [selectedVertical, setSelectedVertical] = useState('food');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
 
@@ -278,7 +280,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.2.0</div>
+          <div className="split-version-tag">Software Version : v2.3.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -485,8 +487,46 @@ export default function StaffPortalPage({
   const empSubPerms = getAllowedSubPerms(currentEmployee, 'employees');
 
   const unassignedOrders = scopedOrders.filter(
-    (o) => !o.deliveryBoyId && !['Delivered', 'Cancelled'].includes(o.status)
+    (o) => !o.deliveryBoyId && !['Delivered', 'Cancelled', 'Rejected'].includes(o.status)
   );
+  const pendingOrdersList = scopedOrders.filter((o) =>
+    ['Pending', 'Preparing', 'Shop Accept'].includes(o.status)
+  );
+  const cancelledOrdersList = scopedOrders.filter((o) => o.status === 'Cancelled');
+  const rejectedOrdersList = scopedOrders.filter((o) => o.status === 'Rejected');
+  const deliveredOrdersList = scopedOrders.filter((o) => o.status === 'Delivered');
+  const codOrdersList = scopedOrders.filter((o) =>
+    (o.paymentMethod || '').toUpperCase().includes('COD')
+  );
+  const walletOrdersList = scopedOrders.filter(
+    (o) =>
+      Number(o.walletUsed || 0) > 0 ||
+      (o.paymentMethod || '').toLowerCase().includes('wallet')
+  );
+  const onlineOrdersList = scopedOrders.filter((o) => {
+    const pm = (o.paymentMethod || '').toLowerCase();
+    return !pm.includes('cod') && !(pm.includes('wallet') && Number(o.total || 0) === 0);
+  });
+
+  const ORDER_SUB_VIEWS = [
+    { id: 'all', label: 'All Orders', list: scopedOrders },
+    { id: 'pending', label: 'Pending Orders', list: pendingOrdersList },
+    { id: 'unassigned', label: 'Unassigned Orders', list: unassignedOrders },
+    { id: 'cancelled', label: 'Cancel Orders', list: cancelledOrdersList },
+    { id: 'rejected', label: 'Reject Orders', list: rejectedOrdersList },
+    { id: 'delivered', label: 'Delivered Orders', list: deliveredOrdersList },
+    { id: 'cod', label: 'COD Orders', list: codOrdersList },
+    { id: 'wallet', label: 'Wallet Orders', list: walletOrdersList },
+    { id: 'online', label: 'Online Payment Orders', list: onlineOrdersList },
+  ];
+
+  const VENDOR_SUB_VIEWS = [
+    { id: 'default', label: 'All Restaurants' },
+    { id: 'add_shop', label: 'Add Restaurant' },
+    { id: 'pending_shops', label: 'Pending Restaurant List' },
+    { id: 'zone_wise', label: 'Zone-Wise Restaurants' },
+  ];
+
   const codPendingAmount = scopedOrders
     .filter((o) => (o.paymentMethod || '').toUpperCase().includes('COD') && !o.codReceivedDate)
     .reduce((s, o) => s + Number(o.total || 0), 0);
@@ -522,20 +562,58 @@ export default function StaffPortalPage({
         <nav className="sb-nav-list">
           {ADMIN_NAV.filter((item) => perms.includes(item.id)).map((item) => {
             const Icon = item.icon;
+            const isOrdersParent = item.id === 'orders';
+            const isVendorParent = item.id === 'restaurant';
+
             return (
-              <button
-                key={item.id}
-                type="button"
-                className={`sb-nav-item ${activeTab === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setSubTab('default');
-                }}
-                title={item.label}
-              >
-                <Icon size={18} />
-                <span className="sb-nav-label">{item.label}</span>
-              </button>
+              <div key={item.id}>
+                <button
+                  type="button"
+                  className={`sb-nav-item ${activeTab === item.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setSubTab('default');
+                    if (isOrdersParent || isVendorParent) {
+                      setSidebarExpanded(true);
+                    }
+                  }}
+                  title={item.label}
+                >
+                  <Icon size={18} />
+                  <span className="sb-nav-label">{item.label}</span>
+                </button>
+
+                {sidebarExpanded && isOrdersParent && activeTab === 'orders' && (
+                  <div className="sb-subnav-list">
+                    {ORDER_SUB_VIEWS.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`sb-subnav-item ${orderSubPage === sub.id ? 'active' : ''}`}
+                        onClick={() => setOrderSubPage(sub.id)}
+                      >
+                        <span>{sub.label}</span>
+                        <span className="sb-subnav-count">{sub.list.length}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {sidebarExpanded && isVendorParent && activeTab === 'restaurant' && (
+                  <div className="sb-subnav-list">
+                    {VENDOR_SUB_VIEWS.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`sb-subnav-item ${vendorSubPage === sub.id ? 'active' : ''}`}
+                        onClick={() => setVendorSubPage(sub.id)}
+                      >
+                        <span>{sub.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
@@ -638,21 +716,40 @@ export default function StaffPortalPage({
             />
           )}
 
-          {/* 4. ALL ORDERS */}
-          {activeTab === 'orders' && (
-            <OrdersSection
-              orders={scopedOrders}
-              shops={scopedShops}
-              foodItems={scopedFoodItems}
-              deliveryBoys={deliveryBoys}
-              selectedVertical={selectedVertical}
-              onUpdateOrder={onUpdateOrder}
-              onSendOrderChat={onSendOrderChat}
-              onSelectCustomerFromOrder={openCustomerFromOrder}
-              headingTitle="All Orders"
-              subPerms={ordersSubPerms}
-            />
-          )}
+          {/* 4. ORDERS DEDICATED SUB-PAGES */}
+          {activeTab === 'orders' && (() => {
+            const activeOrderView =
+              ORDER_SUB_VIEWS.find((v) => v.id === orderSubPage) || ORDER_SUB_VIEWS[0];
+            return (
+              <div>
+                <div className="subtab-bar" style={{ marginBottom: 14 }}>
+                  {ORDER_SUB_VIEWS.map((view) => (
+                    <button
+                      key={view.id}
+                      type="button"
+                      className={`nav-btn ${orderSubPage === view.id ? 'active' : ''}`}
+                      onClick={() => setOrderSubPage(view.id)}
+                    >
+                      {view.label} ({view.list.length})
+                    </button>
+                  ))}
+                </div>
+                <OrdersSection
+                  key={activeOrderView.id}
+                  orders={activeOrderView.list}
+                  shops={scopedShops}
+                  foodItems={scopedFoodItems}
+                  deliveryBoys={deliveryBoys}
+                  selectedVertical={selectedVertical}
+                  onUpdateOrder={onUpdateOrder}
+                  onSendOrderChat={onSendOrderChat}
+                  onSelectCustomerFromOrder={openCustomerFromOrder}
+                  headingTitle={activeOrderView.label}
+                  subPerms={ordersSubPerms}
+                />
+              </div>
+            );
+          })()}
 
           {/* 5. PUSH NOTIFICATION */}
           {activeTab === 'push' && (
@@ -769,6 +866,8 @@ export default function StaffPortalPage({
               onToggleFoodAvailable={onToggleFoodAvailable}
               subPerms={restaurantSubPerms}
               isShopScoped={isShopScoped}
+              subTab={vendorSubPage}
+              onChangeSubTab={setVendorSubPage}
             />
           )}
 
