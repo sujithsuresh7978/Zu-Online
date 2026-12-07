@@ -3,17 +3,23 @@ import { PhoneCall, Lock, Settings, Trash2, AlertTriangle } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 import { maskSecret } from '../../shared/services/security';
 import { createDefaultWeeklySchedule, isShopCurrentlyOpen } from '../../shared/services/timeSort';
-import RestaurantProfileModal from './RestaurantProfileModal';
+import ShopWorkspacePage from './ShopWorkspacePage';
 
 export default function RestaurantsSection({
   shops,
   orders = [],
   zones,
+  foodCategories = [],
+  foodItems = [],
   selectedVertical,
   onToggleShopOpen,
   onAddShop,
   onUpdateShop,
   onDeleteShop,
+  onAddFoodItem,
+  onUpdateFoodItem,
+  onDeleteFoodItem,
+  onToggleFoodAvailable,
   subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
   isShopScoped = false,
 }) {
@@ -116,7 +122,30 @@ export default function RestaurantsSection({
     setSubTab('default');
   };
 
-  const activeModalShop = shops.find((s) => s.id === selectedShopId) || null;
+  const activeWorkspaceShop = shops.find((s) => s.id === selectedShopId) || null;
+
+  if (activeWorkspaceShop) {
+    return (
+      <ShopWorkspacePage
+        key={activeWorkspaceShop.id}
+        shop={activeWorkspaceShop}
+        zones={zones}
+        orders={orders}
+        foodCategories={foodCategories}
+        foodItems={foodItems}
+        onBack={() => setSelectedShopId(null)}
+        onToggleShopOpen={canToggleOpen ? onToggleShopOpen : undefined}
+        onUpdateShop={onUpdateShop}
+        onDeleteShop={onDeleteShop}
+        onAddFoodItem={onAddFoodItem}
+        onUpdateFoodItem={onUpdateFoodItem}
+        onDeleteFoodItem={onDeleteFoodItem}
+        onToggleFoodAvailable={onToggleFoodAvailable}
+        canEdit={canAddVendor || canToggleOpen}
+        canDelete={Boolean(onDeleteShop && !isShopScoped)}
+      />
+    );
+  }
 
   return (
     <div>
@@ -356,18 +385,6 @@ export default function RestaurantsSection({
             </button>
           </form>
         </div>
-      )}
-
-      {activeModalShop && (
-        <RestaurantProfileModal
-          key={activeModalShop.id}
-          shop={activeModalShop}
-          zones={zones}
-          orders={orders}
-          onClose={() => setSelectedShopId(null)}
-          onUpdateShop={onUpdateShop}
-          canEdit={canAddVendor || canToggleOpen}
-        />
       )}
 
       {/* Delete Shop Confirmation Popup */}

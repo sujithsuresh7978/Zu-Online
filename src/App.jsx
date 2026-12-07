@@ -609,6 +609,18 @@ function AppCoordinator() {
     saveFoodItems(updated);
   };
 
+  const handleUpdateFoodItem = (foodId, patch) => {
+    const updated = foodItems.map((f) => (f.id === foodId ? { ...f, ...patch } : f));
+    setFoodItems(updated);
+    saveFoodItems(updated);
+  };
+
+  const handleDeleteFoodItem = (foodId) => {
+    const updated = foodItems.filter((f) => f.id !== foodId);
+    setFoodItems(updated);
+    saveFoodItems(updated);
+  };
+
   const handleAddFoodCategory = (newCat) => {
     const updated = [...foodCategories, newCat];
     setFoodCategories(updated);
@@ -653,6 +665,12 @@ function AppCoordinator() {
 
   const handleUpdateDeliveryBoy = (boyId, patch) => {
     const updated = deliveryBoys.map((b) => (b.id === boyId ? { ...b, ...patch } : b));
+    setDeliveryBoys(updated);
+    saveDeliveryBoys(updated);
+  };
+
+  const handleDeleteDeliveryBoy = (boyId) => {
+    const updated = deliveryBoys.filter((b) => b.id !== boyId);
     setDeliveryBoys(updated);
     saveDeliveryBoys(updated);
   };
@@ -802,6 +820,8 @@ function AppCoordinator() {
         onDeleteFoodCategory={handleDeleteFoodCategory}
         foodItems={foodItems}
         onAddFoodItem={handleAddFoodItem}
+        onUpdateFoodItem={handleUpdateFoodItem}
+        onDeleteFoodItem={handleDeleteFoodItem}
         onUpdateFoodImage={handleUpdateFoodImage}
         onToggleFoodAvailable={handleToggleFoodAvailable}
         banners={banners}
@@ -810,6 +830,7 @@ function AppCoordinator() {
         deliveryBoys={deliveryBoys}
         onAddDeliveryBoy={handleAddDeliveryBoy}
         onUpdateDeliveryBoy={handleUpdateDeliveryBoy}
+        onDeleteDeliveryBoy={handleDeleteDeliveryBoy}
         onToggleRiderDuty={handleToggleRiderDuty}
         zones={zones}
         onAddZone={handleAddZone}

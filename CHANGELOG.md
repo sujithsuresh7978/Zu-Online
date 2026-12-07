@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.2.0] — 2026-12-07
+### Full-Page Workspaces & Complete CRUD Across Shops, Shop Products, Delivery Boys & Staff
+- **Full-Page Shop Management (`ShopWorkspacePage.jsx`, `RestaurantsSection.jsx`):**
+  - Replaced the cramped modal with a full-screen workspace (`← Back to Shops`) when clicking any restaurant (e.g., `Ammas Restaurant`).
+  - **Date-by-Date Statement Search + WhatsApp & Email:** Filter shop orders and withdrawals by `From Date` – `To Date` (or quick `Today` / `Last 7 Days` / `This Month` / `All Dates`), review Gross Sales, Commission, Net Payout & Payable Balance, export CSV, or send formatted statements straight to the shop via **WhatsApp (`wa.me`)** & **Email (`mailto:`)**.
+  - **In-Shop Food Products Menu CRUD:** List all food items belonging to that shop, **Add** new products straight inside the shop (`500×500` photo, Category, Subcategory, Price, €2 Deal, Quarter/Half/Full portions), **Edit/Update**, toggle **In-Stock**, and **Delete** with a confirmation popup.
+  - **Earnings, Withdrawals, Profile & Mon–Sun Timing:** Record & delete shop withdrawals/settlements, edit all shop details/KYC docs, and configure Commission %, GST %, Bank Vault, and Monday–Sunday 2-slot schedules.
+- **Full-Page Delivery Boys & Staff Workspaces (`DeliveryBoysSection.jsx`, `EmployeesSection.jsx`, `StaffProfileModal.jsx`):**
+  - Clicking any Delivery Boy or Staff member now opens a dedicated full-page workspace instead of a popup modal, supporting complete **Add / Edit / Update / Delete** CRUD with confirmation popups, date-by-date order & payout statements, withdrawals, and WhatsApp/Email sharing.
+
+---
+
 ## [v2.1.0] — 2026-12-06
 ### Delete Shop Confirmation, Order Status Guardrails & Live Flying Superman Order Tracker
 - **Shop Delete with Confirmation Popup (`RestaurantsSection.jsx`, `App.jsx`):** Added a `Delete` action on restaurants with a custom confirmation popup modal (`Cancel` / `Yes, Delete Shop`) that cleanly removes the shop and its menu items across both Admin Portal and Customer Website.

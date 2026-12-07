@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   PhoneCall,
   ShieldCheck,
   Store,
+  Trash2,
   UserCheck,
   Wallet,
 } from 'lucide-react';
@@ -61,6 +63,7 @@ export default function EmployeesSection({
   const [editingEmpId, setEditingEmpId] = useState(null);
   const [profileEmpId, setProfileEmpId] = useState(null);
   const [createdFeedback, setCreatedFeedback] = useState(null);
+  const [pendingDeleteStaff, setPendingDeleteStaff] = useState(null);
 
   // Identity & Auto Link fields
   const [newEmpId, setNewEmpId] = useState(() => getNextCompanyStaffId(employees));
@@ -357,6 +360,21 @@ export default function EmployeesSection({
 
   const activeProfileEmp = employees.find((e) => e.id === profileEmpId) || null;
 
+  if (activeProfileEmp) {
+    return (
+      <StaffProfileModal
+        employee={activeProfileEmp}
+        empWorkLogs={empWorkLogs}
+        onClose={() => setProfileEmpId(null)}
+        onSaveEmployee={(empId, patch) => {
+          if (onUpdateEmployee) onUpdateEmployee(empId, patch);
+        }}
+        onAddEmpWorkLog={onAddEmpWorkLog}
+        onDeleteEmpWorkLog={onDeleteEmpWorkLog}
+      />
+    );
+  }
+
   return (
     <div>
       <h1 className="section-title">Company Staff, Auto-Links, Calling Duty & Payroll</h1>
@@ -631,9 +649,9 @@ export default function EmployeesSection({
                       <button
                         type="button"
                         className="danger-btn"
-                        onClick={() => onDeleteEmployee(emp.id)}
+                        onClick={() => setPendingDeleteStaff(emp)}
                       >
-                        Remove
+                        <Trash2 size={13} /> Delete
                       </button>
                     </>
                   )}
@@ -1085,17 +1103,34 @@ export default function EmployeesSection({
         </div>
       )}
 
-      {activeProfileEmp && (
-        <StaffProfileModal
-          employee={activeProfileEmp}
-          empWorkLogs={empWorkLogs}
-          onClose={() => setProfileEmpId(null)}
-          onSaveEmployee={(empId, patch) => {
-            if (onUpdateEmployee) onUpdateEmployee(empId, patch);
-          }}
-          onAddEmpWorkLog={onAddEmpWorkLog}
-          onDeleteEmpWorkLog={onDeleteEmpWorkLog}
-        />
+      {/* Delete Staff Confirmation Popup */}
+      {pendingDeleteStaff && (
+        <div className="modal-backdrop" onClick={() => setPendingDeleteStaff(null)} style={{ zIndex: 120 }}>
+          <div className="auth-card" style={{ maxWidth: 410 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <AlertTriangle size={22} color="#dc2626" />
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Delete Staff Member?</h3>
+            </div>
+            <p className="section-subtitle" style={{ marginBottom: 16 }}>
+              Remove <b>{pendingDeleteStaff.name}</b> ({pendingDeleteStaff.companyId || pendingDeleteStaff.id}) and disable their portal link?
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button type="button" className="btn-secondary" onClick={() => setPendingDeleteStaff(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="danger-btn"
+                onClick={() => {
+                  onDeleteEmployee(pendingDeleteStaff.id);
+                  setPendingDeleteStaff(null);
+                }}
+              >
+                Yes, Delete Staff
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

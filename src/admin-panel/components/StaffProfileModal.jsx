@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   Clock,
   Copy,
@@ -8,13 +9,13 @@ import {
   FileText,
   Lock,
   Mail,
+  MessageCircle,
   PhoneCall,
   PlusCircle,
   Shield,
   Trash2,
   TrendingUp,
   Wallet,
-  X,
 } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
 import { maskSecret } from '../../shared/services/security';
@@ -406,87 +407,84 @@ export default function StaffProfileModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div>
       <div
-        className="modal-card"
-        style={{ maxWidth: 880, width: '96%', maxHeight: '92vh', overflowY: 'auto' }}
-        onClick={(e) => e.stopPropagation()}
+        className="panel-card"
+        style={{
+          marginBottom: 14,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: 12,
-            marginBottom: 14,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: 16,
-                overflow: 'hidden',
-                background: 'linear-gradient(135deg, #e0f2fe, #bae6fd)',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 900,
-                fontSize: 20,
-                color: '#0369a1',
-                flexShrink: 0,
-              }}
-            >
-              {profileImage ? (
-                <img
-                  src={profileImage}
-                  alt={name}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              ) : (
-                (name || 'S')[0].toUpperCase()
-              )}
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="nav-btn" onClick={onClose}>
+            <ArrowLeft size={15} /> Back to Staff
+          </button>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 16,
+              overflow: 'hidden',
+              background: 'linear-gradient(135deg, #e0f2fe, #bae6fd)',
+              display: 'grid',
+              placeItems: 'center',
+              fontWeight: 900,
+              fontSize: 20,
+              color: '#0369a1',
+              flexShrink: 0,
+            }}
+          >
+            {profileImage ? (
+              <img
+                src={profileImage}
+                alt={name}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              (name || 'S')[0].toUpperCase()
+            )}
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: 20, fontWeight: 900, margin: 0 }}>{name}</h1>
+              <span className="perm-badge" style={{ fontWeight: 800 }}>
+                {companyId}
+              </span>
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{name}</h2>
-                <span className="perm-badge" style={{ fontWeight: 800 }}>
-                  {companyId}
-                </span>
-              </div>
-              <p style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
-                {roleTitle} • {email || 'No email set'} • {phone || 'No mobile set'}
-              </p>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-                <code style={{ fontSize: 11, background: '#f1f5f9', padding: '3px 8px', borderRadius: 6, color: '#0369a1' }}>
-                  /staff/{slug}
-                </code>
-                <button
-                  type="button"
-                  className="nav-btn"
-                  style={{ padding: '4px 9px', fontSize: 11 }}
-                  onClick={() => handleCopy(portalLink, 'Staff Link')}
-                >
-                  {copiedKey === 'Staff Link' ? <Check size={12} /> : <Copy size={12} />}
-                  {copiedKey === 'Staff Link' ? 'Link Copied' : 'Copy Link'}
-                </button>
-                <button
-                  type="button"
-                  className="nav-btn"
-                  style={{ padding: '4px 9px', fontSize: 11 }}
-                  onClick={handleSendCredentialsMail}
-                >
-                  <Mail size={12} /> Mail Login Info
-                </button>
-              </div>
+            <p style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
+              {roleTitle} • {email || 'No email set'} • {phone || 'No mobile set'}
+            </p>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+              <code style={{ fontSize: 11, background: '#f1f5f9', padding: '3px 8px', borderRadius: 6, color: '#0369a1' }}>
+                /staff/{slug}
+              </code>
+              <button
+                type="button"
+                className="nav-btn"
+                style={{ padding: '4px 9px', fontSize: 11 }}
+                onClick={() => handleCopy(portalLink, 'Staff Link')}
+              >
+                {copiedKey === 'Staff Link' ? <Check size={12} /> : <Copy size={12} />}
+                {copiedKey === 'Staff Link' ? 'Link Copied' : 'Copy Link'}
+              </button>
+              <button
+                type="button"
+                className="nav-btn"
+                style={{ padding: '4px 9px', fontSize: 11 }}
+                onClick={handleSendCredentialsMail}
+              >
+                <Mail size={12} /> Mail Login Info
+              </button>
             </div>
           </div>
-
-          <button type="button" className="nav-btn" onClick={onClose} style={{ padding: 6 }}>
-            <X size={18} />
-          </button>
         </div>
+      </div>
+
+      <div className="panel-card">
 
         {saveNotice && (
           <div
@@ -1129,6 +1127,25 @@ export default function StaffProfileModal({
                     onClick={handleSendSalaryStatementMail}
                   >
                     <Mail size={14} /> Send Pre-Salary Email
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: 'auto', background: '#16a34a', padding: '9px 14px', fontSize: 12 }}
+                    onClick={() => {
+                      const digits = String(phone || '').replace(/[^\d]/g, '');
+                      if (digits) {
+                        window.open(
+                          `https://wa.me/${digits}?text=${encodeURIComponent(salaryEmailBody)}`,
+                          '_blank',
+                          'noopener,noreferrer'
+                        );
+                      } else {
+                        alert('Staff mobile number is missing.');
+                      }
+                    }}
+                  >
+                    <MessageCircle size={14} /> Send WhatsApp
                   </button>
                   <button
                     type="button"

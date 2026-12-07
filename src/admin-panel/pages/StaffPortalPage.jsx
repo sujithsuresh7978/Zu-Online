@@ -98,6 +98,8 @@ export default function StaffPortalPage({
   onDeleteFoodCategory,
   foodItems,
   onAddFoodItem,
+  onUpdateFoodItem,
+  onDeleteFoodItem,
   onUpdateFoodImage,
   onToggleFoodAvailable,
   banners,
@@ -106,6 +108,7 @@ export default function StaffPortalPage({
   deliveryBoys,
   onAddDeliveryBoy,
   onUpdateDeliveryBoy,
+  onDeleteDeliveryBoy,
   onToggleRiderDuty,
   zones,
   onAddZone,
@@ -275,7 +278,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.1.0</div>
+          <div className="split-version-tag">Software Version : v2.2.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -726,6 +729,7 @@ export default function StaffPortalPage({
               zones={zones}
               onAddDeliveryBoy={onAddDeliveryBoy}
               onUpdateDeliveryBoy={onUpdateDeliveryBoy}
+              onDeleteDeliveryBoy={onDeleteDeliveryBoy}
               onToggleRiderDuty={onToggleRiderDuty}
               subPerms={deliverySubPerms}
             />
@@ -752,11 +756,17 @@ export default function StaffPortalPage({
               shops={scopedShops}
               orders={scopedOrders}
               zones={zones}
+              foodCategories={foodCategories}
+              foodItems={scopedFoodItems}
               selectedVertical={selectedVertical}
               onToggleShopOpen={onToggleShopOpen}
               onAddShop={onAddShop}
               onUpdateShop={onUpdateShop}
               onDeleteShop={onDeleteShop}
+              onAddFoodItem={onAddFoodItem}
+              onUpdateFoodItem={onUpdateFoodItem}
+              onDeleteFoodItem={onDeleteFoodItem}
+              onToggleFoodAvailable={onToggleFoodAvailable}
               subPerms={restaurantSubPerms}
               isShopScoped={isShopScoped}
             />
@@ -835,6 +845,28 @@ export default function StaffPortalPage({
                           </label>
                         )}
                         <span className="status-badge open">{item.category}</span>
+                        {onToggleFoodAvailable && (
+                          <button
+                            type="button"
+                            className="nav-btn"
+                            style={{ padding: '4px 8px', fontSize: 11 }}
+                            onClick={() => onToggleFoodAvailable(item.id)}
+                          >
+                            {item.isAvailable === false ? 'Enable Stock' : 'In Stock'}
+                          </button>
+                        )}
+                        {onDeleteFoodItem && canAddFood && (
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            style={{ padding: '4px 8px', fontSize: 11 }}
+                            onClick={() => {
+                              if (window.confirm(`Delete ${item.name}?`)) onDeleteFoodItem(item.id);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
