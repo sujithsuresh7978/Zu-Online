@@ -15,6 +15,7 @@ import {
   getSavedEmpWorkLogs,
   getSavedFoodCategories,
   getSavedFoodItems,
+  getSavedLanguage,
   getSavedLocation,
   getSavedOrders,
   getSavedPushNotifications,
@@ -34,6 +35,7 @@ import {
   saveEmpWorkLogs,
   saveFoodCategories,
   saveFoodItems,
+  saveLanguage,
   saveLocation,
   saveOrders,
   savePushNotifications,
@@ -75,6 +77,7 @@ function AppCoordinator() {
   const [customersDirectory, setCustomersDirectory] = useState(() => getSavedCustomers());
   const [terms, setTerms] = useState(() => getSavedTerms());
   const [themeMode, setThemeMode] = useState(() => getSavedTheme());
+  const [language, setLanguage] = useState(() => getSavedLanguage());
   const [pushNotifications, setPushNotifications] = useState(() => getSavedPushNotifications());
   const [appFeatures, setAppFeatures] = useState(() => getSavedAppFeatures());
   const [scheduleTick, setScheduleTick] = useState(() => Date.now());
@@ -145,6 +148,23 @@ function AppCoordinator() {
   const handleChangeTheme = (mode) => {
     setThemeMode(mode);
     saveTheme(mode);
+  };
+
+  const handleChangeLanguage = (langCode) => {
+    setLanguage(langCode);
+    saveLanguage(langCode);
+  };
+
+  const handleCustomerDeleteOrder = (orderId) => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return;
+    // Delivered orders stay in Admin Settlements/Accounts while being deleted from customer view
+    const updated =
+      target.status === 'Delivered'
+        ? orders.map((o) => (o.id === orderId ? { ...o, customerHidden: true } : o))
+        : orders.filter((o) => o.id !== orderId);
+    setOrders(updated);
+    saveOrders(updated);
   };
 
   const syncCustomerToDirectory = (custObj) => {
@@ -864,6 +884,8 @@ function AppCoordinator() {
       ...s,
       isOpen: isShopCurrentlyOpen(s, new Date(scheduleTick)),
     }));
+  const customerFoodItems = foodItems.filter((f) => f.approvalStatus !== 'pending');
+  const customerVisibleOrders = orders.filter((o) => !o.customerHidden);
 
   return (
     <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>
@@ -885,9 +907,9 @@ function AppCoordinator() {
       appFeatures={appFeatures}
       shops={customerShops}
       foodCategories={foodCategories}
-      foodItems={foodItems}
+      foodItems={customerFoodItems}
       zones={zones}
-      orders={orders}
+      orders={customerVisibleOrders}
       pushNotifications={pushNotifications}
       supportTickets={supportTickets}
       reviews={reviews}
@@ -899,6 +921,9 @@ function AppCoordinator() {
       deliveryNote={deliveryNote}
       themeMode={themeMode}
       onChangeTheme={handleChangeTheme}
+      language={language}
+      onChangeLanguage={handleChangeLanguage}
+      onCustomerDeleteOrder={handleCustomerDeleteOrder}
       onApplyCoupon={setAppliedCoupon}
       onChangeTip={setTipAmount}
       onChangeWalletApplied={setWalletApplied}

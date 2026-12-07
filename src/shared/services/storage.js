@@ -37,6 +37,7 @@ const KEYS = {
   EMP_WORK_LOGS: 'zu_online_emp_work_logs',
   TERMS: 'zu_online_terms',
   THEME: 'zu_online_theme',
+  LANGUAGE: 'zu_online_language',
   PUSH_NOTIFICATIONS: 'zu_online_push_notifications',
   APP_FEATURES: 'zu_online_app_features',
 };
@@ -116,11 +117,17 @@ export const AVAILABLE_PERMISSIONS = [
   },
   {
     id: 'food',
-    label: 'Food & Offer Banners',
+    label: 'Food Menu & Imports',
     subPermissions: [
-      { id: 'view_menu', label: 'View Menu Items' },
-      { id: 'add_food', label: 'Add / Edit Food Items' },
-      { id: 'manage_banners', label: 'Manage Offer Banners' },
+      { id: 'view_menu', label: 'View Food List' },
+      { id: 'add_food', label: 'Add / Edit / Approve / Import Food' },
+    ],
+  },
+  {
+    id: 'banners',
+    label: 'Banners & Offers',
+    subPermissions: [
+      { id: 'manage_banners', label: 'Home & Category Page Banners' },
     ],
   },
   {
@@ -237,7 +244,7 @@ export const DEFAULT_EMPLOYEES = [
     },
     autoSalaryEnabled: false,
     autoSalaryDay: '1',
-    permissions: ['orders', 'food', 'delivery'],
+    permissions: ['orders', 'food', 'banners', 'delivery'],
     subPermissions: {
       orders: ['view_orders', 'edit_status', 'chat_call'],
       food: ['view_menu', 'manage_banners'],
@@ -607,6 +614,14 @@ export function getSavedTheme() {
 
 export function saveTheme(themeMode) {
   safeWrite(KEYS.THEME, themeMode);
+}
+
+export function getSavedLanguage() {
+  return safeRead(KEYS.LANGUAGE, 'en');
+}
+
+export function saveLanguage(langCode) {
+  safeWrite(KEYS.LANGUAGE, langCode);
 }
 
 export function getSavedPushNotifications() {

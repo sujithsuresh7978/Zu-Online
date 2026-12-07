@@ -74,12 +74,19 @@ export default function ShopWorkspacePage({
   // Shop Products Menu CRUD state
   const [editingProductId, setEditingProductId] = useState(null);
   const [prodName, setProdName] = useState('');
+  const [prodDescription, setProdDescription] = useState('');
   const [prodCatId, setProdCatId] = useState(foodCategories[0]?.id || '');
   const [prodSubCat, setProdSubCat] = useState('');
   const [prodPrice, setProdPrice] = useState('');
+  const [prodOfferType, setProdOfferType] = useState('none');
+  const [prodOfferValue, setProdOfferValue] = useState('');
+  const [prodSignature, setProdSignature] = useState(false);
   const [prodEmoji, setProdEmoji] = useState('🍽️');
   const [prodTwoEuro, setProdTwoEuro] = useState(false);
   const [prodAvailable, setProdAvailable] = useState(true);
+  const [prodAllDay, setProdAllDay] = useState(true);
+  const [prodAvailStart, setProdAvailStart] = useState('09:00');
+  const [prodAvailEnd, setProdAvailEnd] = useState('23:00');
   const [prodImage, setProdImage] = useState('');
   const [prodQuarter, setProdQuarter] = useState('');
   const [prodHalf, setProdHalf] = useState('');
@@ -318,12 +325,19 @@ export default function ShopWorkspacePage({
   const resetProductForm = () => {
     setEditingProductId(null);
     setProdName('');
+    setProdDescription('');
     setProdCatId(foodCategories[0]?.id || '');
     setProdSubCat('');
     setProdPrice('');
+    setProdOfferType('none');
+    setProdOfferValue('');
+    setProdSignature(false);
     setProdEmoji('🍽️');
     setProdTwoEuro(false);
     setProdAvailable(true);
+    setProdAllDay(true);
+    setProdAvailStart('09:00');
+    setProdAvailEnd('23:00');
     setProdImage('');
     setProdQuarter('');
     setProdHalf('');
@@ -333,12 +347,20 @@ export default function ShopWorkspacePage({
   const startEditProduct = (prod) => {
     setEditingProductId(prod.id);
     setProdName(prod.name || '');
+    setProdDescription(prod.description || '');
     setProdCatId(prod.foodCategoryId || foodCategories[0]?.id || '');
     setProdSubCat(prod.subCategory || '');
-    setProdPrice(String(prod.price ?? ''));
+    setProdPrice(String(prod.originalPrice ?? prod.price ?? ''));
+    setProdOfferType(prod.offerType || 'none');
+    setProdOfferValue(prod.offerValue ? String(prod.offerValue) : '');
+    setProdSignature(Boolean(prod.isSignature));
     setProdEmoji(prod.emoji || '🍽️');
     setProdTwoEuro(Boolean(prod.isTwoEuro));
     setProdAvailable(prod.isAvailable !== false);
+    const hasWindow = Boolean(prod.availableStart && prod.availableEnd);
+    setProdAllDay(!hasWindow);
+    setProdAvailStart(prod.availableStart || '09:00');
+    setProdAvailEnd(prod.availableEnd || '23:00');
     setProdImage(prod.image || '');
     const q = prod.variants?.find((v) => v.label.toLowerCase() === 'quarter');
     const h = prod.variants?.find((v) => v.label.toLowerCase() === 'half');
@@ -365,8 +387,16 @@ export default function ShopWorkspacePage({
 
   const handleProductSubmit = (e) => {
     e.preventDefault();
-    const numericPrice = Number(prodPrice || 0);
+    const numericPrice = prodTwoEuro ? 2 : Number(prodPrice || 0);
     if (!prodName.trim() || !Number.isFinite(numericPrice) || numericPrice <= 0) return;
+
+    const ov = Number(prodOfferValue || 0);
+    let finalPrice = numericPrice;
+    if (prodOfferType === 'percentage' && ov > 0) {
+      finalPrice = Math.max(0.1, Number((numericPrice * (1 - Math.min(95, ov) / 100)).toFixed(2)));
+    } else if (prodOfferType === 'amount' && ov > 0) {
+      finalPrice = Math.max(0.1, Number((numericPrice - ov).toFixed(2)));
+    }
 
     const catObj = foodCategories.find((c) => c.id === prodCatId);
     const variants = [];
@@ -376,15 +406,22 @@ export default function ShopWorkspacePage({
 
     const payload = {
       name: prodName.trim(),
+      description: prodDescription.trim(),
       shopId: shop.id,
       restaurant: shop.name,
       foodCategoryId: prodCatId,
       category: catObj?.name || 'Special',
       subCategory: prodSubCat.trim(),
-      price: prodTwoEuro ? 2 : numericPrice,
+      price: finalPrice,
+      originalPrice: prodOfferType !== 'none' && ov > 0 ? numericPrice : undefined,
+      offerType: prodOfferType !== 'none' && ov > 0 ? prodOfferType : 'none',
+      offerValue: prodOfferType !== 'none' && ov > 0 ? ov : 0,
+      isSignature: prodSignature,
       emoji: prodEmoji || '🍽️',
-      isTwoEuro: prodTwoEuro || numericPrice === 2,
+      isTwoEuro: prodTwoEuro || finalPrice === 2,
       isAvailable: prodAvailable,
+      availableStart: prodAllDay ? '' : prodAvailStart,
+      availableEnd: prodAllDay ? '' : prodAvailEnd,
       image: prodImage,
       variants: variants.length > 0 ? variants : undefined,
     };
@@ -781,6 +818,17 @@ export default function ShopWorkspacePage({
                 />
               </div>
 
+              <div>
+                <label className="form-label">Description</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Short description / ingredients..."
+                  value={prodDescription}
+                  onChange={(e) => setProdDescription(e.target.value)}
+                />
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div>
                   <label className="form-label">Food Category</label>
@@ -834,7 +882,43 @@ export default function ShopWorkspacePage({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <label className="form-label">Offer Type</label>
+                  <select
+                    className="form-input"
+                    value={prodOfferType}
+                    onChange={(e) => setProdOfferType(e.target.value)}
+                  >
+                    <option value="none">No Offer</option>
+                    <option value="percentage">Percentage (% OFF)</option>
+                    <option value="amount">Amount (€ OFF)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Offer Value</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    className="form-input"
+                    placeholder={prodOfferType === 'percentage' ? '% off' : '€ off'}
+                    value={prodOfferValue}
+                    onChange={(e) => setProdOfferValue(e.target.value)}
+                    disabled={prodOfferType === 'none'}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                <label className="perm-check" style={{ fontWeight: 700, color: prodSignature ? '#b45309' : undefined }}>
+                  <input
+                    type="checkbox"
+                    checked={prodSignature}
+                    onChange={(e) => setProdSignature(e.target.checked)}
+                  />
+                  ★ Signature Product (Top of Menu)
+                </label>
                 <label className="perm-check">
                   <input
                     type="checkbox"
@@ -851,7 +935,38 @@ export default function ShopWorkspacePage({
                   />
                   Available In Stock
                 </label>
+                <label className="perm-check">
+                  <input
+                    type="checkbox"
+                    checked={prodAllDay}
+                    onChange={(e) => setProdAllDay(e.target.checked)}
+                  />
+                  Available All Day
+                </label>
               </div>
+
+              {!prodAllDay && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div>
+                    <label className="form-label">Available From</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      value={prodAvailStart}
+                      onChange={(e) => setProdAvailStart(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Available To</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      value={prodAvailEnd}
+                      onChange={(e) => setProdAvailEnd(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="otp-demo-box" style={{ marginBottom: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>

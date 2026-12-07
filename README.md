@@ -1,4 +1,4 @@
-# zu online — Multi-Service Super App & RBAC Super Admin Portal (`v2.3.0`)
+# zu online — Multi-Service Super App & RBAC Super Admin Portal (`v2.4.0`)
 
 A modern, Zomato/Flipkart-proportioned responsive **Sky-Blue** React + Vite multi-service delivery & lifestyle super app featuring:
 1. **Customer Web & PWA Application (`/`)** — fast food discovery, smart time-sorted categories, cart, coupons, wallet, live order tracking, and Dark/Light/System theme support.
@@ -41,10 +41,10 @@ Zu-Online/
     ├── main.jsx
     ├── customer-website/        # Layer 1: Customer Web Application (/)
     │   ├── components/          # SplashScreen, OtpAuth, LocationGate, Header, BannerCarousel, MobileBottomNav
-    │   ├── pages/               # HomePage, FoodPage, ShopDetailPage, CartPage, CheckoutPage, ProfilePage, ZuFreshPage, GamesPage
+    │   ├── pages/               # HomePage, FoodPage, CategoryProductsPage, ShopDetailPage, CartPage, CheckoutPage, ProfilePage, ZuFreshPage, GamesPage
     │   └── CustomerApp.jsx
     ├── admin-panel/             # Layer 2: Super Admin Portal (/superadmin) & Staff Links (/staff/<slug>)
-    │   ├── components/          # OrdersSection, CodSettlementSection, CategoryManagerSection, RestaurantsSection, ShopWorkspacePage, DeliveryBoysSection, EmployeesSection, StaffProfileModal, CustomerProfileModal
+    │   ├── components/          # OrdersSection, CodSettlementSection, CategoryManagerSection, RestaurantsSection, ShopWorkspacePage, FoodManagerSection, BannersManagerSection, DeliveryBoysSection, EmployeesSection, StaffProfileModal, CustomerProfileModal
     │   ├── pages/               # StaffPortalPage
     │   └── AdminApp.jsx
     └── shared/                  # Layer 3: Shared Data, Business Services & Design System

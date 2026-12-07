@@ -4,6 +4,23 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.4.0] — 2026-12-07
+### Dedicated Category Products Page, Customer Order Delete, Multi-Language Support, Separate Food & Banners Modules & Zone-Wise Push Schedules
+- **Separate Category Products Page (`/food/category/:catId`, `CategoryProductsPage.jsx`, `FoodPage.jsx`, `CustomerApp.jsx`):**
+  - Clicking a food category on `/food` now navigates to a dedicated `/food/category/:catId` page instead of listing items inline on `/food`, displaying Category Page Banners, subcategory filters, and full shop-menu product rows (Signature badges, `%`/`€` offer badges, description, availability time slot, and matching shops).
+- **Customer Delete Option on Booked Order Popup (`BottomOrderTracker.jsx`, `App.jsx`):**
+  - Added a Delete button with confirmation modal on the live bottom order popup bar; already-delivered orders remain safely locked in Admin Settlements (`customerHidden: true`) while non-delivered orders are cleanly removed.
+- **Multi-Language Support in Profile (`i18n.js`, `ProfilePage.jsx`, `storage.js`):**
+  - Added searchable `Language (All Languages)` selector in Customer Profile Preferences covering 18 languages (`English`, `Malayalam`, `Hindi`, `Tamil`, `Telugu`, `Kannada`, `Arabic`, `Maltese`, `Italian`, `Spanish`, `French`, `German`, `Portuguese`, `Chinese`, `Japanese`, `Korean`, `Russian`, `Turkish`).
+- **Separate `Food` & `Banners` Modules (`FoodManagerSection.jsx`, `BannersManagerSection.jsx`, `StaffPortalPage.jsx`, `ShopWorkspacePage.jsx`):**
+  - **Food Sidebar Module (5 sub-pages):** `List`, `New Request` (approve/reject queue), `Add New`, `Import` (CSV/JSON bulk upload + sample template), and `Export` (CSV/JSON download).
+  - **Rich `Add New` Food Form:** Food Name, Select Shop, Description, Offer Type (`None` / `Percentage %` / `Amount €`), 500×500 Image, **Signature Product** checkbox (pinned cleanly at the **TOP** of shop menus in `ShopDetailPage.jsx`), clickable overview of all existing Categories + Subcategories, Price + Portion variants, and Product Available Time (`All Day` or custom `Start–End`).
+  - **Banners Sidebar Module (2 sub-pages):** `Home Page Banner` and `Category Page Banner` with delete confirmation popup.
+- **Zone-Wise Push Notifications with Monday–Sunday Time Scheduling (`StaffPortalPage.jsx`):**
+  - Added Target Zone selection (`All Zones` or any zone) plus a per-day Monday–Sunday enable & Start/End time schedule table on Push Notifications.
+
+---
+
 ## [v2.3.0] — 2026-12-07
 ### Expandable Orders (9 Sub-Pages) & Vendor (4 Sub-Pages) Navigation, Full-Page Order/Invoice Views & Dual Shop Images
 - **Orders Sidebar Sub-Pages (`StaffPortalPage.jsx`, `OrdersSection.jsx`, `App.jsx`):**

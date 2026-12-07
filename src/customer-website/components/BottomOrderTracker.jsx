@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronUp, Trash2, X, AlertTriangle } from 'lucide-react';
 
 const TRACK_STEPS = [
   { id: 'preparing', label: 'Preparing', pct: 8 },
@@ -93,10 +93,12 @@ export default function BottomOrderTracker({
   orders = [],
   pushNotifications = [],
   hasBottomCart = false,
+  onDeleteOrder,
 }) {
   const [minimized, setMinimized] = useState(false);
   const [dismissedKey, setDismissedKey] = useState('');
   const [liveToast, setLiveToast] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const lastSeenSigRef = useRef('');
 
   const trackedOrder = useMemo(() => {
@@ -110,8 +112,13 @@ export default function BottomOrderTracker({
       );
     };
 
-    const userOrders = orders.filter((o) => o.status !== 'Cancelled' && customerMatches(o));
-    const pool = userOrders.length > 0 ? userOrders : orders.filter((o) => o.status !== 'Cancelled');
+    const userOrders = orders.filter(
+      (o) => !o.customerHidden && o.status !== 'Cancelled' && o.status !== 'Rejected' && customerMatches(o)
+    );
+    const pool =
+      userOrders.length > 0
+        ? userOrders
+        : orders.filter((o) => !o.customerHidden && o.status !== 'Cancelled' && o.status !== 'Rejected');
     if (pool.length === 0) return null;
 
     // Prioritize an active (in-progress) order; otherwise show most recent Delivered order
@@ -207,6 +214,18 @@ export default function BottomOrderTracker({
               >
                 Details
               </Link>
+              {onDeleteOrder && (
+                <button
+                  type="button"
+                  className="bot-tracker-icon-btn"
+                  style={{ borderColor: '#fecaca', background: '#fef2f2', color: '#dc2626' }}
+                  onClick={() => setConfirmDelete(true)}
+                  title="Delete / Cancel Order"
+                  aria-label="Delete booked order"
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
               <button
                 type="button"
                 className="bot-tracker-icon-btn"
@@ -266,6 +285,36 @@ export default function BottomOrderTracker({
           )}
         </div>
       </div>
+
+      {confirmDelete && (
+        <div className="modal-backdrop" onClick={() => setConfirmDelete(false)} style={{ zIndex: 110 }}>
+          <div className="auth-card" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+              <AlertTriangle size={22} color="#dc2626" />
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Delete Booked Order?</h3>
+            </div>
+            <p className="section-subtitle" style={{ marginBottom: 16 }}>
+              Are you sure you want to delete order <b>{trackedOrder.id}</b> ({trackedOrder.shopName}) from your live popup?
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmDelete(false)}>
+                Keep Order
+              </button>
+              <button
+                type="button"
+                className="danger-btn"
+                style={{ padding: '10px 14px', fontSize: 13, fontWeight: 800 }}
+                onClick={() => {
+                  onDeleteOrder(trackedOrder.id);
+                  setConfirmDelete(false);
+                }}
+              >
+                Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

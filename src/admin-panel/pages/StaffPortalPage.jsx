@@ -27,9 +27,10 @@ import {
   RefreshCw,
   Layers,
   Bot,
+  Image,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms } from '../../shared/services/storage';
-import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import { WEEK_DAYS, createDefaultWeeklySchedule } from '../../shared/services/timeSort';
 import OrdersSection from '../components/OrdersSection';
 import CodSettlementSection from '../components/CodSettlementSection';
 import RestaurantsSection from '../components/RestaurantsSection';
@@ -37,6 +38,8 @@ import DeliveryBoysSection from '../components/DeliveryBoysSection';
 import EmployeesSection from '../components/EmployeesSection';
 import CustomerProfileModal from '../components/CustomerProfileModal';
 import CategoryManagerSection from '../components/CategoryManagerSection';
+import FoodManagerSection, { FOOD_SUB_PAGES } from '../components/FoodManagerSection';
+import BannersManagerSection, { BANNER_SUB_PAGES } from '../components/BannersManagerSection';
 
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -47,7 +50,8 @@ const ADMIN_NAV = [
   { id: 'delivery', label: 'Delivery Boy', icon: Bike },
   { id: 'category', label: 'Category', icon: Layers },
   { id: 'restaurant', label: 'Vendor', icon: Store },
-  { id: 'food', label: 'Food & Banners', icon: UtensilsCrossed },
+  { id: 'food', label: 'Food', icon: UtensilsCrossed },
+  { id: 'banners', label: 'Banners', icon: Image },
   { id: 'features', label: 'Features & AI', icon: Bot },
   { id: 'zone', label: 'Zone', icon: MapIcon },
   { id: 'accounts', label: 'Settlements', icon: Wallet },
@@ -163,35 +167,20 @@ export default function StaffPortalPage({
   const [subTab, setSubTab] = useState('default');
   const [orderSubPage, setOrderSubPage] = useState('all');
   const [vendorSubPage, setVendorSubPage] = useState('default');
+  const [foodSubPage, setFoodSubPage] = useState('list');
+  const [bannerSubPage, setBannerSubPage] = useState('home_banner');
   const [selectedVertical, setSelectedVertical] = useState('food');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
 
-  // Push Notification Form
+  // Push Notification Form (Zone-wise + Monday-Sunday Schedule)
   const [pushTarget, setPushTarget] = useState('All Customers');
+  const [pushZone, setPushZone] = useState('All Zones');
   const [pushTitle, setPushTitle] = useState('');
   const [pushBody, setPushBody] = useState('');
-
-  // Food & Banner Forms
-  const [tag, setTag] = useState('Company Offer');
-  const [offerSource, setOfferSource] = useState('Company Offer');
-  const [title, setTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('');
-  const [placement, setPlacement] = useState('home');
-  const [imageUrl, setImageUrl] = useState('');
-
-  const [foodName, setFoodName] = useState('');
-  const [foodShopId, setFoodShopId] = useState(shops[0]?.id || '');
-  const [foodCatId, setFoodCatId] = useState(foodCategories[0]?.id || '');
-  const [foodSubCat, setFoodSubCat] = useState('');
-  const [foodPrice, setFoodPrice] = useState('');
-  const [foodEmoji, setFoodEmoji] = useState('🍽️');
-  const [foodTwoEuro, setFoodTwoEuro] = useState(false);
-  const [foodImage500, setFoodImage500] = useState('');
-  const [croppingFood, setCroppingFood] = useState(false);
-  const [enablePortions, setEnablePortions] = useState(false);
-  const [quarterPrice, setQuarterPrice] = useState('');
-  const [halfPrice, setHalfPrice] = useState('');
-  const [fullPrice, setFullPrice] = useState('');
+  const [pushEnableSchedule, setPushEnableSchedule] = useState(true);
+  const [pushSchedule, setPushSchedule] = useState(() =>
+    createDefaultWeeklySchedule('09:00', '22:00')
+  );
 
   // Terms Form
   const [termCatId, setTermCatId] = useState('general');
@@ -208,11 +197,15 @@ export default function StaffPortalPage({
     ? employees.find((e) => e.id === staffSession.id) || staffSession
     : null;
 
-  const perms = currentEmployee
+  const rawPerms = currentEmployee
     ? currentEmployee.isSuperAdmin
       ? AVAILABLE_PERMISSIONS.map((p) => p.id)
       : currentEmployee.permissions || []
     : [];
+  const perms =
+    rawPerms.includes('food') && !rawPerms.includes('banners')
+      ? [...rawPerms, 'banners']
+      : rawPerms;
 
   useEffect(() => {
     if (currentEmployee && perms.length > 0) {
@@ -249,21 +242,6 @@ export default function StaffPortalPage({
     setVerifyInput('');
   };
 
-  const handleImageFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const cropped = await cropImageTo500x500(file);
-      setImageUrl(cropped);
-    } catch {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') setImageUrl(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   if (!currentEmployee) {
     return (
       <div className="split-login-shell">
@@ -280,7 +258,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.3.0</div>
+          <div className="split-version-tag">Software Version : v2.4.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -564,6 +542,8 @@ export default function StaffPortalPage({
             const Icon = item.icon;
             const isOrdersParent = item.id === 'orders';
             const isVendorParent = item.id === 'restaurant';
+            const isFoodParent = item.id === 'food';
+            const isBannersParent = item.id === 'banners';
 
             return (
               <div key={item.id}>
@@ -573,7 +553,7 @@ export default function StaffPortalPage({
                   onClick={() => {
                     setActiveTab(item.id);
                     setSubTab('default');
-                    if (isOrdersParent || isVendorParent) {
+                    if (isOrdersParent || isVendorParent || isFoodParent || isBannersParent) {
                       setSidebarExpanded(true);
                     }
                   }}
@@ -607,6 +587,47 @@ export default function StaffPortalPage({
                         type="button"
                         className={`sb-subnav-item ${vendorSubPage === sub.id ? 'active' : ''}`}
                         onClick={() => setVendorSubPage(sub.id)}
+                      >
+                        <span>{sub.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {sidebarExpanded && isFoodParent && activeTab === 'food' && (
+                  <div className="sb-subnav-list">
+                    {FOOD_SUB_PAGES.map((sub) => {
+                      const badgeCount =
+                        sub.id === 'list'
+                          ? scopedFoodItems.filter((f) => f.approvalStatus !== 'pending').length
+                          : sub.id === 'new_request'
+                          ? scopedFoodItems.filter((f) => f.approvalStatus === 'pending').length
+                          : null;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          className={`sb-subnav-item ${foodSubPage === sub.id ? 'active' : ''}`}
+                          onClick={() => setFoodSubPage(sub.id)}
+                        >
+                          <span>{sub.label}</span>
+                          {badgeCount !== null && (
+                            <span className="sb-subnav-count">{badgeCount}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {sidebarExpanded && isBannersParent && activeTab === 'banners' && (
+                  <div className="sb-subnav-list">
+                    {BANNER_SUB_PAGES.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`sb-subnav-item ${bannerSubPage === sub.id ? 'active' : ''}`}
+                        onClick={() => setBannerSubPage(sub.id)}
                       >
                         <span>{sub.label}</span>
                       </button>
@@ -751,13 +772,13 @@ export default function StaffPortalPage({
             );
           })()}
 
-          {/* 5. PUSH NOTIFICATION */}
+          {/* 5. PUSH NOTIFICATION (Zone-Wise + Mon-Sun Schedule) */}
           {activeTab === 'push' && (
             <div>
-              <h1 className="sb-page-heading">Push Notification</h1>
+              <h1 className="sb-page-heading">Zone-Wise Push Notifications & Weekly Schedule</h1>
               <div className="admin-grid" style={{ marginTop: 0 }}>
                 <div className="panel-card">
-                  <h3 style={{ marginBottom: 12 }}>Send Notification</h3>
+                  <h3 style={{ marginBottom: 12 }}>Send Zone Push Notification</h3>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -765,8 +786,11 @@ export default function StaffPortalPage({
                       onSendPushNotification({
                         id: `PUSH-${Date.now()}`,
                         target: pushTarget,
+                        targetZone: pushZone,
                         title: pushTitle.trim(),
                         body: pushBody.trim(),
+                        scheduleEnabled: pushEnableSchedule,
+                        schedule: pushEnableSchedule ? pushSchedule : null,
                         sentBy: currentEmployee.name,
                         sentAt: new Date().toISOString(),
                       });
@@ -774,22 +798,126 @@ export default function StaffPortalPage({
                       setPushBody('');
                     }}
                   >
-                    <div className="form-group">
-                      <label className="form-label">Target Audience</label>
-                      <select className="form-input" value={pushTarget} onChange={(e) => setPushTarget(e.target.value)}>
-                        <option value="All Customers">All Customers</option>
-                        <option value="All Delivery Boys">All Delivery Boys</option>
-                        <option value="All Vendors">All Vendors / Restaurants</option>
-                      </select>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div className="form-group">
+                        <label className="form-label">Target Audience</label>
+                        <select className="form-input" value={pushTarget} onChange={(e) => setPushTarget(e.target.value)}>
+                          <option value="All Customers">All Customers</option>
+                          <option value="All Delivery Boys">All Delivery Boys</option>
+                          <option value="All Vendors">All Vendors / Restaurants</option>
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Target Zone</label>
+                        <select className="form-input" value={pushZone} onChange={(e) => setPushZone(e.target.value)}>
+                          <option value="All Zones">All Zones (Country-Wide)</option>
+                          {zones.map((z) => (
+                            <option key={z.id} value={z.name}>
+                              {z.name} Zone
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
+
                     <div className="form-group">
                       <label className="form-label">Title *</label>
-                      <input type="text" className="form-input" placeholder="e.g. Flash 50% OFF Today!" value={pushTitle} onChange={(e) => setPushTitle(e.target.value)} required />
+                      <input type="text" className="form-input" placeholder="e.g. Flash 50% OFF in Sliema!" value={pushTitle} onChange={(e) => setPushTitle(e.target.value)} required />
                     </div>
                     <div className="form-group">
                       <label className="form-label">Message *</label>
                       <textarea rows={3} className="form-input" placeholder="Write push alert message..." value={pushBody} onChange={(e) => setPushBody(e.target.value)} required />
                     </div>
+
+                    <div className="otp-demo-box" style={{ marginBottom: 14 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: pushEnableSchedule ? 10 : 0 }}>
+                        <b style={{ fontSize: 13 }}>Monday to Sunday Push Time Schedule</b>
+                        <label className="perm-check">
+                          <input
+                            type="checkbox"
+                            checked={pushEnableSchedule}
+                            onChange={(e) => setPushEnableSchedule(e.target.checked)}
+                          />
+                          Enable Weekly Schedule
+                        </label>
+                      </div>
+
+                      {pushEnableSchedule && (
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          {WEEK_DAYS.map((day) => {
+                            const cfg = pushSchedule[day.key] || {
+                              enabled: true,
+                              slots: [{ open: '09:00', close: '22:00' }],
+                            };
+                            const slot = cfg.slots?.[0] || { open: '09:00', close: '22:00' };
+                            return (
+                              <div
+                                key={day.key}
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: '110px 70px 1fr 1fr',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                  fontSize: 12,
+                                }}
+                              >
+                                <b>{day.label}</b>
+                                <label className="perm-check" style={{ fontSize: 12 }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(cfg.enabled)}
+                                    onChange={(e) =>
+                                      setPushSchedule((prev) => ({
+                                        ...prev,
+                                        [day.key]: {
+                                          ...cfg,
+                                          enabled: e.target.checked,
+                                          slots: cfg.slots?.length ? cfg.slots : [{ open: '09:00', close: '22:00' }],
+                                        },
+                                      }))
+                                    }
+                                  />
+                                  {cfg.enabled ? 'On' : 'Off'}
+                                </label>
+                                <input
+                                  type="time"
+                                  className="form-input"
+                                  style={{ padding: '4px 6px', fontSize: 12 }}
+                                  disabled={!cfg.enabled}
+                                  value={slot.open}
+                                  onChange={(e) =>
+                                    setPushSchedule((prev) => ({
+                                      ...prev,
+                                      [day.key]: {
+                                        ...cfg,
+                                        slots: [{ ...slot, open: e.target.value }],
+                                      },
+                                    }))
+                                  }
+                                />
+                                <input
+                                  type="time"
+                                  className="form-input"
+                                  style={{ padding: '4px 6px', fontSize: 12 }}
+                                  disabled={!cfg.enabled}
+                                  value={slot.close}
+                                  onChange={(e) =>
+                                    setPushSchedule((prev) => ({
+                                      ...prev,
+                                      [day.key]: {
+                                        ...cfg,
+                                        slots: [{ ...slot, close: e.target.value }],
+                                      },
+                                    }))
+                                  }
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
                     <button type="submit" className="btn-primary">
                       <Send size={15} /> Send Push Notification
                     </button>
@@ -804,9 +932,22 @@ export default function StaffPortalPage({
                     pushNotifications.map((n) => (
                       <div key={n.id} className="banner-list-item">
                         <div>
-                          <b>{n.title}</b> <span className="perm-badge">{n.target}</span>
-                          <div style={{ fontSize: 13 }}>{n.body}</div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                          <b>{n.title}</b>{' '}
+                          <span className="perm-badge">{n.target}</span>{' '}
+                          <span className="status-badge open">{n.targetZone || 'All Zones'}</span>
+                          <div style={{ fontSize: 13, marginTop: 4 }}>{n.body}</div>
+                          {n.scheduleEnabled && n.schedule && (
+                            <div style={{ fontSize: 11, color: '#0369a1', marginTop: 4 }}>
+                              Scheduled Days:{' '}
+                              {WEEK_DAYS.filter((d) => n.schedule[d.key]?.enabled)
+                                .map((d) => {
+                                  const sl = n.schedule[d.key]?.slots?.[0];
+                                  return `${d.short} (${sl?.open || '09:00'}–${sl?.close || '22:00'})`;
+                                })
+                                .join(' • ') || 'None'}
+                            </div>
+                          )}
+                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
                             Sent by {n.sentBy} • {new Date(n.sentAt).toLocaleString()}
                           </div>
                         </div>
@@ -871,352 +1012,33 @@ export default function StaffPortalPage({
             />
           )}
 
-          {/* 8. FOOD & BANNERS */}
-          {activeTab === 'food' && (() => {
-            const canViewMenu = foodSubPerms.includes('view_menu');
-            const canAddFood = foodSubPerms.includes('add_food');
-            const canBanners = foodSubPerms.includes('manage_banners');
-            const foodTabs = [
-              canViewMenu && { id: 'default', label: `Menu Items (${scopedFoodItems.length})` },
-              canAddFood && { id: 'add_food', label: 'Add Food Item' },
-              canBanners && { id: 'banners', label: `Banners & Offers (${banners.length})` },
-            ].filter(Boolean);
-            const effectiveSub = foodTabs.some((t) => t.id === subTab) ? subTab : foodTabs[0]?.id || 'default';
+          {/* 8A. SEPARATE FOOD MODULE (List, New Request, Add New, Import, Export) */}
+          {activeTab === 'food' && (
+            <FoodManagerSection
+              activeSubPage={foodSubPage}
+              onChangeSubPage={setFoodSubPage}
+              foodItems={scopedFoodItems}
+              shops={scopedShops}
+              foodCategories={foodCategories}
+              canAddFood={foodSubPerms.includes('add_food')}
+              onAddFoodItem={onAddFoodItem}
+              onUpdateFoodItem={onUpdateFoodItem}
+              onDeleteFoodItem={onDeleteFoodItem}
+              onUpdateFoodImage={onUpdateFoodImage}
+              onToggleFoodAvailable={onToggleFoodAvailable}
+            />
+          )}
 
-            return (
-            <div>
-              <h1 className="sb-page-heading">Food Menu & Offer Banners</h1>
-              <div className="subtab-bar">
-                {foodTabs.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className={`nav-btn ${effectiveSub === st.id ? 'active' : ''}`}
-                    onClick={() => setSubTab(st.id)}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-
-              {effectiveSub === 'default' && canViewMenu && (
-                <div className="panel-card">
-                  {scopedFoodItems.map((item) => (
-                    <div key={item.id} className="banner-list-item">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        {item.image ? (
-                          <img src={item.image} alt={item.name} className="banner-preview-thumb" style={{ width: 52, height: 52 }} />
-                        ) : (
-                          <span style={{ fontSize: 28 }}>{item.emoji}</span>
-                        )}
-                        <div>
-                          <b>{item.name}</b> — €{Number(item.price).toFixed(2)}
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {item.restaurant} {item.isTwoEuro ? '• €2 Deal' : ''}
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        {onToggleFoodAvailable && (
-                          <button
-                            type="button"
-                            className={item.isAvailable === false ? 'danger-btn' : 'nav-btn active'}
-                            style={{ padding: '5px 10px', fontSize: 12 }}
-                            onClick={() => onToggleFoodAvailable(item.id)}
-                          >
-                            {item.isAvailable === false ? 'Out of Stock' : 'Available'}
-                          </button>
-                        )}
-                        {canAddFood && (
-                          <label className="nav-btn" style={{ padding: '5px 10px', fontSize: 12 }}>
-                            Upload 500×500
-                            <input
-                              type="file"
-                              accept="image/*"
-                              style={{ display: 'none' }}
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                const cropped = await cropImageTo500x500(file);
-                                onUpdateFoodImage(item.id, cropped);
-                              }}
-                            />
-                          </label>
-                        )}
-                        <span className="status-badge open">{item.category}</span>
-                        {onToggleFoodAvailable && (
-                          <button
-                            type="button"
-                            className="nav-btn"
-                            style={{ padding: '4px 8px', fontSize: 11 }}
-                            onClick={() => onToggleFoodAvailable(item.id)}
-                          >
-                            {item.isAvailable === false ? 'Enable Stock' : 'In Stock'}
-                          </button>
-                        )}
-                        {onDeleteFoodItem && canAddFood && (
-                          <button
-                            type="button"
-                            className="danger-btn"
-                            style={{ padding: '4px 8px', fontSize: 11 }}
-                            onClick={() => {
-                              if (window.confirm(`Delete ${item.name}?`)) onDeleteFoodItem(item.id);
-                            }}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {effectiveSub === 'add_food' && canAddFood && (
-                <div className="panel-card" style={{ maxWidth: 540 }}>
-                  <h3 style={{ marginBottom: 12 }}>Add Food Item (Auto 500×500 Image Crop)</h3>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!foodName.trim() || (!foodPrice && !enablePortions)) return;
-                      const shop = scopedShops.find((s) => s.id === foodShopId) || scopedShops[0] || shops[0];
-                      const chosenCat = foodCategories.find((c) => c.id === foodCatId);
-
-                      const variantsList = enablePortions
-                        ? [
-                            quarterPrice ? { label: 'Quarter', price: Number(quarterPrice) } : null,
-                            halfPrice ? { label: 'Half', price: Number(halfPrice) } : null,
-                            fullPrice ? { label: 'Full', price: Number(fullPrice) } : null,
-                          ].filter(Boolean)
-                        : [];
-
-                      const basePrice = Number(
-                        foodPrice || variantsList[0]?.price || 5
-                      );
-
-                      onAddFoodItem({
-                        id: `f-${Date.now()}`,
-                        shopId: shop.id,
-                        foodCategoryId: chosenCat?.id || '',
-                        subCategory: foodSubCat.trim() || chosenCat?.subCategories?.[0] || '',
-                        name: foodName.trim(),
-                        restaurant: shop.name,
-                        category: foodTwoEuro ? '€2 Foods' : chosenCat?.name || 'Specials',
-                        price: basePrice,
-                        originalPrice: basePrice + 1.5,
-                        ...(variantsList.length > 0 ? { variants: variantsList } : {}),
-                        isAvailable: true,
-                        isTopOffer: true,
-                        isTwoEuro: foodTwoEuro || basePrice <= 2,
-                        rating: 4.8,
-                        time: shop.time,
-                        emoji: foodEmoji || '🍽️',
-                        image: foodImage500,
-                      });
-                      setFoodName('');
-                      setFoodSubCat('');
-                      setFoodPrice('');
-                      setFoodImage500('');
-                      setEnablePortions(false);
-                      setQuarterPrice('');
-                      setHalfPrice('');
-                      setFullPrice('');
-                      setSubTab('default');
-                    }}
-                  >
-                    <div className="form-group">
-                      <label className="form-label">Food Photo (Automatically cropped to 500×500 px)</label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setCroppingFood(true);
-                          try {
-                            const cropped = await cropImageTo500x500(file);
-                            setFoodImage500(cropped);
-                          } finally {
-                            setCroppingFood(false);
-                          }
-                        }}
-                        style={{ fontSize: 13 }}
-                      />
-                      {croppingFood && <div style={{ fontSize: 12, color: '#0284c7', marginTop: 6 }}>Cropping to 500×500...</div>}
-                      {foodImage500 && (
-                        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <img src={foodImage500} alt="500x500 preview" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover', border: '2px solid #0ea5e9' }} />
-                          <span className="status-badge open">Cropped 500×500 px ✓</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Shop</label>
-                      <select
-                        className="form-input"
-                        value={scopedShops.some((s) => s.id === foodShopId) ? foodShopId : scopedShops[0]?.id || ''}
-                        onChange={(e) => setFoodShopId(e.target.value)}
-                      >
-                        {scopedShops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <div className="form-group">
-                        <label className="form-label">Food Category</label>
-                        <select className="form-input" value={foodCatId} onChange={(e) => setFoodCatId(e.target.value)}>
-                          {foodCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Subcategory</label>
-                        <input
-                          type="text"
-                          list="admin-subcat-list"
-                          className="form-input"
-                          placeholder="e.g. Chicken Dum Biryani"
-                          value={foodSubCat}
-                          onChange={(e) => setFoodSubCat(e.target.value)}
-                        />
-                        <datalist id="admin-subcat-list">
-                          {(foodCategories.find((c) => c.id === foodCatId)?.subCategories || []).map((sc) => (
-                            <option key={sc} value={sc} />
-                          ))}
-                        </datalist>
-                      </div>
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Food Name *</label>
-                      <input type="text" className="form-input" value={foodName} onChange={(e) => setFoodName(e.target.value)} required />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
-                      <div className="form-group">
-                        <label className="form-label">Base Price (€) *</label>
-                        <input type="number" step="0.5" min="1" className="form-input" value={foodPrice} onChange={(e) => setFoodPrice(e.target.value)} required={!enablePortions} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Emoji</label>
-                        <input type="text" className="form-input" value={foodEmoji} onChange={(e) => setFoodEmoji(e.target.value)} />
-                      </div>
-                    </div>
-
-                    <div className="otp-demo-box" style={{ marginBottom: 12 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={enablePortions}
-                          onChange={(e) => setEnablePortions(e.target.checked)}
-                        />
-                        Enable Portion Sizes (Quarter / Half / Full — e.g. Alfaham / Mandhi)
-                      </label>
-                      {enablePortions && (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
-                          <div>
-                            <label className="form-label">Quarter (€)</label>
-                            <input type="number" step="0.5" min="1" className="form-input" placeholder="7.5" value={quarterPrice} onChange={(e) => setQuarterPrice(e.target.value)} />
-                          </div>
-                          <div>
-                            <label className="form-label">Half (€)</label>
-                            <input type="number" step="0.5" min="1" className="form-input" placeholder="12.0" value={halfPrice} onChange={(e) => setHalfPrice(e.target.value)} />
-                          </div>
-                          <div>
-                            <label className="form-label">Full (€)</label>
-                            <input type="number" step="0.5" min="1" className="form-input" placeholder="22.0" value={fullPrice} onChange={(e) => setFullPrice(e.target.value)} />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <label className="perm-check" style={{ marginBottom: 14 }}>
-                      <input type="checkbox" checked={foodTwoEuro} onChange={(e) => setFoodTwoEuro(e.target.checked)} />
-                      Show in €2 Foods & Top Offers
-                    </label>
-                    <button type="submit" className="btn-primary">Add Food Item</button>
-                  </form>
-                </div>
-              )}
-
-              {effectiveSub === 'banners' && canBanners && (
-                <div className="admin-grid" style={{ marginTop: 0 }}>
-                  <div className="panel-card">
-                    <h3 style={{ marginBottom: 12 }}>Publish Shop / Company Offer Banner</h3>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!title.trim()) return;
-                        onAddBanner({
-                          id: `banner-${Date.now()}`,
-                          tag: tag.trim() || 'Offer',
-                          offerSource,
-                          title: title.trim(),
-                          subtitle: subtitle.trim(),
-                          placement,
-                          imageUrl: imageUrl.trim(),
-                        });
-                        setTitle('');
-                        setSubtitle('');
-                        setImageUrl('');
-                      }}
-                    >
-                      <div className="form-group">
-                        <label className="form-label">Offer Type</label>
-                        <select className="form-input" value={offerSource} onChange={(e) => setOfferSource(e.target.value)}>
-                          <option value="Company Offer">Company Offer</option>
-                          <option value="Shop Offer">Shop Offer</option>
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Tag</label>
-                        <input type="text" className="form-input" value={tag} onChange={(e) => setTag(e.target.value)} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Banner Title *</label>
-                        <input type="text" className="form-input" value={title} onChange={(e) => setTitle(e.target.value)} required />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Subtitle</label>
-                        <input type="text" className="form-input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Placement</label>
-                        <select className="form-input" value={placement} onChange={(e) => setPlacement(e.target.value)}>
-                          <option value="food-top">Food Page — Top Carousel</option>
-                          <option value="food-mid">Food Page — Mid-Feed Banner</option>
-                          <option value="home">Home (Categories) Only</option>
-                          <option value="all">All Pages</option>
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Image URL or Upload</label>
-                        <input type="url" className="form-input" placeholder="https://..." value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} style={{ marginBottom: 8 }} />
-                        <input type="file" accept="image/*" onChange={handleImageFile} style={{ fontSize: 13 }} />
-                      </div>
-                      <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-                        <PlusCircle size={16} /> Publish Banner
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="panel-card">
-                    <h3 style={{ marginBottom: 12 }}>Active Banners</h3>
-                    {banners.map((b) => (
-                      <div key={b.id} className="banner-list-item">
-                        <div>
-                          <b>{b.title}</b>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {b.offerSource || b.tag} • Placement: <b>{b.placement}</b>
-                          </div>
-                        </div>
-                        <button type="button" className="danger-btn" onClick={() => onDeleteBanner(b.id)}>
-                          <Trash2 size={13} /> Delete
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            );
-          })()}
+          {/* 8B. SEPARATE BANNERS MODULE (Home Page Banner, Category Page Banner) */}
+          {activeTab === 'banners' && (
+            <BannersManagerSection
+              activeSubPage={bannerSubPage}
+              onChangeSubPage={setBannerSubPage}
+              banners={banners}
+              onAddBanner={onAddBanner}
+              onDeleteBanner={onDeleteBanner}
+            />
+          )}
 
           {/* 8B. APP FEATURES & SUPER ZU AI CONTROLS */}
           {activeTab === 'features' && (

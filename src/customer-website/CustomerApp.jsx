@@ -11,6 +11,7 @@ import HomePage from './pages/HomePage';
 import FoodPage from './pages/FoodPage';
 
 const ShopDetailPage = lazy(() => import('./pages/ShopDetailPage'));
+const CategoryProductsPage = lazy(() => import('./pages/CategoryProductsPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
@@ -50,6 +51,9 @@ export default function CustomerApp({
   deliveryNote,
   themeMode,
   onChangeTheme,
+  language = 'en',
+  onChangeLanguage,
+  onCustomerDeleteOrder,
   onApplyCoupon,
   onChangeTip,
   onChangeWalletApplied,
@@ -168,12 +172,31 @@ export default function CustomerApp({
               shops={shops}
               foodCategories={foodCategories}
               foodItems={foodItems}
+              banners={banners}
               cart={cart}
               cartCount={totalCartCount}
               onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
               onDeleteCartItem={onDeleteCartItem}
               onClearCart={onClearCart}
+              language={language}
+            />
+          }
+        />
+        <Route
+          path="/food/category/:catId"
+          element={
+            <CategoryProductsPage
+              shops={shops}
+              foodCategories={foodCategories}
+              foodItems={foodItems}
+              banners={banners}
+              cart={cart}
+              onAddToCart={handleRequestAdd}
+              onRemoveFromCart={onRemoveFromCart}
+              onDeleteCartItem={onDeleteCartItem}
+              onClearCart={onClearCart}
+              language={language}
             />
           }
         />
@@ -188,6 +211,7 @@ export default function CustomerApp({
               onRemoveFromCart={onRemoveFromCart}
               onDeleteCartItem={onDeleteCartItem}
               onClearCart={onClearCart}
+              language={language}
             />
           }
         />
@@ -250,6 +274,8 @@ export default function CustomerApp({
               onAddReview={onAddReview}
               themeMode={themeMode}
               onChangeTheme={onChangeTheme}
+              language={language}
+              onChangeLanguage={onChangeLanguage}
             />
           }
         />
@@ -289,6 +315,7 @@ export default function CustomerApp({
           orders={orders}
           pushNotifications={pushNotifications}
           hasBottomCart={totalCartCount > 0}
+          onDeleteOrder={onCustomerDeleteOrder}
         />
       )}
 

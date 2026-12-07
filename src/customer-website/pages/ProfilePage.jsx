@@ -26,7 +26,10 @@ import {
   ArrowLeft,
   Copy,
   Check,
+  Globe,
+  Search,
 } from 'lucide-react';
+import { SUPPORTED_LANGUAGES, getLanguageInfo, t } from '../../shared/services/i18n';
 
 export default function ProfilePage({
   user,
@@ -42,12 +45,15 @@ export default function ProfilePage({
   onAddReview,
   themeMode,
   onChangeTheme,
+  language = 'en',
+  onChangeLanguage,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
 
-  // 'menu' = Main Reference Profile View; or sub-view: 'edit' | 'orders' | 'wallet' | 'refer' | 'support' | 'reviews' | 'rider_join' | 'store_join'
+  // 'menu' = Main Reference Profile View; or sub-view: 'edit' | 'orders' | 'wallet' | 'refer' | 'support' | 'reviews' | 'rider_join' | 'store_join' | 'language'
   const [view, setView] = useState(requestedTab || 'menu');
+  const [langSearch, setLangSearch] = useState('');
   const [toastMsg, setToastMsg] = useState('');
   const [copiedRef, setCopiedRef] = useState(false);
 
@@ -210,8 +216,69 @@ export default function ProfilePage({
           style={{ marginBottom: 14 }}
           onClick={() => openSubView('menu')}
         >
-          <ArrowLeft size={15} /> Back to Profile
+          <ArrowLeft size={15} /> {t(language, 'backToProfile')}
         </button>
+
+        {/* LANGUAGE SELECTOR (ALL LANGUAGES) */}
+        {view === 'language' && (
+          <section className="panel-card">
+            <h2 style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Globe size={20} color="#0284c7" /> {t(language, 'language')}
+            </h2>
+            <p className="section-subtitle" style={{ marginBottom: 14 }}>
+              Choose your preferred app language (supports Malayalam, Hindi, Tamil, Telugu, Kannada, Arabic, Maltese, European & Asian languages).
+            </p>
+            <div style={{ position: 'relative', marginBottom: 14 }}>
+              <Search size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+              <input
+                type="text"
+                className="form-input"
+                style={{ paddingLeft: 36 }}
+                placeholder="Search language (e.g. Malayalam, Hindi, English, Arabic)..."
+                value={langSearch}
+                onChange={(e) => setLangSearch(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
+              {SUPPORTED_LANGUAGES.filter((l) => {
+                const q = langSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  l.name.toLowerCase().includes(q) ||
+                  l.native.toLowerCase().includes(q) ||
+                  l.code.toLowerCase().includes(q)
+                );
+              }).map((l) => {
+                const isSelected = language === l.code;
+                return (
+                  <button
+                    key={l.code}
+                    type="button"
+                    className={`nav-btn ${isSelected ? 'active' : ''}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '11px 14px',
+                      textAlign: 'left',
+                    }}
+                    onClick={() => {
+                      if (onChangeLanguage) onChangeLanguage(l.code);
+                      showToast(`Language changed to ${l.name} (${l.native})`);
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: 14 }}>{l.native}</div>
+                      <div style={{ fontSize: 11, opacity: 0.8 }}>{l.name}</div>
+                    </div>
+                    {isSelected && <Check size={16} />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {toastMsg && (
           <div className="y-savings-strip" style={{ borderRadius: 12, marginBottom: 14, fontWeight: 700 }}>
@@ -675,11 +742,24 @@ export default function ProfilePage({
         </div>
 
         <div className="p-list-row" style={{ cursor: 'pointer' }} onClick={handleToggleNotifications}>
-          <span className="p-row-left"><Bell size={19} /> Notification</span>
+          <span className="p-row-left"><Bell size={19} /> {t(language, 'notification')}</span>
           <span className={`p-toggle-switch ${notificationsOn ? 'on' : ''}`}>
             <span className="p-toggle-knob" />
           </span>
         </div>
+
+        <button type="button" className="p-list-row" onClick={() => openSubView('language')}>
+          <span className="p-row-left">
+            <Globe size={19} />
+            <span>
+              {t(language, 'language')}
+              <small style={{ display: 'block', fontSize: 11, color: 'var(--sky-600)', fontWeight: 700 }}>
+                Selected: {getLanguageInfo(language).native} ({getLanguageInfo(language).name})
+              </small>
+            </span>
+          </span>
+          <ChevronRight size={18} color="#94a3b8" />
+        </button>
       </section>
 
       {/* EARNINGS */}
