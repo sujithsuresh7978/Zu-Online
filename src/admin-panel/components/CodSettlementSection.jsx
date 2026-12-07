@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import OrdersAutoRefreshBar from './OrdersAutoRefreshBar';
 
 export default function CodSettlementSection({
   orders,
   currentEmployee,
   onMarkCodReceived,
+  onRefreshOrders,
 }) {
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -20,6 +22,12 @@ export default function CodSettlementSection({
   return (
     <div>
       <h1 className="sb-page-heading">Cash On Delivery View</h1>
+
+      <OrdersAutoRefreshBar
+        orders={codOrders}
+        onRefreshOrders={onRefreshOrders}
+        scopeLabel="COD Orders Page Only"
+      />
 
       <div className="sb-table-card">
         <div className="sb-table-card-header">Order List</div>

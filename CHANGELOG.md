@@ -4,6 +4,14 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.4.1] — 2026-12-08
+### Orders-Only Auto-Refresh Bar for Company Employees
+- **Orders-Only Auto-Refresh (`OrdersAutoRefreshBar.jsx`, `OrdersSection.jsx`, `CodSettlementSection.jsx`, `storage.js`, `App.jsx`):**
+  - Added an automatic background refresh timer (`5s / 10s / 15s / 30s / 60s`) with ON/OFF toggle, countdown, last synced timestamp, `+N New Orders` alert pill, and manual **`Refresh Orders Now`** button.
+  - Scoped **strictly to Order pages only** (`All Orders`, `Pending`, `Unassigned`, `Cancel`, `Reject`, `Delivered`, `COD`, `Wallet`, `Online Payment`, `Cash On Delivery View`, and standalone `Unassigned Orders`). Non-order admin tabs (`Vendor`, `Food`, `Banners`, `Employees`, etc.) are never refreshed or interrupted.
+
+---
+
 ## [v2.4.0] — 2026-12-07
 ### Dedicated Category Products Page, Customer Order Delete, Multi-Language Support, Separate Food & Banners Modules & Zone-Wise Push Schedules
 - **Separate Category Products Page (`/food/category/:catId`, `CategoryProductsPage.jsx`, `FoodPage.jsx`, `CustomerApp.jsx`):**

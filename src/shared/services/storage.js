@@ -353,6 +353,36 @@ export async function syncWithSharedServer(onSynced) {
   }
 }
 
+export async function syncOrdersOnlyFromServer(onOrdersSynced) {
+  if (typeof fetch !== 'function') return;
+  try {
+    const res = await fetch('/api/zu-db', { cache: 'no-store' });
+    if (!res.ok) return;
+    const serverDb = await res.json();
+    if (!serverDb || typeof serverDb !== 'object') return;
+
+    if (serverDb[KEYS.ORDERS] !== undefined) {
+      isApplyingRemoteSync = true;
+      try {
+        const remoteStr = JSON.stringify(serverDb[KEYS.ORDERS]);
+        const localStr = localStorage.getItem(KEYS.ORDERS);
+        if (remoteStr !== localStr) {
+          localStorage.setItem(KEYS.ORDERS, remoteStr);
+        }
+      } finally {
+        isApplyingRemoteSync = false;
+      }
+    }
+    if (typeof onOrdersSynced === 'function') {
+      onOrdersSynced();
+    }
+  } catch {
+    if (typeof onOrdersSynced === 'function') {
+      onOrdersSynced();
+    }
+  }
+}
+
 export function subscribeSharedSync(onSynced) {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
     return () => {};

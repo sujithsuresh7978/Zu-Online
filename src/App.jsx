@@ -49,6 +49,7 @@ import {
   saveZones,
   saveAppFeatures,
   subscribeSharedSync,
+  syncOrdersOnlyFromServer,
   syncWithSharedServer,
 } from './shared/services/storage';
 import { isShopCurrentlyOpen } from './shared/services/timeSort';
@@ -165,6 +166,11 @@ function AppCoordinator() {
         : orders.filter((o) => o.id !== orderId);
     setOrders(updated);
     saveOrders(updated);
+  };
+
+  const handleRefreshOrdersOnly = async () => {
+    setOrders(getSavedOrders());
+    await syncOrdersOnlyFromServer(() => setOrders(getSavedOrders()));
   };
 
   const syncCustomerToDirectory = (custObj) => {
@@ -823,6 +829,7 @@ function AppCoordinator() {
         onAddEmpWorkLog={handleAddEmpWorkLog}
         onDeleteEmpWorkLog={handleDeleteEmpWorkLog}
         orders={orders}
+        onRefreshOrders={handleRefreshOrdersOnly}
         onUpdateOrder={handleUpdateOrder}
         onMarkCodReceived={handleMarkCodReceived}
         onSendCustomerMessage={handleSendCustomerMessage}

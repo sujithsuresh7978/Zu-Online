@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import OrdersAutoRefreshBar from './OrdersAutoRefreshBar';
 import {
   Search,
   Download,
@@ -71,6 +72,7 @@ export default function OrdersSection({
   deliveryBoys,
   selectedVertical,
   onUpdateOrder,
+  onRefreshOrders,
   onSendOrderChat,
   onSelectCustomerFromOrder,
   headingTitle = 'All Orders',
@@ -743,11 +745,17 @@ export default function OrdersSection({
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
         <ShoppingBag size={20} color="#0284c7" />
         <h1 className="sb-page-heading" style={{ marginBottom: 0 }}>{headingTitle}</h1>
         <span className="ym-count-pill">{filteredOrders.length}</span>
       </div>
+
+      <OrdersAutoRefreshBar
+        orders={orders}
+        onRefreshOrders={onRefreshOrders}
+        scopeLabel="Orders Pages Only"
+      />
 
       {/* Main Table Card */}
       <div className="sb-table-card">
