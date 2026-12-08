@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import AddonGroupsEditor, { sanitizeAddonGroups } from './AddonGroupsEditor';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -91,6 +92,9 @@ export default function ShopWorkspacePage({
   const [prodQuarter, setProdQuarter] = useState('');
   const [prodHalf, setProdHalf] = useState('');
   const [prodFull, setProdFull] = useState('');
+  const [prodDietaryNote, setProdDietaryNote] = useState('');
+  const [prodPopular, setProdPopular] = useState(false);
+  const [prodAddonGroups, setProdAddonGroups] = useState([]);
   const [pendingDeleteProd, setPendingDeleteProd] = useState(null);
   const [pendingDeleteShopConfirm, setPendingDeleteShopConfirm] = useState(false);
 
@@ -346,6 +350,9 @@ export default function ShopWorkspacePage({
     setProdQuarter('');
     setProdHalf('');
     setProdFull('');
+    setProdDietaryNote('');
+    setProdPopular(false);
+    setProdAddonGroups([]);
   };
 
   const startEditProduct = (prod) => {
@@ -372,6 +379,9 @@ export default function ShopWorkspacePage({
     setProdQuarter(q ? String(q.price) : '');
     setProdHalf(h ? String(h.price) : '');
     setProdFull(f ? String(f.price) : '');
+    setProdDietaryNote(prod.dietaryNote || '');
+    setProdPopular(Boolean(prod.isPopular));
+    setProdAddonGroups(Array.isArray(prod.addonGroups) ? prod.addonGroups : []);
   };
 
   const handleProductImageUpload = async (e) => {
@@ -428,6 +438,9 @@ export default function ShopWorkspacePage({
       availableEnd: prodAllDay ? '' : prodAvailEnd,
       image: prodImage,
       variants: variants.length > 0 ? variants : undefined,
+      dietaryNote: prodDietaryNote.trim(),
+      isPopular: prodPopular,
+      addonGroups: sanitizeAddonGroups(prodAddonGroups),
     };
 
     if (editingProductId && onUpdateFoodItem) {
@@ -946,12 +959,33 @@ export default function ShopWorkspacePage({
                 <label className="perm-check">
                   <input
                     type="checkbox"
+                    checked={prodPopular}
+                    onChange={(e) => setProdPopular(e.target.checked)}
+                  />
+                  Popular Badge
+                </label>
+                <label className="perm-check">
+                  <input
+                    type="checkbox"
                     checked={prodAllDay}
                     onChange={(e) => setProdAllDay(e.target.checked)}
                   />
                   Available All Day
                 </label>
               </div>
+
+              <div>
+                <label className="form-label">Dietary / Combo Highlight Note</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Halal • * SUPER DEAL! * Fries + Soft Drink ONLY €4"
+                  value={prodDietaryNote}
+                  onChange={(e) => setProdDietaryNote(e.target.value)}
+                />
+              </div>
+
+              <AddonGroupsEditor addonGroups={prodAddonGroups} onChange={setProdAddonGroups} />
 
               {!prodAllDay && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

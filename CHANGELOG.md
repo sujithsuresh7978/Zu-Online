@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.5.0] — 2026-12-08
+### Bolt-Style Shop Detail Layout, Working Sticky Menu Sidebar & Product Suggestions / Add-ons Modal
+- **Redesigned Shop Page (`ShopDetailPage.jsx`, `index.css`):**
+  - Implemented a sticky **Left Menu Sidebar** (`All Food`, `Signature Specials`, and every food category present in the shop, plus `Shop Details & Hours`) mapped 1-to-1 to scrollable menu sections with active highlighting and mobile horizontal scroll support.
+  - Centered Shop Hero Cover card with **Favorite ♥ toggle**, **🔍 Inline Search**, **Shop Name**, and **`More info >`** modal (Zone, FSSAI/GST, Monday–Sunday opening hours), plus a 3-column Rating / Delivery / Est. Time stats strip.
+- **Product Customization & Suggestions Modal (`ProductCustomizeModal.jsx`, `CategoryProductsPage.jsx`):**
+  - Tapping any dish card or circular **`+`** button opens the customization modal (hero banner, Popular/Signature/Offer pills, dietary highlight note, portion variants, Admin-configured `Required` / `Optional` single/multi-choice suggestion groups like `Add Cutlery (+€0.50)` or `Fries + Soft Drink`, live quantity stepper, and **`Add €XX.XX`** button).
+- **Admin Suggestions / Add-ons Builder (`AddonGroupsEditor.jsx`, `FoodManagerSection.jsx`, `ShopWorkspacePage.jsx`, `billing.js`):**
+  - Added a complete **Suggestions & Required Options Builder** (with 1-click Cutlery, Sides & Drinks Deal, and Spice Level presets plus custom groups) to both `Food -> Add New / Edit` and In-Shop Product CRUD.
+
+---
+
 ## [v2.4.1] — 2026-12-08
 ### Orders-Only Auto-Refresh Bar for Company Employees
 - **Orders-Only Auto-Refresh (`OrdersAutoRefreshBar.jsx`, `OrdersSection.jsx`, `CodSettlementSection.jsx`, `storage.js`, `App.jsx`):**

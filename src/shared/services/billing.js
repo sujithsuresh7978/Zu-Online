@@ -1,12 +1,29 @@
 import { DEFAULT_COUPONS } from '../data/initialData';
 
+export function buildCustomizedCartKey(baseId, variantLabel = '', selectedAddons = []) {
+  const cleanVariant = variantLabel || '';
+  if (!Array.isArray(selectedAddons) || selectedAddons.length === 0) {
+    return cleanVariant ? `${baseId}::${cleanVariant}` : baseId;
+  }
+  const compact = selectedAddons
+    .map((a) => ({
+      l: String(a.label || '').trim(),
+      p: Number(a.price || 0),
+    }))
+    .sort((a, b) => a.l.localeCompare(b.l));
+  const encoded = encodeURIComponent(JSON.stringify(compact));
+  return `${baseId}::${cleanVariant}::${encoded}`;
+}
+
 export function resolveCartItems(cart = {}, foodItems = []) {
   return Object.entries(cart)
     .map(([cartKey, qty]) => {
       if (!qty || qty <= 0) return null;
-      const [baseId, variantLabel] = cartKey.includes('::')
-        ? cartKey.split('::')
-        : [cartKey, null];
+      const parts = cartKey.split('::');
+      const baseId = parts[0];
+      const variantLabel = parts[1] || null;
+      const addonsEncoded = parts[2] || '';
+
       const product = foodItems.find((item) => item.id === baseId);
       if (!product) return null;
 
@@ -14,13 +31,40 @@ export function resolveCartItems(cart = {}, foodItems = []) {
         ? (product.variants || []).find((v) => v.label === variantLabel)
         : null;
 
+      let selectedAddons = [];
+      if (addonsEncoded) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(addonsEncoded));
+          if (Array.isArray(parsed)) {
+            selectedAddons = parsed.map((a) => ({
+              label: a.l || a.label || '',
+              price: Number(a.p ?? a.price ?? 0),
+            }));
+          }
+        } catch {
+          selectedAddons = [];
+        }
+      }
+
+      const addonsExtraPrice = selectedAddons.reduce((s, a) => s + Number(a.price || 0), 0);
+      const basePrice = matchedVariant ? Number(matchedVariant.price) : Number(product.price);
+      const unitPrice = Number((basePrice + addonsExtraPrice).toFixed(2));
+
+      const baseDisplayName = matchedVariant
+        ? `${product.name} (${matchedVariant.label})`
+        : product.name;
+      const addonSummary = selectedAddons.map((a) => a.label).filter(Boolean).join(', ');
+      const fullName = addonSummary ? `${baseDisplayName} [+ ${addonSummary}]` : baseDisplayName;
+
       return {
         ...product,
         cartKey,
         baseId,
         variantLabel: matchedVariant?.label || variantLabel || '',
-        name: matchedVariant ? `${product.name} (${matchedVariant.label})` : product.name,
-        price: matchedVariant ? Number(matchedVariant.price) : Number(product.price),
+        selectedAddons,
+        addonSummary,
+        name: fullName,
+        price: unitPrice,
         qty,
       };
     })

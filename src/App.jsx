@@ -209,7 +209,8 @@ function AppCoordinator() {
     setEditingLocation(false);
   };
 
-  const handleAddToCart = (cartKey) => {
+  const handleAddToCart = (cartKey, qtyDelta = 1) => {
+    const addQty = Math.max(1, Number(qtyDelta || 1));
     const baseId = cartKey.includes('::') ? cartKey.split('::')[0] : cartKey;
     const targetProduct = foodItems.find((f) => f.id === baseId);
 
@@ -222,6 +223,7 @@ function AppCoordinator() {
         const newShop = shops.find((s) => s.id === targetProduct.shopId);
         setPendingShopSwitch({
           cartKey,
+          qtyDelta: addQty,
           itemName: targetProduct.name,
           oldShopName: oldShop?.name || existingProduct.restaurant || 'Previous Shop',
           newShopName: newShop?.name || targetProduct.restaurant || 'New Shop',
@@ -230,12 +232,12 @@ function AppCoordinator() {
       }
     }
 
-    setCart((prev) => ({ ...prev, [cartKey]: (prev[cartKey] || 0) + 1 }));
+    setCart((prev) => ({ ...prev, [cartKey]: (prev[cartKey] || 0) + addQty }));
   };
 
   const handleConfirmShopSwitch = () => {
     if (!pendingShopSwitch) return;
-    setCart({ [pendingShopSwitch.cartKey]: 1 });
+    setCart({ [pendingShopSwitch.cartKey]: Math.max(1, Number(pendingShopSwitch.qtyDelta || 1)) });
     setAppliedCoupon('');
     setTipAmount(0);
     setWalletApplied(0);

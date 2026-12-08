@@ -14,6 +14,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
+import AddonGroupsEditor, { sanitizeAddonGroups } from './AddonGroupsEditor';
 
 export const FOOD_SUB_PAGES = [
   { id: 'list', label: 'List' },
@@ -66,6 +67,9 @@ export default function FoodManagerSection({
   const [quarterPrice, setQuarterPrice] = useState('');
   const [halfPrice, setHalfPrice] = useState('');
   const [fullPrice, setFullPrice] = useState('');
+  const [dietaryNote, setDietaryNote] = useState('');
+  const [isPopular, setIsPopular] = useState(false);
+  const [addonGroups, setAddonGroups] = useState([]);
 
   // Import state
   const [importText, setImportText] = useState('');
@@ -148,6 +152,9 @@ export default function FoodManagerSection({
     setQuarterPrice('');
     setHalfPrice('');
     setFullPrice('');
+    setDietaryNote('');
+    setIsPopular(false);
+    setAddonGroups([]);
   };
 
   const startEditItem = (item) => {
@@ -184,6 +191,9 @@ export default function FoodManagerSection({
       setHalfPrice('');
       setFullPrice('');
     }
+    setDietaryNote(item.dietaryNote || '');
+    setIsPopular(Boolean(item.isPopular));
+    setAddonGroups(Array.isArray(item.addonGroups) ? item.addonGroups : []);
     onChangeSubPage?.('add_new');
   };
 
@@ -232,6 +242,9 @@ export default function FoodManagerSection({
       availableStart: allDayAvailable ? '' : availableStart,
       availableEnd: allDayAvailable ? '' : availableEnd,
       variants: variants.length > 0 ? variants : undefined,
+      dietaryNote: dietaryNote.trim(),
+      isPopular,
+      addonGroups: sanitizeAddonGroups(addonGroups),
       approvalStatus: submitAsPending ? 'pending' : 'approved',
     };
 
@@ -1043,12 +1056,34 @@ export default function FoodManagerSection({
               <label className="perm-check">
                 <input
                   type="checkbox"
+                  checked={isPopular}
+                  onChange={(e) => setIsPopular(e.target.checked)}
+                />
+                Popular Badge
+              </label>
+
+              <label className="perm-check">
+                <input
+                  type="checkbox"
                   checked={enablePortions}
                   onChange={(e) => setEnablePortions(e.target.checked)}
                 />
                 Portion Variants (Quarter / Half / Full)
               </label>
             </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Dietary / Combo Highlight Note (Optional)</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="e.g. Halal • * SUPER DEAL! * Fries + Soft Drink ONLY €4"
+                value={dietaryNote}
+                onChange={(e) => setDietaryNote(e.target.value)}
+              />
+            </div>
+
+            <AddonGroupsEditor addonGroups={addonGroups} onChange={setAddonGroups} />
 
             {enablePortions && (
               <div className="otp-demo-box" style={{ marginBottom: 0 }}>

@@ -6,6 +6,7 @@ import { isTimeWindowActive } from '../../shared/services/timeSort';
 import { t } from '../../shared/services/i18n';
 import ShopCard from '../components/ShopCard';
 import BottomCartBar from '../components/BottomCartBar';
+import ProductCustomizeModal from '../components/ProductCustomizeModal';
 
 export default function CategoryProductsPage({
   shops = [],
@@ -23,6 +24,7 @@ export default function CategoryProductsPage({
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubCat, setSelectedSubCat] = useState('ALL');
+  const [customizingItem, setCustomizingItem] = useState(null);
 
   const category = foodCategories.find((c) => c.id === catId) || null;
   const openShopIds = useMemo(
@@ -316,11 +318,11 @@ export default function CategoryProductsPage({
                   </div>
 
                   <div className="z-menu-add-wrap">
-                    {hasVariants ? (
+                    {hasVariants || (Array.isArray(item.addonGroups) && item.addonGroups.length > 0) ? (
                       <button
                         type="button"
                         className="z-add-pill"
-                        onClick={() => onAddToCart(item.id)}
+                        onClick={() => setCustomizingItem(item)}
                       >
                         {totalQty > 0 ? `ADD + (${totalQty})` : 'ADD +'}
                       </button>
@@ -328,7 +330,7 @@ export default function CategoryProductsPage({
                       <button
                         type="button"
                         className="z-add-pill"
-                        onClick={() => onAddToCart(item.id)}
+                        onClick={() => setCustomizingItem(item)}
                       >
                         ADD +
                       </button>
@@ -375,6 +377,14 @@ export default function CategoryProductsPage({
             ))}
           </div>
         </section>
+      )}
+
+      {customizingItem && (
+        <ProductCustomizeModal
+          item={customizingItem}
+          onClose={() => setCustomizingItem(null)}
+          onAddToCart={onAddToCart}
+        />
       )}
 
       <BottomCartBar
