@@ -61,13 +61,27 @@ export function isPointInsideZone(lat, lng, zone) {
 
 export function findMatchingZoneForLocation(zones = [], locationLabel = '', coords = null) {
   const activeZones = zones.filter((z) => z.isActive !== false);
-  if (coords && Number.isFinite(Number(coords.lat)) && Number.isFinite(Number(coords.lng))) {
-    const geoMatched = activeZones.find((z) =>
-      isPointInsideZone(Number(coords.lat), Number(coords.lng), z)
-    );
-    if (geoMatched) return geoMatched;
-  }
   const lower = String(locationLabel || '').toLowerCase();
+
+  if (coords && Number.isFinite(Number(coords.lat)) && Number.isFinite(Number(coords.lng))) {
+    const cLat = Number(coords.lat);
+    const cLng = Number(coords.lng);
+    const matching = activeZones.filter((z) => isPointInsideZone(cLat, cLng, z));
+    if (matching.length > 0) {
+      if (lower) {
+        const labelMatch = matching.find((z) =>
+          lower.includes(String(z.name || '').toLowerCase())
+        );
+        if (labelMatch) return labelMatch;
+      }
+      // Tie-break overlapping nearby zones by nearest zone center
+      return [...matching].sort((a, b) => {
+        const da = calculateDistanceKm(cLat, cLng, a.lat ?? 0, a.lng ?? 0) ?? 9999;
+        const db = calculateDistanceKm(cLat, cLng, b.lat ?? 0, b.lng ?? 0) ?? 9999;
+        return da - db;
+      })[0];
+    }
+  }
   if (!lower) return null;
   return activeZones.find((z) => lower.includes(String(z.name || '').toLowerCase())) || null;
 }
