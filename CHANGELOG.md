@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.6.1] — 2026-12-08
+### Bolt-Style Customer Website Interactive Map UI (Address Picker Modal & Shop Mini-Map)
+- **Interactive Address & Zone Map Modal (`LocationGate.jsx`, `CustomerApp.jsx`, `mapUtils.js`):**
+  - Clicking the top Location pill on any customer page opens a **Bolt Food–style Address & Map Picker Modal** overlay with live OpenStreetMap + Leaflet map, active Zone delivery circles/polygons, draggable/clickable green customer pin, Nominatim street search, GPS/Network detection, 1-tap Zone presets, and live Zone deliverability status (`Inside <Zone> Zone • Delivery €...`).
+- **Shop Location & Coverage Map (`ShopLocationMap.jsx`, `ShopDetailPage.jsx`):**
+  - Added a live OpenStreetMap card in the sticky Shop sidebar (`Shop Location & Map`) and inside the `More info >` modal showing the shop pin, active zone coverage circle, customer pin, and live KM distance.
+
+---
+
 ## [v2.6.0] — 2026-12-08
 ### Interactive Free Map (OpenStreetMap + Leaflet) Delivery Zones, Map-Based KM Radius & Polygon Surroundings
 - **Interactive Zone Map Manager (`ZonesMapSection.jsx`, `geo.js`, `StaffPortalPage.jsx`, `App.jsx`):**

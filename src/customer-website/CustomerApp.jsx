@@ -112,12 +112,12 @@ export default function CustomerApp({
     return <OtpAuth terms={terms} onLoginSuccess={handleAuthComplete} />;
   }
 
-  if (!savedLocation || editingLocation) {
+  if (!savedLocation) {
     return (
       <LocationGate
+        zones={zones}
+        savedLocation={savedLocation}
         onLocationSaved={onLocationSaved}
-        isModal={editingLocation}
-        onCancel={onCancelEditLocation}
       />
     );
   }
@@ -206,6 +206,8 @@ export default function CustomerApp({
             <ShopDetailPage
               shops={shops}
               foodItems={foodItems}
+              zones={zones}
+              savedLocation={savedLocation}
               cart={cart}
               onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
@@ -429,6 +431,15 @@ export default function CustomerApp({
             </div>
           </div>
         </div>
+      )}
+      {editingLocation && (
+        <LocationGate
+          zones={zones}
+          savedLocation={savedLocation}
+          onLocationSaved={onLocationSaved}
+          isModal={true}
+          onCancel={onCancelEditLocation}
+        />
       )}
     </>
   );

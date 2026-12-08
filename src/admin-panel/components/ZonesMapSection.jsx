@@ -15,6 +15,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { calculateDistanceKm } from '../../shared/services/geo';
+import { makePinIcon } from '../../shared/services/mapUtils';
 
 const QUICK_LOCATIONS = [
   { label: 'Sliema, Malta', lat: 35.9122, lng: 14.5041 },
@@ -26,15 +27,6 @@ const QUICK_LOCATIONS = [
 ];
 
 const ZONE_COLORS = ['#0284c7', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777'];
-
-function makePinIcon(color = '#0284c7') {
-  return L.divIcon({
-    className: 'zu-map-pin-icon',
-    html: `<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:${color};transform:rotate(-45deg);border:3px solid #ffffff;box-shadow:0 4px 10px rgba(0,0,0,0.35);display:grid;place-items:center;"><div style="width:8px;height:8px;border-radius:50%;background:#fff;transform:rotate(45deg);"></div></div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 26],
-  });
-}
 
 export default function ZonesMapSection({
   zones = [],
