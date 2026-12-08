@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.8.0] — 2026-12-08
+### Modern Responsive Customer Login & Sign Up UI (Mobile Card + Desktop Split View)
+- **Customer Auth Redesign (`OtpAuth.jsx`, `index.css`):**
+  - **Mobile View (`< 768px`):** Rounded Sky-Blue Hero Card (`zu online.`, `"Hot meals, fresh groceries & everything right at your door."`, `Avg. 18 min • live kitchens` pill, vector Scooter Rider mascot) stacked over centered **Welcome Back** / **Create Account**, rounded pill inputs (Email/Mobile + Password with Show/Hide toggle), **Keep me signed in**, **Forgot Password?**, gradient pill **Log In / Sign Up** CTA, **Google** & **Apple** quick sign-in buttons, and **Sign Up / Log In** switcher.
+  - **Desktop Website View (`>= 768px`):** Clean centered 2-column split card pairing the Showcase panel on the left with the rounded form pane on the right.
+  - Preserved passwordless Demo OTP fallback and live Admin Terms & Conditions acceptance.
+
+---
+
 ## [v2.7.0] — 2026-12-08
 ### Deliveryman Table View, Cash In Hand Tracking & Bulk Rider Actions
 - **Deliveryman List Redesign (`DeliveryBoysSection.jsx`, `StaffPortalPage.jsx`, `App.jsx`):**

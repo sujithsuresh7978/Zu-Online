@@ -5910,3 +5910,383 @@ select {
     display: none;
   }
 }
+
+/* ===================================================
+   v2.8.0 Customer Login Page (Mobile + Desktop Split UI)
+   =================================================== */
+.zu-auth-shell {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--sky-50, #f0f9ff);
+}
+
+.zu-auth-bg-blob {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(14, 165, 233, 0.12);
+  pointer-events: none;
+}
+
+.zu-auth-bg-blob.blob-1 {
+  width: 280px;
+  height: 280px;
+  top: -70px;
+  right: -60px;
+}
+
+.zu-auth-bg-blob.blob-2 {
+  width: 240px;
+  height: 240px;
+  bottom: -60px;
+  left: -60px;
+}
+
+.zu-auth-container {
+  position: relative;
+  z-index: 2;
+  width: min(920px, 100%);
+  background: var(--surface, #ffffff);
+  border-radius: 26px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(2, 132, 199, 0.14);
+  border: 1px solid var(--sky-100, #e0f2fe);
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+.zu-auth-hero-card {
+  background: linear-gradient(145deg, #0369a1 0%, #0284c7 52%, #0ea5e9 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 26px 22px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: 0 14px 32px rgba(2, 132, 199, 0.25);
+}
+
+.zu-auth-hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zu-auth-brand {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  line-height: 1.05;
+}
+
+.zu-auth-tagline {
+  font-size: 14.5px;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.zu-auth-eta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  background: #ffffff;
+  color: #0369a1;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+}
+
+.zu-auth-rider-svg {
+  width: 190px;
+  max-width: 100%;
+  align-self: center;
+}
+
+.zu-auth-desktop-perks {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.zu-perk-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.zu-auth-form-pane {
+  padding: 12px 16px 12px 4px;
+}
+
+.zu-auth-heading-block {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.zu-auth-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--slate-900);
+}
+
+.zu-auth-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--slate-500);
+}
+
+.zu-auth-form {
+  display: grid;
+  gap: 13px;
+}
+
+.zu-pill-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--slate-200);
+  background: var(--surface);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zu-pill-field.filled {
+  background: var(--slate-100);
+  border-color: transparent;
+}
+
+.zu-pill-field.focused,
+.zu-pill-field:focus-within {
+  background: var(--surface);
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+}
+
+.zu-pill-icon {
+  color: var(--slate-400);
+  flex-shrink: 0;
+}
+
+.zu-pill-icon.active {
+  color: #0284c7;
+}
+
+.zu-pill-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--slate-900);
+}
+
+.zu-pill-eye {
+  border: none;
+  background: transparent;
+  color: var(--slate-500);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.zu-auth-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 0 4px;
+}
+
+.zu-keep-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--slate-700);
+  font-weight: 600;
+}
+
+.zu-check-box {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 2px solid var(--slate-300);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.zu-check-box.checked {
+  background: #0284c7;
+  border-color: #0284c7;
+}
+
+.zu-forgot-link {
+  border: none;
+  background: transparent;
+  color: #0284c7;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.zu-auth-submit-pill {
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #0369a1 0%, #0284c7 55%, #0ea5e9 100%);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(2, 132, 199, 0.3);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.zu-auth-submit-pill:hover {
+  filter: brightness(1.05);
+}
+
+.zu-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--slate-400);
+  font-size: 12.5px;
+  margin: 4px 0;
+}
+
+.zu-auth-divider::before,
+.zu-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--slate-200);
+}
+
+.zu-social-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.zu-social-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--slate-200);
+  background: var(--surface);
+  color: var(--slate-900);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.zu-social-btn:hover {
+  background: var(--sky-50);
+  border-color: var(--sky-300);
+}
+
+.zu-auth-switch-text {
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--slate-500);
+  margin: 4px 0 0;
+}
+
+.zu-auth-switch-text button {
+  border: none;
+  background: transparent;
+  color: #0284c7;
+  font-weight: 800;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+
+/* Mobile Layout — matches uploaded phone screenshot frame-for-frame */
+@media (max-width: 767px) {
+  .zu-auth-shell {
+    padding: 0;
+    align-items: stretch;
+    background: var(--surface, #ffffff);
+  }
+
+  .zu-auth-container {
+    grid-template-columns: 1fr;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    padding: 18px 18px 28px;
+    gap: 20px;
+    align-content: start;
+  }
+
+  .zu-auth-hero-card {
+    padding: 18px 18px;
+    height: auto;
+  }
+
+  .zu-auth-hero-top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .zu-auth-brand {
+    font-size: 26px;
+  }
+
+  .zu-auth-tagline {
+    font-size: 12.5px;
+  }
+
+  .zu-auth-rider-svg {
+    width: 118px;
+    flex-shrink: 0;
+  }
+
+  .zu-auth-desktop-perks {
+    display: none;
+  }
+
+  .zu-auth-form-pane {
+    padding: 0;
+  }
+
+  .zu-auth-title {
+    font-size: 24px;
+  }
+}
+
+[data-theme="dark"] .zu-pill-field.filled {
+  background: #162238;
+}
