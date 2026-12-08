@@ -80,7 +80,11 @@ export default function RestaurantsSection({
   const [lat, setLat] = useState('35.9122');
   const [lng, setLng] = useState('14.5041');
   const [specialMention, setSpecialMention] = useState('');
+  const [offerBadge, setOfferBadge] = useState('');
   const [freeDelivery, setFreeDelivery] = useState(false);
+  const [hasTopOffer, setHasTopOffer] = useState(true);
+  const [isBranded, setIsBranded] = useState(false);
+  const [isNewShop, setIsNewShop] = useState(true);
   const [approvalStatus, setApprovalStatus] = useState('approved');
 
   const pendingShops = useMemo(
@@ -178,8 +182,10 @@ export default function RestaurantsSection({
       freeDelivery,
       isBudgetFriendly: true,
       isNearest: true,
-      hasTopOffer: true,
-      offerBadge: freeDelivery ? 'FREE DELIVERY' : 'NEW ON ZU',
+      hasTopOffer,
+      isBranded,
+      isNewShop,
+      offerBadge: offerBadge.trim() || (freeDelivery ? 'FREE DELIVERY' : isNewShop ? 'NEW ON ZU' : 'GREAT OFFERS'),
       specialMention: specialMention.trim() || 'Special Mention: Freshly prepared daily!',
       emoji: '🍴',
     });
@@ -207,6 +213,10 @@ export default function RestaurantsSection({
     setPartnerLoginId('');
     setPartnerPassword('');
     setSpecialMention('');
+    setOfferBadge('');
+    setHasTopOffer(true);
+    setIsBranded(false);
+    setIsNewShop(true);
     setSubTab(approvalStatus === 'pending' ? 'pending_shops' : 'default');
   };
 
@@ -269,6 +279,21 @@ export default function RestaurantsSection({
               {shop.scheduleMode === 'auto' && (
                 <span className="perm-badge" style={{ marginTop: 0 }}>
                   Auto Schedule
+                </span>
+              )}
+              {shop.isBranded && (
+                <span className="perm-badge" style={{ marginTop: 0, background: '#ecfeff', color: '#0e7490' }}>
+                  ★ Top Brand
+                </span>
+              )}
+              {shop.isNewShop && (
+                <span className="perm-badge" style={{ marginTop: 0, background: '#f0fdf4', color: '#15803d' }}>
+                  ✦ New
+                </span>
+              )}
+              {shop.hasTopOffer && (
+                <span className="perm-badge" style={{ marginTop: 0, background: '#fff7ed', color: '#c2410c' }}>
+                  🔥 Top Offer
                 </span>
               )}
             </div>
@@ -849,6 +874,50 @@ export default function RestaurantsSection({
                 />
                 Free Delivery Enabled
               </label>
+            </div>
+
+            {/* Shop Offers, Branded & New-Shop Visibility Controls */}
+            <div className="detail-subcard">
+              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers & Customer-Facing Visibility</b>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <div>
+                  <label className="form-label">Offer Badge Text (shown on shop card)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 50% OFF up to €5"
+                    value={offerBadge}
+                    onChange={(e) => setOfferBadge(e.target.value)}
+                  />
+                </div>
+                <label className="perm-check" style={{ marginTop: 22 }}>
+                  <input
+                    type="checkbox"
+                    checked={hasTopOffer}
+                    onChange={(e) => setHasTopOffer(e.target.checked)}
+                  />
+                  Mark as Top Offer
+                </label>
+                <label className="perm-check" style={{ marginTop: 22 }}>
+                  <input
+                    type="checkbox"
+                    checked={isBranded}
+                    onChange={(e) => setIsBranded(e.target.checked)}
+                  />
+                  Show in "Top brands for you"
+                </label>
+                <label className="perm-check" style={{ marginTop: 22 }}>
+                  <input
+                    type="checkbox"
+                    checked={isNewShop}
+                    onChange={(e) => setIsNewShop(e.target.checked)}
+                  />
+                  Show in "New on zu online"
+                </label>
+              </div>
+              <p className="section-subtitle" style={{ marginTop: 8, marginBottom: 0 }}>
+                Admin controls which shops appear in the Top Brands and New sections. Newly onboarded shops are automatically flagged as "New" by default.
+              </p>
             </div>
 
             <button type="submit" className="btn-primary" style={{ maxWidth: 320 }}>

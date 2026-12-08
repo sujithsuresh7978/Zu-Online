@@ -30,65 +30,74 @@ export default function Header({ user, savedLocation, onChangeLocation, cartCoun
         </div>
 
         <nav className="header-actions desktop-only-nav">
-          <Link to="/" className={`nav-btn sky-nav-btn ${pathname === '/' ? 'active' : ''}`}>
-            <Home size={15} />
-            Home
+          <Link
+            to="/"
+            className={`nav-btn sky-nav-btn ${pathname === '/' ? 'active' : ''}`}
+            title="Home"
+            aria-label="Home"
+          >
+            <Home size={17} />
           </Link>
 
           <Link
             to="/food"
             className={`nav-btn sky-nav-btn ${pathname.startsWith('/food') ? 'active' : ''}`}
+            title="Food"
+            aria-label="Food"
           >
-            <UtensilsCrossed size={15} />
-            Food
+            <UtensilsCrossed size={17} />
           </Link>
 
           <Link
             to="/zu-fresh"
             className={`nav-btn sky-nav-btn ${pathname === '/zu-fresh' ? 'active' : ''}`}
+            title="zu fresh"
+            aria-label="zu fresh"
           >
-            <Leaf size={15} />
-            zu fresh
+            <Leaf size={17} />
           </Link>
 
           <Link
             to="/super-zu"
             className={`nav-btn sky-nav-btn ${pathname === '/super-zu' ? 'active' : ''}`}
+            title="Super Zu"
+            aria-label="Super Zu"
           >
-            <Bot size={15} />
-            Super Zu
+            <Bot size={17} />
           </Link>
 
           {cartCount > 0 && (
             <Link
               to="/cart"
               className={`nav-btn sky-nav-btn ${pathname === '/cart' ? 'active' : ''}`}
+              title="Cart"
+              aria-label="Cart"
             >
-              <ShoppingBag size={15} />
-              Cart ({cartCount})
+              <ShoppingBag size={17} />
+              <span className="z-icon-badge">{cartCount}</span>
             </Link>
           )}
 
           <Link
             to="/profile"
             className={`nav-btn sky-nav-btn ${pathname === '/profile' ? 'active' : ''}`}
-            style={{ paddingLeft: 8 }}
+            title={displayName.split(' ')[0]}
+            aria-label={displayName.split(' ')[0]}
           >
             {user?.avatar ? (
               <img
                 src={user.avatar}
                 alt={displayName}
                 style={{
-                  width: 22,
-                  height: 22,
+                  width: 20,
+                  height: 20,
                   borderRadius: '50%',
                   objectFit: 'cover',
                 }}
               />
             ) : (
-              <User size={15} />
+              <User size={17} />
             )}
-            <span>{displayName.split(' ')[0]}</span>
           </Link>
         </nav>
       </div>

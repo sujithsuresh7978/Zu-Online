@@ -6,7 +6,8 @@ import { getShopHeroPhoto } from './ShopCard';
 export default function TopBrandsStrip({ shops = [], foodItems = [] }) {
   const navigate = useNavigate();
   const stripRef = useRef(null);
-  const openShops = shops.filter((s) => s.isOpen);
+  // Only show shops that admin has explicitly marked as branded/featured.
+  const openShops = shops.filter((s) => s.isOpen && s.isBranded);
 
   if (openShops.length === 0) return null;
 

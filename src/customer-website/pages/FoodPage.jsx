@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   MapPin,
   ChevronDown,
@@ -13,8 +13,10 @@ import {
   User,
   SlidersHorizontal,
   X,
+  Star,
+  Clock,
 } from 'lucide-react';
-import ShopCard from '../components/ShopCard';
+import ShopCard, { getShopHeroPhoto } from '../components/ShopCard';
 import TopBrandsStrip from '../components/TopBrandsStrip';
 import BottomCartBar from '../components/BottomCartBar';
 import { sortFoodCategoriesByTime } from '../../shared/services/timeSort';
@@ -37,7 +39,9 @@ export default function FoodPage({
   language = 'en',
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const catStripRef = useRef(null);
+  const newShopsRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
 
@@ -94,6 +98,12 @@ export default function FoodPage({
       });
   }, [shops, foodItems, searchQuery, activeFilter]);
 
+  // New shops: open shops that admin has flagged as newly onboarded.
+  const newShops = useMemo(
+    () => shops.filter((s) => s.isOpen && s.isNewShop),
+    [shops]
+  );
+
   const scrollCategoriesRight = () => {
     catStripRef.current?.scrollBy({ left: 260, behavior: 'smooth' });
   };
@@ -146,25 +156,64 @@ export default function FoodPage({
           </div>
 
           <nav className="header-actions desktop-only-nav">
-            <Link to="/" className="nav-btn sky-nav-btn">
-              <HomeIcon size={15} /> {t(language, 'categories')}
+            <Link
+              to="/"
+              className={`nav-btn sky-nav-btn ${pathname === '/' ? 'active' : ''}`}
+              title={t(language, 'categories')}
+              aria-label={t(language, 'categories')}
+            >
+              <HomeIcon size={17} />
             </Link>
-            <Link to="/food" className="nav-btn sky-nav-btn active">
-              <UtensilsCrossed size={15} /> {t(language, 'food')}
+            <Link
+              to="/food"
+              className={`nav-btn sky-nav-btn ${pathname.startsWith('/food') ? 'active' : ''}`}
+              title={t(language, 'food')}
+              aria-label={t(language, 'food')}
+            >
+              <UtensilsCrossed size={17} />
             </Link>
-            <Link to="/zu-fresh" className="nav-btn sky-nav-btn">
-              <Leaf size={15} /> {t(language, 'zuFresh')}
+            <Link
+              to="/zu-fresh"
+              className={`nav-btn sky-nav-btn ${pathname === '/zu-fresh' ? 'active' : ''}`}
+              title={t(language, 'zuFresh')}
+              aria-label={t(language, 'zuFresh')}
+            >
+              <Leaf size={17} />
             </Link>
-            <Link to="/games" className="nav-btn sky-nav-btn">
-              <Gamepad2 size={15} /> {t(language, 'games')}
+            <Link
+              to="/games"
+              className={`nav-btn sky-nav-btn ${pathname === '/games' ? 'active' : ''}`}
+              title={t(language, 'games')}
+              aria-label={t(language, 'games')}
+            >
+              <Gamepad2 size={17} />
             </Link>
             {cartCount > 0 && (
-              <Link to="/cart" className="nav-btn sky-nav-btn">
-                <ShoppingBag size={15} /> {t(language, 'cart')} ({cartCount})
+              <Link
+                to="/cart"
+                className={`nav-btn sky-nav-btn ${pathname === '/cart' ? 'active' : ''}`}
+                title={t(language, 'cart')}
+                aria-label={t(language, 'cart')}
+              >
+                <ShoppingBag size={17} />
+                <span className="z-icon-badge">{cartCount}</span>
               </Link>
             )}
-            <Link to="/profile" className="nav-btn sky-nav-btn">
-              <User size={15} /> {displayName.split(' ')[0]}
+            <Link
+              to="/profile"
+              className={`nav-btn sky-nav-btn ${pathname === '/profile' ? 'active' : ''}`}
+              title={displayName.split(' ')[0]}
+              aria-label={displayName.split(' ')[0]}
+            >
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={displayName}
+                  style={{ width: 20, height: 20, borderRadius: '50%', objectFit: 'cover' }}
+                />
+              ) : (
+                <User size={17} />
+              )}
             </Link>
           </nav>
         </div>
@@ -268,8 +317,65 @@ export default function FoodPage({
           </section>
         )}
 
-        {/* 3. Top Brands For You */}
+        {/* 3. Top Brands For You (admin-selected branded shops) */}
         <TopBrandsStrip shops={shops} foodItems={foodItems} heading={t(language, 'topBrandsHeading')} />
+
+        {/* 3b. New on zu online (auto-listed newly onboarded shops) */}
+        {newShops.length > 0 && (
+          <section className="z-section-block">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 className="z-classic-heading" style={{ margin: 0 }}>New on zu online</h2>
+            </div>
+            <div className="z-scroll-row-wrap">
+              <div className="z-newshops-strip" ref={newShopsRef}>
+                {newShops.map((shop) => (
+                  <button
+                    key={shop.id}
+                    type="button"
+                    className="z-newshop-card"
+                    onClick={() => navigate(`/food/shop/${shop.id}`)}
+                  >
+                    <div className="z-newshop-media">
+                      {getShopHeroPhoto(shop, foodItems) ? (
+                        <img
+                          src={getShopHeroPhoto(shop, foodItems)}
+                          alt={shop.name}
+                          className="z-newshop-img"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span style={{ fontSize: 36 }}>{shop.emoji || '🍽️'}</span>
+                      )}
+                      <span className="z-rating-badge">
+                        <Star size={10} fill="#fff" color="#fff" /> {shop.rating}
+                      </span>
+                    </div>
+                    <div className="z-newshop-info">
+                      <div className="z-newshop-name">{shop.name}</div>
+                      <div className="z-newshop-meta">
+                        {shop.freeDelivery ? (
+                          <span style={{ color: '#16a34a', fontWeight: 700 }}>Free Delivery</span>
+                        ) : (
+                          <span>€{shop.distanceKm || '1.50'} delivery</span>
+                        )}
+                        <span style={{ margin: '0 5px', color: '#cbd5e1' }}>•</span>
+                        <span><Clock size={10} /> {shop.time}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="z-scroll-arrow-btn"
+                onClick={() => newShopsRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}
+                aria-label="Scroll New Shops Right"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* 4. Restaurants Grid (3 per row on Desktop, 1 per row on Phone) */}
         <section className="z-section-block">
@@ -303,6 +409,17 @@ export default function FoodPage({
           )}
         </section>
       </main>
+
+      {/* App Footer — company logo + name + crafted with love in Malta */}
+      <footer className="z-app-footer">
+        <div className="z-footer-brand">
+          <div className="brand-badge sky-badge-glass">zu</div>
+          <span className="z-footer-brand-name">zu online</span>
+        </div>
+        <p className="z-footer-tagline">
+          crafted with <span className="z-footer-heart">❤</span> in Malta
+        </p>
+      </footer>
 
       <BottomCartBar
         cart={cart}

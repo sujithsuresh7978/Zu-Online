@@ -109,7 +109,11 @@ export default function ShopWorkspacePage({
   const [coverBannerImage, setCoverBannerImage] = useState(shop.coverBannerImage || '');
   const [approvalStatus, setApprovalStatus] = useState(shop.approvalStatus || 'approved');
   const [specialMention, setSpecialMention] = useState(shop.specialMention || '');
+  const [offerBadge, setOfferBadge] = useState(shop.offerBadge || '');
   const [freeDelivery, setFreeDelivery] = useState(Boolean(shop.freeDelivery));
+  const [hasTopOffer, setHasTopOffer] = useState(Boolean(shop.hasTopOffer));
+  const [isBranded, setIsBranded] = useState(Boolean(shop.isBranded));
+  const [isNewShop, setIsNewShop] = useState(shop.isNewShop !== false);
   const [lat, setLat] = useState(shop.lat || '35.9122');
   const [lng, setLng] = useState(shop.lng || '14.5041');
 
@@ -457,7 +461,11 @@ export default function ShopWorkspacePage({
       coverBannerImage,
       approvalStatus,
       specialMention: specialMention.trim(),
+      offerBadge: offerBadge.trim(),
       freeDelivery,
+      hasTopOffer,
+      isBranded,
+      isNewShop,
       lat: lat.trim(),
       lng: lng.trim(),
     });
@@ -1365,6 +1373,34 @@ export default function ShopWorkspacePage({
             <div>
               <label className="form-label">Shop Special Mention</label>
               <input type="text" className="form-input" value={specialMention} onChange={(e) => setSpecialMention(e.target.value)} />
+            </div>
+
+            <div className="detail-subcard">
+              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers & Customer-Facing Visibility</b>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label className="form-label">Offer Badge Text (shown on shop card)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 50% OFF up to €5"
+                    value={offerBadge}
+                    onChange={(e) => setOfferBadge(e.target.value)}
+                  />
+                </div>
+                <label className="perm-check">
+                  <input type="checkbox" checked={hasTopOffer} onChange={(e) => setHasTopOffer(e.target.checked)} />
+                  Mark as Top Offer
+                </label>
+                <label className="perm-check">
+                  <input type="checkbox" checked={isBranded} onChange={(e) => setIsBranded(e.target.checked)} />
+                  Show in "Top brands for you"
+                </label>
+                <label className="perm-check">
+                  <input type="checkbox" checked={isNewShop} onChange={(e) => setIsNewShop(e.target.checked)} />
+                  Show in "New on zu online"
+                </label>
+              </div>
             </div>
 
             <button type="submit" className="btn-primary" style={{ maxWidth: 300 }}>

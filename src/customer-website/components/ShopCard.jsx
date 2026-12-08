@@ -30,50 +30,50 @@ export default function ShopCard({ shop, foodItems = [] }) {
         {heroPhoto ? (
           <img src={heroPhoto} alt={shop.name} className="z-shop-img" loading="lazy" />
         ) : (
-          <span style={{ fontSize: 54 }}>{shop.emoji}</span>
+          <span className="z-shop-emoji">{shop.emoji || '🍽️'}</span>
         )}
-        <div className="z-shop-scrim" />
 
-        <span className="z-shop-time-pill">
-          <Clock size={12} /> {shop.time} • {shop.distanceKm} km
+        {/* Rating badge — bottom-right overlay */}
+        <span className="z-rating-badge">
+          <Star size={11} fill="#fff" color="#fff" /> {shop.rating}
         </span>
 
-        <div className="z-shop-offer-text">
-          {shop.isOpen ? (
-            shop.offerBadge || 'GREAT OFFERS'
-          ) : (
-            <>
-              <Lock size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-              CURRENTLY CLOSED
-            </>
-          )}
-        </div>
+        {!shop.isOpen && (
+          <div className="z-shop-closed-overlay">
+            <Lock size={14} /> CURRENTLY CLOSED
+          </div>
+        )}
       </div>
 
       <div className="z-shop-body">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <h3 className="z-shop-name">{shop.name}</h3>
-          <span className="z-rating-badge">
-            {shop.rating} <Star size={11} fill="#fff" color="#fff" />
+        <h3 className="z-shop-name">{shop.name}</h3>
+
+        <div className="z-shop-meta">
+          {shop.freeDelivery ? (
+            <span className="z-shop-meta-free">Free Delivery</span>
+          ) : (
+            <span className="z-shop-meta-fee">
+              <Star size={10} fill="currentColor" /> {shop.distanceKm ? `€${shop.distanceKm}` : '€1.50'} delivery
+            </span>
+          )}
+          <span className="z-shop-meta-dot">•</span>
+          <span className="z-shop-meta-time">
+            <Clock size={11} /> {shop.time}
           </span>
         </div>
 
-        <p className="z-shop-cuisine">
-          {shop.cuisine} • {shop.zone}
-        </p>
-
-        {shop.specialMention && (
-          <div className="z-special-mention">{shop.specialMention}</div>
+        {/* Special badge — "Bolt's Finest" style */}
+        {(shop.offerBadge || shop.hasTopOffer || shop.isBranded) && (
+          <div className="z-shop-special-row">
+            {shop.isBranded && <span className="z-finest-badge">✦ zu's Finest</span>}
+            {shop.hasTopOffer && shop.offerBadge && (
+              <span className="z-offer-pill">{shop.offerBadge}</span>
+            )}
+            {shop.specialMention && (
+              <span className="z-shop-special-mention">{shop.specialMention}</span>
+            )}
+          </div>
         )}
-
-        <div className="z-shop-footer">
-          <span style={{ color: shop.freeDelivery ? '#16a34a' : '#64748b', fontWeight: 700 }}>
-            {shop.freeDelivery ? 'Free Delivery' : `${shop.zone} Delivery`}
-          </span>
-          <span style={{ color: shop.isOpen ? '#0284c7' : '#64748b', fontWeight: 800 }}>
-            {shop.isOpen ? 'Order Now →' : 'Closed'}
-          </span>
-        </div>
       </div>
     </div>
   );

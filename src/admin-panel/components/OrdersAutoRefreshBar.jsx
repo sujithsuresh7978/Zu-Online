@@ -73,16 +73,16 @@ export default function OrdersAutoRefreshBar({
   useEffect(() => {
     if (!enabled) return undefined;
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          runRefresh();
-          return intervalSec;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [enabled, intervalSec, runRefresh]);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || secondsLeft > 0) return;
+    setSecondsLeft(intervalSec);
+    runRefresh();
+  }, [enabled, secondsLeft, intervalSec, runRefresh]);
 
   const formattedTime = lastSyncedAt.toLocaleTimeString([], {
     hour: '2-digit',
