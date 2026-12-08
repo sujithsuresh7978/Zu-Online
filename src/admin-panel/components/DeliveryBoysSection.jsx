@@ -221,6 +221,65 @@ export default function DeliveryBoysSection({
     });
   }, [riderOrdersAll, fromDate, toDate]);
 
+  // Precompute metrics per rider cleanly for Table View (placed BEFORE early return!)
+  const riderRows = useMemo(() => {
+    return deliveryBoys.map((db, index) => {
+      const assignedAll = orders.filter((o) => o.deliveryBoyId === db.id);
+      const currentlyAssigned = assignedAll.filter(
+        (o) => !['Delivered', 'Cancelled', 'Rejected'].includes(o.status)
+      ).length;
+      const cashInHand = assignedAll
+        .filter(
+          (o) =>
+            (o.paymentMethod || '').toUpperCase().includes('COD') &&
+            !['Cancelled', 'Rejected'].includes(o.status) &&
+            !o.codReceivedDate
+        )
+        .reduce((s, o) => s + Number(o.total || 0), 0);
+
+      return {
+        ...db,
+        sl: index + 1,
+        totalOrdersCount: assignedAll.length,
+        currentlyAssignedCount: currentlyAssigned,
+        cashInHand,
+        ratingVal: Number(db.rating ?? 5.0),
+      };
+    });
+  }, [deliveryBoys, orders]);
+
+  const filteredRiderRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = riderRows.filter((r) => {
+      if (zoneFilter !== 'ALL' && (r.zone || '').toLowerCase() !== zoneFilter.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.phone || '').toLowerCase().includes(q) ||
+        (r.zone || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q)
+      );
+    });
+
+    const sorted = [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'name') cmp = (a.name || '').localeCompare(b.name || '');
+      else if (sortBy === 'orders') cmp = a.totalOrdersCount - b.totalOrdersCount;
+      else if (sortBy === 'cash') cmp = a.cashInHand - b.cashInHand;
+      else if (sortBy === 'status') cmp = Number(Boolean(b.isOnDuty)) - Number(Boolean(a.isOnDuty));
+      else cmp = a.sl - b.sl;
+      return sortDir === 'desc' ? -cmp : cmp;
+    });
+    return sorted;
+  }, [riderRows, searchQuery, zoneFilter, sortBy, sortDir]);
+
+  const totalCashInHand = useMemo(
+    () => filteredRiderRows.reduce((s, r) => s + r.cashInHand, 0),
+    [filteredRiderRows]
+  );
+
   const setQuickRange = (preset) => {
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
@@ -831,65 +890,6 @@ export default function DeliveryBoysSection({
       </div>
     );
   }
-
-  // Precompute metrics per rider cleanly for Table View
-  const riderRows = useMemo(() => {
-    return deliveryBoys.map((db, index) => {
-      const assignedAll = orders.filter((o) => o.deliveryBoyId === db.id);
-      const currentlyAssigned = assignedAll.filter(
-        (o) => !['Delivered', 'Cancelled', 'Rejected'].includes(o.status)
-      ).length;
-      const cashInHand = assignedAll
-        .filter(
-          (o) =>
-            (o.paymentMethod || '').toUpperCase().includes('COD') &&
-            !['Cancelled', 'Rejected'].includes(o.status) &&
-            !o.codReceivedDate
-        )
-        .reduce((s, o) => s + Number(o.total || 0), 0);
-
-      return {
-        ...db,
-        sl: index + 1,
-        totalOrdersCount: assignedAll.length,
-        currentlyAssignedCount: currentlyAssigned,
-        cashInHand,
-        ratingVal: Number(db.rating ?? 5.0),
-      };
-    });
-  }, [deliveryBoys, orders]);
-
-  const filteredRiderRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = riderRows.filter((r) => {
-      if (zoneFilter !== 'ALL' && (r.zone || '').toLowerCase() !== zoneFilter.toLowerCase()) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        (r.name || '').toLowerCase().includes(q) ||
-        (r.phone || '').toLowerCase().includes(q) ||
-        (r.zone || '').toLowerCase().includes(q) ||
-        (r.id || '').toLowerCase().includes(q)
-      );
-    });
-
-    const sorted = [...list].sort((a, b) => {
-      let cmp = 0;
-      if (sortBy === 'name') cmp = (a.name || '').localeCompare(b.name || '');
-      else if (sortBy === 'orders') cmp = a.totalOrdersCount - b.totalOrdersCount;
-      else if (sortBy === 'cash') cmp = a.cashInHand - b.cashInHand;
-      else if (sortBy === 'status') cmp = Number(Boolean(b.isOnDuty)) - Number(Boolean(a.isOnDuty));
-      else cmp = a.sl - b.sl;
-      return sortDir === 'desc' ? -cmp : cmp;
-    });
-    return sorted;
-  }, [riderRows, searchQuery, zoneFilter, sortBy, sortDir]);
-
-  const totalCashInHand = useMemo(
-    () => filteredRiderRows.reduce((s, r) => s + r.cashInHand, 0),
-    [filteredRiderRows]
-  );
 
   const totalPages = Math.max(1, Math.ceil(filteredRiderRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
