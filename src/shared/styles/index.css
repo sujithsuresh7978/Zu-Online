@@ -34,7 +34,7 @@ html,
 body {
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -5885,4 +5885,14 @@ select {
 [data-theme="dark"] .pcm-opt-row:hover,
 [data-theme="dark"] .pcm-opt-row.active {
   background: #162238;
+}
+
+.modal-card {
+  background: var(--surface, #ffffff);
+  color: var(--slate-900, #0f172a);
+  width: min(440px, calc(100% - 24px));
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 24px 55px rgba(15, 23, 42, 0.3);
+  border: 1px solid var(--slate-200, #e2e8f0);
 }

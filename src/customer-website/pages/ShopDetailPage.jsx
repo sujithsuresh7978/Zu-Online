@@ -424,7 +424,7 @@ export default function ShopDetailPage({
       {/* Shop More Info Modal */}
       {showInfoModal && (
         <div className="modal-backdrop" onClick={() => setShowInfoModal(false)} style={{ zIndex: 110 }}>
-          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+          <div className="auth-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>{shop.name}</h3>
               <button type="button" className="nav-btn" onClick={() => setShowInfoModal(false)}>
