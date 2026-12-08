@@ -707,14 +707,36 @@ function AppCoordinator() {
     saveDeliveryBoys(updated);
   };
 
-  const handleToggleRiderDuty = (boyId) => {
+  const handleCollectAllRiderCod = (riderIds = [], receivedBy = 'admin') => {
+    const idSet = new Set(riderIds);
+    const today = new Date().toISOString().slice(0, 10);
+    const updated = orders.map((o) => {
+      const isCod = (o.paymentMethod || '').toUpperCase().includes('COD');
+      const isCancelled = ['Cancelled', 'Rejected'].includes(o.status);
+      if (isCod && !isCancelled && !o.codReceivedDate && idSet.has(o.deliveryBoyId)) {
+        return {
+          ...o,
+          codReceivedDate: today,
+          codReceivedBy: receivedBy,
+          paymentStatus: 'Received',
+        };
+      }
+      return o;
+    });
+    setOrders(updated);
+    saveOrders(updated);
+  };
+
+  const handleBulkSetRiderDuty = (riderIds = [], turnOn = true) => {
+    const idSet = new Set(riderIds);
     const now = Date.now();
     const updated = deliveryBoys.map((b) => {
-      if (b.id !== boyId) return b;
-      if (b.isOnDuty) {
-        const elapsed = b.dutyStartedAt
-          ? Math.max(1, Math.floor((now - new Date(b.dutyStartedAt).getTime()) / 60000))
-          : 0;
+      if (!idSet.has(b.id)) return b;
+      if (!turnOn) {
+        const elapsed =
+          b.isOnDuty && b.dutyStartedAt
+            ? Math.max(1, Math.floor((now - new Date(b.dutyStartedAt).getTime()) / 60000))
+            : 0;
         return {
           ...b,
           isOnDuty: false,
@@ -726,12 +748,17 @@ function AppCoordinator() {
       return {
         ...b,
         isOnDuty: true,
-        dutyStartedAt: new Date(now).toISOString(),
+        dutyStartedAt: b.dutyStartedAt || new Date(now).toISOString(),
         status: 'Available',
       };
     });
     setDeliveryBoys(updated);
     saveDeliveryBoys(updated);
+  };
+  const handleToggleRiderDuty = (boyId) => {
+    const target = deliveryBoys.find((b) => b.id === boyId);
+    if (!target) return;
+    handleBulkSetRiderDuty([boyId], !target.isOnDuty);
   };
 
   const handleAddZone = (zone) => {
@@ -877,6 +904,8 @@ function AppCoordinator() {
         onUpdateDeliveryBoy={handleUpdateDeliveryBoy}
         onDeleteDeliveryBoy={handleDeleteDeliveryBoy}
         onToggleRiderDuty={handleToggleRiderDuty}
+        onBulkSetRiderDuty={handleBulkSetRiderDuty}
+        onCollectAllRiderCod={handleCollectAllRiderCod}
         zones={zones}
         onAddZone={handleAddZone}
         onUpdateZone={handleUpdateZone}

@@ -4,6 +4,15 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.7.0] — 2026-12-08
+### Deliveryman Table View, Cash In Hand Tracking & Bulk Rider Actions
+- **Deliveryman List Redesign (`DeliveryBoysSection.jsx`, `StaffPortalPage.jsx`, `App.jsx`):**
+  - Replaced the card list with a clean, searchable, sortable, paginated **Deliveryman Table** (`Sl`, `Name` with photo & star rating, `Contact Info`, `Zone`, `Total Orders`, `Cash In Hand`, `Availability Status` showing `Currently assigned orders` & `Active status: Online/Offline`, and `Actions`).
+  - Added header metrics & filters: **`Deliveryman List`** count badge, **`Total Cash In Hand`** live tracker, **`All Zones`** filter dropdown, `Ex : search name` search box, and **CSV Export**.
+  - Added bulk management actions with confirmation modals: **`Active All Rider(s)`** (green), **`Deactive All Rider(s)`** (red), and **`Collect COD [All]`** (teal).
+
+---
+
 ## [v2.6.1] — 2026-12-08
 ### Bolt-Style Customer Website Interactive Map UI (Address Picker Modal & Shop Mini-Map)
 - **Interactive Address & Zone Map Modal (`LocationGate.jsx`, `CustomerApp.jsx`, `mapUtils.js`):**

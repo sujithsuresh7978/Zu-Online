@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Edit2,
   Eye,
   EyeOff,
@@ -15,8 +16,11 @@ import {
   Mail,
   MessageCircle,
   PhoneCall,
+  Search,
   ShoppingBag,
+  Star,
   Trash2,
+  UserCheck,
   Wallet,
 } from 'lucide-react';
 import { cropImageTo500x500 } from '../../shared/services/imageCrop';
@@ -44,10 +48,13 @@ export default function DeliveryBoysSection({
   deliveryBoys,
   orders = [],
   zones,
+  currentEmployee = null,
   onAddDeliveryBoy,
   onUpdateDeliveryBoy,
   onDeleteDeliveryBoy,
   onToggleRiderDuty,
+  onBulkSetRiderDuty,
+  onCollectAllRiderCod,
   subPerms = ['details_only', 'working_time', 'sensitive_docs', 'add_rider'],
 }) {
   const canWorkingTime = subPerms.includes('working_time');
@@ -82,9 +89,18 @@ export default function DeliveryBoysSection({
   const [wdMethod, setWdMethod] = useState('Bank Transfer');
   const [wdNote, setWdNote] = useState('');
 
-  // Delete Confirmation Popups
+  // Delete & Bulk Action Confirmation Popups
   const [pendingDeleteRider, setPendingDeleteRider] = useState(null);
   const [pendingDeleteWd, setPendingDeleteWd] = useState(null);
+  const [pendingBulkAction, setPendingBulkAction] = useState(null); // { type: 'activate' | 'deactivate' | 'collect_cod' }
+
+  // Table Filters, Sorting & Pagination (Deliveryman List View)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [zoneFilter, setZoneFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('sl'); // 'sl' | 'name' | 'orders' | 'cash' | 'status'
+  const [sortDir, setSortDir] = useState('asc');
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
 
   const handleFileUpload = (setter) => async (e) => {
     const file = e.target.files?.[0];
@@ -816,11 +832,159 @@ export default function DeliveryBoysSection({
     );
   }
 
+  // Precompute metrics per rider cleanly for Table View
+  const riderRows = useMemo(() => {
+    return deliveryBoys.map((db, index) => {
+      const assignedAll = orders.filter((o) => o.deliveryBoyId === db.id);
+      const currentlyAssigned = assignedAll.filter(
+        (o) => !['Delivered', 'Cancelled', 'Rejected'].includes(o.status)
+      ).length;
+      const cashInHand = assignedAll
+        .filter(
+          (o) =>
+            (o.paymentMethod || '').toUpperCase().includes('COD') &&
+            !['Cancelled', 'Rejected'].includes(o.status) &&
+            !o.codReceivedDate
+        )
+        .reduce((s, o) => s + Number(o.total || 0), 0);
+
+      return {
+        ...db,
+        sl: index + 1,
+        totalOrdersCount: assignedAll.length,
+        currentlyAssignedCount: currentlyAssigned,
+        cashInHand,
+        ratingVal: Number(db.rating ?? 5.0),
+      };
+    });
+  }, [deliveryBoys, orders]);
+
+  const filteredRiderRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = riderRows.filter((r) => {
+      if (zoneFilter !== 'ALL' && (r.zone || '').toLowerCase() !== zoneFilter.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (r.name || '').toLowerCase().includes(q) ||
+        (r.phone || '').toLowerCase().includes(q) ||
+        (r.zone || '').toLowerCase().includes(q) ||
+        (r.id || '').toLowerCase().includes(q)
+      );
+    });
+
+    const sorted = [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'name') cmp = (a.name || '').localeCompare(b.name || '');
+      else if (sortBy === 'orders') cmp = a.totalOrdersCount - b.totalOrdersCount;
+      else if (sortBy === 'cash') cmp = a.cashInHand - b.cashInHand;
+      else if (sortBy === 'status') cmp = Number(Boolean(b.isOnDuty)) - Number(Boolean(a.isOnDuty));
+      else cmp = a.sl - b.sl;
+      return sortDir === 'desc' ? -cmp : cmp;
+    });
+    return sorted;
+  }, [riderRows, searchQuery, zoneFilter, sortBy, sortDir]);
+
+  const totalCashInHand = useMemo(
+    () => filteredRiderRows.reduce((s, r) => s + r.cashInHand, 0),
+    [filteredRiderRows]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filteredRiderRows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const visibleRiderRows = filteredRiderRows.slice(startIdx, startIdx + pageSize);
+
+  const toggleSort = (col) => {
+    if (sortBy === col) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir('asc');
+    }
+  };
+
+  const handleExportRidersCsv = () => {
+    const header = [
+      'Sl',
+      'Rider ID',
+      'Name',
+      'Rating',
+      'Contact Info',
+      'Zone',
+      'Total Orders',
+      'Cash In Hand (€)',
+      'Currently Assigned Orders',
+      'Active Status',
+    ];
+    const rows = filteredRiderRows.map((r, i) => [
+      i + 1,
+      r.id,
+      `"${(r.name || '').replace(/"/g, '""')}"`,
+      r.ratingVal.toFixed(1),
+      `"${r.phone || ''}"`,
+      `"${r.zone || ''}"`,
+      r.totalOrdersCount,
+      r.cashInHand.toFixed(2),
+      r.currentlyAssignedCount,
+      r.isOnDuty ? 'Online' : 'Offline',
+    ]);
+    const csv = [header.join(','), ...rows.map((row) => row.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `zu-deliveryman-list-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const executeBulkAction = () => {
+    if (!pendingBulkAction) return;
+    const ids = filteredRiderRows.map((r) => r.id);
+    if (pendingBulkAction.type === 'activate') {
+      onBulkSetRiderDuty?.(ids, true);
+      setSavedMsg(`Activated ${ids.length} rider(s) to Online!`);
+    } else if (pendingBulkAction.type === 'deactivate') {
+      onBulkSetRiderDuty?.(ids, false);
+      setSavedMsg(`Set ${ids.length} rider(s) Offline.`);
+    } else if (pendingBulkAction.type === 'collect_cod') {
+      onCollectAllRiderCod?.(ids, currentEmployee?.name || currentEmployee?.id || 'Admin');
+      setSavedMsg(`Collected pending COD balances for ${ids.length} rider(s)!`);
+    }
+    setPendingBulkAction(null);
+    setTimeout(() => setSavedMsg(''), 3500);
+  };
+
   return (
     <div>
-      <h1 className="section-title">
-        {canWorkingTime ? 'Delivery Boys & Working Time' : 'Delivery Boys (Basic Details)'}
-      </h1>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+        <h1 className="sb-page-heading" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <UserCheck size={21} color="#0284c7" />
+          Deliveryman
+        </h1>
+
+        <div className="subtab-bar" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={`nav-btn ${subTab === 'default' ? 'active' : ''}`}
+            onClick={() => setSubTab('default')}
+          >
+            Deliveryman List ({deliveryBoys.length})
+          </button>
+          {canAddRider && (
+            <button
+              type="button"
+              className={`nav-btn ${subTab === 'add' ? 'active' : ''}`}
+              onClick={() => setSubTab('add')}
+            >
+              + Add Delivery Boy
+            </button>
+          )}
+        </div>
+      </div>
+
       {savedMsg && (
         <div
           className="otp-demo-box"
@@ -830,145 +994,397 @@ export default function DeliveryBoysSection({
         </div>
       )}
 
-      <div className="subtab-bar">
-        <button
-          type="button"
-          className={`nav-btn ${subTab === 'default' ? 'active' : ''}`}
-          onClick={() => setSubTab('default')}
-        >
-          {canWorkingTime
-            ? `Riders & Working Time (${deliveryBoys.length})`
-            : `Rider Details (${deliveryBoys.length})`}
-        </button>
-        {canAddRider && (
-          <button
-            type="button"
-            className={`nav-btn ${subTab === 'add' ? 'active' : ''}`}
-            onClick={() => setSubTab('add')}
-          >
-            + Add Delivery Boy
-          </button>
-        )}
-      </div>
-
       {subTab === 'default' || !canAddRider ? (
-        <div className="panel-card">
-          <p className="section-subtitle" style={{ marginBottom: 14 }}>
-            {canWorkingTime
-              ? 'Click any rider to open their Full Page Workspace (Orders, Date Statements, Withdrawals, WhatsApp/Email & KYC Vault).'
-              : 'Viewing basic delivery rider contact, vehicle, and zone details.'}
-          </p>
-          {deliveryBoys.map((db) => (
-            <div
-              key={db.id}
-              className="banner-list-item"
-              style={{
-                alignItems: 'flex-start',
-                cursor: canSensitiveDocs || canWorkingTime ? 'pointer' : 'default',
-              }}
-              onClick={() => {
-                if (canSensitiveDocs || canWorkingTime) openRiderWorkspace(db);
-              }}
-            >
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                {db.photo ? (
-                  <img
-                    src={db.photo}
-                    alt={db.name}
-                    style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }}
-                  />
-                ) : (
-                  <div className="brand-badge" style={{ width: 52, height: 52, borderRadius: '50%' }}>
-                    {db.name[0]}
-                  </div>
-                )}
-
-                <div>
-                  <div style={{ fontWeight: 800 }}>
-                    {db.name} <span style={{ color: '#0284c7' }}>({db.id})</span>
-                  </div>
-                  <div style={{ fontSize: 12, color: '#475569' }}>
-                    {db.vehicle} • Zone: <b>{db.zone}</b>
-                    {canSensitiveDocs ? (
-                      <>
-                        {' '}
-                        • <Lock size={11} style={{ verticalAlign: '-1px' }} /> DL:{' '}
-                        <code>{maskSecret(db.drivingLicence, 4)}</code>
-                      </>
-                    ) : null}
-                  </div>
-                  {canSensitiveDocs && (
-                    <div style={{ fontSize: 12, color: '#475569' }}>
-                      {db.idProofType || 'ID'}: <code>{maskSecret(db.idProofNumber, 4)}</code>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
-                    <span className={`status-badge ${db.isOnDuty ? 'open' : 'soon'}`}>
-                      {db.isOnDuty ? 'ON DUTY' : 'OFF DUTY'}
-                    </span>
-                    {canWorkingTime && (
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#0369a1',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                        }}
-                      >
-                        <Clock size={13} />
-                        Working Time:{' '}
-                        {formatWorkedDuration(db.totalWorkedMinutes, db.dutyStartedAt, db.isOnDuty)}
-                      </span>
-                    )}
-                  </div>
-                </div>
+        <div className="sb-table-card" style={{ padding: 16 }}>
+          {/* Top Summary & Zone Dropdown Row matching reference */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginBottom: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontWeight: 800, fontSize: 15, color: '#0f172a' }}>
+                  Deliveryman List
+                </span>
+                <span
+                  style={{
+                    background: '#e2e8f0',
+                    color: '#0f172a',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                  }}
+                >
+                  {filteredRiderRows.length}
+                </span>
               </div>
 
-              <div
-                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {canWorkingTime && (
-                  <button
-                    type="button"
-                    className={db.isOnDuty ? 'danger-btn' : 'nav-btn active'}
-                    onClick={() => onToggleRiderDuty(db.id)}
-                  >
-                    {db.isOnDuty ? 'Clock Off' : 'Clock On'}
-                  </button>
-                )}
-                {(canSensitiveDocs || canWorkingTime) && (
-                  <button
-                    type="button"
-                    className="nav-btn"
-                    style={{ padding: '6px 10px', fontSize: 12 }}
-                    onClick={() => openRiderWorkspace(db)}
-                  >
-                    Open Page
-                  </button>
-                )}
-                <a
-                  href={`tel:${db.phone}`}
-                  className="nav-btn"
-                  style={{ textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: 14, color: '#334155' }}>
+                  Total Cash In Hand
+                </span>
+                <span
+                  style={{
+                    background: '#e2e8f0',
+                    color: '#0f172a',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                  }}
                 >
-                  <PhoneCall size={13} />
-                </a>
-                {onDeleteDeliveryBoy && canAddRider && (
-                  <button
-                    type="button"
-                    className="danger-btn"
-                    style={{ padding: '6px 10px', fontSize: 12 }}
-                    onClick={() => setPendingDeleteRider(db)}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
+                  €{totalCashInHand.toFixed(2)}
+                </span>
               </div>
             </div>
-          ))}
+
+            <select
+              aria-label="Filter riders by zone"
+              className="form-input"
+              style={{ width: 'auto', minWidth: 160, padding: '7px 12px', fontSize: 13 }}
+              value={zoneFilter}
+              onChange={(e) => {
+                setZoneFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All Zones</option>
+              {zones.map((z) => (
+                <option key={z.id} value={z.name}>
+                  {z.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Search + Export Row */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div className="ym-search-group">
+                <input
+                  type="text"
+                  className="ym-search-input"
+                  placeholder="Ex : search name"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                />
+                <button type="button" className="ym-search-btn" aria-label="Search riders">
+                  <Search size={15} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="ym-tool-btn"
+                onClick={handleExportRidersCsv}
+              >
+                <Download size={14} /> Export
+              </button>
+            </div>
+          </div>
+
+          {/* 3 Color Action Buttons Row: Active All / Deactive All / Collect COD [All] */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+            {canWorkingTime && (
+              <>
+                <button
+                  type="button"
+                  style={{
+                    border: 'none',
+                    borderRadius: 8,
+                    padding: '8px 16px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    background: '#16a34a',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => setPendingBulkAction({ type: 'activate' })}
+                >
+                  Active All Rider(s)
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    border: 'none',
+                    borderRadius: 8,
+                    padding: '8px 16px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    background: '#ef4444',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => setPendingBulkAction({ type: 'deactivate' })}
+                >
+                  Deactive All Rider(s)
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              style={{
+                border: 'none',
+                borderRadius: 8,
+                padding: '8px 16px',
+                fontSize: 13,
+                fontWeight: 700,
+                background: '#0891b2',
+                color: '#ffffff',
+                cursor: 'pointer',
+              }}
+              onClick={() => setPendingBulkAction({ type: 'collect_cod' })}
+            >
+              Collect COD [All]
+            </button>
+          </div>
+
+          {/* Tabular Deliveryman Grid */}
+          <div className="sb-table-scroll">
+            <table className="sb-data-table">
+              <thead>
+                <tr>
+                  <th onClick={() => toggleSort('sl')} style={{ cursor: 'pointer' }}>
+                    Sl {sortBy === 'sl' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  </th>
+                  <th onClick={() => toggleSort('name')} style={{ cursor: 'pointer' }}>
+                    Name {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  </th>
+                  <th>Contact Info</th>
+                  <th>Zone</th>
+                  <th onClick={() => toggleSort('orders')} style={{ cursor: 'pointer' }}>
+                    Total Orders {sortBy === 'orders' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  </th>
+                  <th onClick={() => toggleSort('cash')} style={{ cursor: 'pointer' }}>
+                    Cash In Hand {sortBy === 'cash' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  </th>
+                  <th onClick={() => toggleSort('status')} style={{ cursor: 'pointer' }}>
+                    Availability Status {sortBy === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
+                  </th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRiderRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 26, color: '#64748b' }}>
+                      No delivery riders match your search or zone filter.
+                    </td>
+                  </tr>
+                ) : (
+                  visibleRiderRows.map((db, idx) => (
+                    <tr
+                      key={db.id}
+                      style={{
+                        cursor: canSensitiveDocs || canWorkingTime ? 'pointer' : 'default',
+                      }}
+                      onClick={() => {
+                        if (canSensitiveDocs || canWorkingTime) openRiderWorkspace(db);
+                      }}
+                    >
+                      <td style={{ fontWeight: 700, color: '#475569' }}>
+                        {startIdx + idx + 1}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {db.photo ? (
+                            <img
+                              src={db.photo}
+                              alt={db.name}
+                              style={{
+                                width: 42,
+                                height: 42,
+                                borderRadius: 10,
+                                objectFit: 'cover',
+                                flexShrink: 0,
+                              }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: 42,
+                                height: 42,
+                                borderRadius: 10,
+                                background: '#e0f2fe',
+                                color: '#0369a1',
+                                fontWeight: 800,
+                                display: 'grid',
+                                placeItems: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {db.name[0]}
+                            </div>
+                          )}
+                          <div>
+                            <div style={{ fontWeight: 700, color: '#0f172a' }}>{db.name}</div>
+                            <div
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                color: '#0891b2',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                              }}
+                            >
+                              <Star size={11} fill="#0891b2" color="#0891b2" />
+                              {db.ratingVal.toFixed(1)}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ fontSize: 13, color: '#334155' }}>
+                        <div>{db.phone}</div>
+                        {db.email && (
+                          <div style={{ fontSize: 11, color: '#64748b' }}>{db.email}</div>
+                        )}
+                      </td>
+                      <td style={{ fontWeight: 600 }}>{db.zone}</td>
+                      <td style={{ fontWeight: 700 }}>{db.totalOrdersCount}</td>
+                      <td style={{ fontWeight: 800, color: db.cashInHand > 0 ? '#0f172a' : '#475569' }}>
+                        €{db.cashInHand.toFixed(2)}
+                      </td>
+                      <td style={{ fontSize: 12.5 }}>
+                        <div style={{ color: '#475569' }}>
+                          Currently assigned orders : <b>{db.currentlyAssignedCount}</b>
+                        </div>
+                        <div style={{ marginTop: 2 }}>
+                          Active status :{' '}
+                          <b style={{ color: db.isOnDuty ? '#16a34a' : '#64748b' }}>
+                            {db.isOnDuty ? 'Online' : 'Offline'}
+                          </b>
+                        </div>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {canWorkingTime && (
+                            <button
+                              type="button"
+                              className={db.isOnDuty ? 'danger-btn' : 'nav-btn active'}
+                              style={{ padding: '4px 8px', fontSize: 11 }}
+                              onClick={() => onToggleRiderDuty(db.id)}
+                            >
+                              {db.isOnDuty ? 'Offline' : 'Online'}
+                            </button>
+                          )}
+                          {(canSensitiveDocs || canWorkingTime) && (
+                            <button
+                              type="button"
+                              className="nav-btn"
+                              style={{ padding: '4px 8px', fontSize: 11 }}
+                              onClick={() => openRiderWorkspace(db)}
+                            >
+                              Open
+                            </button>
+                          )}
+                          {db.cashInHand > 0 && onCollectAllRiderCod && (
+                            <button
+                              type="button"
+                              className="nav-btn active"
+                              style={{ padding: '4px 8px', fontSize: 11, background: '#0891b2', borderColor: '#0891b2' }}
+                              onClick={() => {
+                                onCollectAllRiderCod([db.id], currentEmployee?.name || 'Admin');
+                                setSavedMsg(`Collected €${db.cashInHand.toFixed(2)} COD from ${db.name}`);
+                                setTimeout(() => setSavedMsg(''), 3000);
+                              }}
+                            >
+                              Collect COD
+                            </button>
+                          )}
+                          {onDeleteDeliveryBoy && canAddRider && (
+                            <button
+                              type="button"
+                              className="danger-btn"
+                              style={{ padding: '4px 7px', fontSize: 11 }}
+                              onClick={() => setPendingDeleteRider(db)}
+                              title="Delete rider"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="sb-table-footer" style={{ marginTop: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="nav-btn"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                ‹
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pNum) => (
+                <button
+                  key={pNum}
+                  type="button"
+                  className={`nav-btn ${safePage === pNum ? 'active' : ''}`}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: 12,
+                    ...(safePage === pNum
+                      ? { background: '#0891b2', borderColor: '#0891b2', color: '#fff' }
+                      : {}),
+                  }}
+                  onClick={() => setPage(pNum)}
+                >
+                  {pNum}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="nav-btn"
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                ›
+              </button>
+            </div>
+
+            <select
+              className="sb-page-size-select"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={10}>10 / page</option>
+              <option value={25}>25 / page</option>
+              <option value={50}>50 / page</option>
+            </select>
+          </div>
         </div>
       ) : (
         <div className="panel-card" style={{ maxWidth: 640 }}>
@@ -1094,6 +1510,42 @@ export default function DeliveryBoysSection({
               Register Delivery Boy
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Bulk Action Confirmation Popup */}
+      {pendingBulkAction && (
+        <div className="modal-backdrop" onClick={() => setPendingBulkAction(null)} style={{ zIndex: 120 }}>
+          <div className="auth-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>
+              {pendingBulkAction.type === 'activate'
+                ? 'Activate All Visible Riders?'
+                : pendingBulkAction.type === 'deactivate'
+                ? 'Deactivate All Visible Riders?'
+                : 'Collect All Pending COD Balances?'}
+            </h3>
+            <p className="section-subtitle" style={{ marginBottom: 16 }}>
+              {pendingBulkAction.type === 'collect_cod'
+                ? `Mark €${totalCashInHand.toFixed(2)} Cash In Hand across ${filteredRiderRows.length} visible rider(s) as Received?`
+                : `Apply to ${filteredRiderRows.length} rider(s) currently shown (${zoneFilter === 'ALL' ? 'All Zones' : zoneFilter})?`}
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setPendingBulkAction(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={pendingBulkAction.type === 'deactivate' ? 'danger-btn' : 'btn-primary'}
+                onClick={executeBulkAction}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
