@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.6.0] — 2026-12-08
+### Interactive Free Map (OpenStreetMap + Leaflet) Delivery Zones, Map-Based KM Radius & Polygon Surroundings
+- **Interactive Zone Map Manager (`ZonesMapSection.jsx`, `geo.js`, `StaffPortalPage.jsx`, `App.jsx`):**
+  - Integrated free **OpenStreetMap + Leaflet** maps (`leaflet`) inside `Delivery Zones & Radius` with zero API keys required.
+  - **Add / Edit Zone on Map:** Search any city/area using free Nominatim geocoding or click quick presets (`Sliema`, `Valletta`, `Mellieha`, `Msida`, `Bugibba`, `Kochi`).
+  - **Circle Radius (KM) & Measure Mode:** Click or drag the center pin on the map, adjust the **KM radius slider / number input (`0.5 km – 50 km`)** to resize the shaded delivery circle live, or click **Measure Radius on Map** to pick an outer edge landmark and calculate the exact km distance automatically.
+  - **Custom Surroundings Boundary (Polygon Mode):** Click multiple points around the map to draw a custom boundary area with `Undo Point` & `Clear Points`.
+  - **All Zones Master Map & Full CRUD:** Displays all configured zones on a single overview OpenStreetMap with tooltips, inline KM adjustment, `Edit on Map`, Active/Disabled toggle, and Delete with confirmation popup.
+  - Added Haversine distance & point-in-polygon zone matching (`geo.js`, `billing.js`).
+
+---
+
 ## [v2.5.0] — 2026-12-08
 ### Bolt-Style Shop Detail Layout, Working Sticky Menu Sidebar & Product Suggestions / Add-ons Modal
 - **Redesigned Shop Page (`ShopDetailPage.jsx`, `index.css`):**

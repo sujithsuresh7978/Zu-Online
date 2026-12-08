@@ -1,4 +1,5 @@
 import { DEFAULT_COUPONS } from '../data/initialData';
+import { findMatchingZoneForLocation } from './geo';
 
 export function buildCustomizedCartKey(baseId, variantLabel = '', selectedAddons = []) {
   const cleanVariant = variantLabel || '';
@@ -100,8 +101,12 @@ export function calculateBill(
 
   const primaryShopId = cartItems[0]?.shopId;
   const primaryShop = shops.find((s) => s.id === primaryShopId);
-  const matchingZone = zones.find((z) =>
-    (locationLabel || '').toLowerCase().includes(z.name.toLowerCase())
+  const matchingZone = findMatchingZoneForLocation(
+    zones,
+    locationLabel,
+    primaryShop && primaryShop.lat && primaryShop.lng
+      ? { lat: primaryShop.lat, lng: primaryShop.lng }
+      : null
   );
 
   const baseDeliveryFee = primaryShop?.freeDelivery

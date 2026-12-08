@@ -40,6 +40,7 @@ import CustomerProfileModal from '../components/CustomerProfileModal';
 import CategoryManagerSection from '../components/CategoryManagerSection';
 import FoodManagerSection, { FOOD_SUB_PAGES } from '../components/FoodManagerSection';
 import BannersManagerSection, { BANNER_SUB_PAGES } from '../components/BannersManagerSection';
+import ZonesMapSection from '../components/ZonesMapSection';
 
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -117,8 +118,10 @@ export default function StaffPortalPage({
   onToggleRiderDuty,
   zones,
   onAddZone,
+  onUpdateZone,
   onToggleZone,
   onUpdateZoneRadius,
+  onDeleteZone,
   supportTickets,
   reviews,
   currentCustomer,
@@ -189,10 +192,7 @@ export default function StaffPortalPage({
   const [termContent, setTermContent] = useState('');
   const [editingTermId, setEditingTermId] = useState('');
 
-  // Zone Form
-  const [zoneName, setZoneName] = useState('');
-  const [zoneFee, setZoneFee] = useState('2.5');
-  const [zoneRadius, setZoneRadius] = useState('5');
+  // Zone Form state moved to ZonesMapSection component
 
   const currentEmployee = staffSession
     ? employees.find((e) => e.id === staffSession.id) || staffSession
@@ -259,7 +259,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.5.0</div>
+          <div className="split-version-tag">Software Version : v2.6.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -1170,86 +1170,18 @@ export default function StaffPortalPage({
             </div>
           )}
 
-          {/* 9. ZONE */}
+          {/* 9. ZONE (Interactive OpenStreetMap Radius & Boundary Map) */}
           {activeTab === 'zone' && (
-            <div>
-              <h1 className="sb-page-heading">Delivery Zones & Radius</h1>
-              <div className="subtab-bar">
-                <button type="button" className={`nav-btn ${subTab === 'default' ? 'active' : ''}`} onClick={() => setSubTab('default')}>
-                  All Zones ({zones.length})
-                </button>
-                <button type="button" className={`nav-btn ${subTab === 'add' ? 'active' : ''}`} onClick={() => setSubTab('add')}>
-                  Add Zone
-                </button>
-              </div>
-
-              {subTab === 'default' ? (
-                <div className="panel-card">
-                  {zones.map((z) => (
-                    <div key={z.id} className="banner-list-item" style={{ flexWrap: 'wrap' }}>
-                      <div>
-                        <b>{z.name}</b>
-                        <div style={{ fontSize: 12, color: '#64748b' }}>
-                          Delivery Charge: €{Number(z.deliveryCharge).toFixed(2)} • Radius: <b>{z.radiusKm ?? 5} km</b>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <label style={{ fontSize: 12, fontWeight: 700 }}>
-                          Radius (km):
-                          <input
-                            type="number"
-                            min="1"
-                            max="50"
-                            className="form-input"
-                            style={{ width: 70, padding: '5px 8px', fontSize: 13, marginLeft: 6, display: 'inline-block' }}
-                            value={z.radiusKm ?? 5}
-                            onChange={(e) => onUpdateZoneRadius(z.id, Number(e.target.value || 1))}
-                          />
-                        </label>
-                        <button type="button" className="nav-btn" onClick={() => onToggleZone(z.id)}>
-                          {z.isActive ? 'Active' : 'Disabled'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="panel-card" style={{ maxWidth: 460 }}>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!zoneName.trim()) return;
-                      onAddZone({
-                        id: `z-${Date.now()}`,
-                        name: zoneName.trim(),
-                        deliveryCharge: Number(zoneFee || 2.5),
-                        radiusKm: Number(zoneRadius || 5),
-                        minOrder: 5,
-                        isActive: true,
-                      });
-                      setZoneName('');
-                      setSubTab('default');
-                    }}
-                  >
-                    <div className="form-group">
-                      <label className="form-label">Zone / City Name *</label>
-                      <input type="text" className="form-input" value={zoneName} onChange={(e) => setZoneName(e.target.value)} required />
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <div className="form-group">
-                        <label className="form-label">Delivery Charge (€)</label>
-                        <input type="number" step="0.5" className="form-input" value={zoneFee} onChange={(e) => setZoneFee(e.target.value)} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Zone Radius (km) *</label>
-                        <input type="number" min="1" max="50" className="form-input" value={zoneRadius} onChange={(e) => setZoneRadius(e.target.value)} required />
-                      </div>
-                    </div>
-                    <button type="submit" className="btn-primary">Add Zone</button>
-                  </form>
-                </div>
-              )}
-            </div>
+            <ZonesMapSection
+              zones={zones}
+              subTab={subTab}
+              onChangeSubTab={setSubTab}
+              onAddZone={onAddZone}
+              onUpdateZone={onUpdateZone}
+              onToggleZone={onToggleZone}
+              onUpdateZoneRadius={onUpdateZoneRadius}
+              onDeleteZone={onDeleteZone}
+            />
           )}
 
           {/* 10. SETTLEMENTS / ACCOUNTS */}

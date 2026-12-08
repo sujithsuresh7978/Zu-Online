@@ -752,6 +752,18 @@ function AppCoordinator() {
     saveZones(updated);
   };
 
+  const handleUpdateZone = (zoneId, patch) => {
+    const updated = zones.map((z) => (z.id === zoneId ? { ...z, ...patch } : z));
+    setZones(updated);
+    saveZones(updated);
+  };
+
+  const handleDeleteZone = (zoneId) => {
+    const updated = zones.filter((z) => z.id !== zoneId);
+    setZones(updated);
+    saveZones(updated);
+  };
+
   const creditCustomerWallet = (targetCustomer, amount, txTitle) => {
     const tx = {
       id: `w-${Date.now()}`,
@@ -867,8 +879,10 @@ function AppCoordinator() {
         onToggleRiderDuty={handleToggleRiderDuty}
         zones={zones}
         onAddZone={handleAddZone}
+        onUpdateZone={handleUpdateZone}
         onToggleZone={handleToggleZone}
         onUpdateZoneRadius={handleUpdateZoneRadius}
+        onDeleteZone={handleDeleteZone}
         supportTickets={supportTickets}
         reviews={reviews}
         currentCustomer={user}

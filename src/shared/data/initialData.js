@@ -1035,8 +1035,8 @@ export const DEFAULT_DELIVERY_BOYS = [
 ];
 
 export const DEFAULT_ZONES = [
-  { id: 'z1', name: 'Sliema', deliveryCharge: 2.0, radiusKm: 5, minOrder: 5, isActive: true },
-  { id: 'z2', name: 'Valletta', deliveryCharge: 2.5, radiusKm: 4, minOrder: 5, isActive: true },
-  { id: 'z3', name: 'Msida', deliveryCharge: 2.5, radiusKm: 6, minOrder: 6, isActive: true },
-  { id: 'z4', name: "St. Julian's", deliveryCharge: 3.0, radiusKm: 5, minOrder: 8, isActive: true },
+  { id: 'z1', name: 'Sliema', deliveryCharge: 2.0, radiusKm: 5, lat: 35.9122, lng: 14.5041, minOrder: 5, isActive: true },
+  { id: 'z2', name: 'Valletta', deliveryCharge: 2.5, radiusKm: 4, lat: 35.8989, lng: 14.5146, minOrder: 5, isActive: true },
+  { id: 'z3', name: 'Msida', deliveryCharge: 2.5, radiusKm: 6, lat: 35.8978, lng: 14.4894, minOrder: 6, isActive: true },
+  { id: 'z4', name: "St. Julian's", deliveryCharge: 3.0, radiusKm: 5, lat: 35.9181, lng: 14.4901, minOrder: 8, isActive: true },
 ];
