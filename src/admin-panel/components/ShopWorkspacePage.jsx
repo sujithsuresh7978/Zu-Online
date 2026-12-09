@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import AddonGroupsEditor, { sanitizeAddonGroups } from './AddonGroupsEditor';
+import StoreConfigSection from './StoreConfigSection';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -656,7 +657,7 @@ export default function ShopWorkspacePage({
               className={`nav-btn ${tab === 'settings' ? 'active' : ''}`}
               onClick={() => setTab('settings')}
             >
-              <Settings size={14} /> Commission & Mon–Sun Timing
+              <Settings size={14} /> Store Config & Timing
             </button>
           </>
         )}
@@ -1445,12 +1446,17 @@ export default function ShopWorkspacePage({
       )}
 
       {/* ========================================================
-          TAB 5: COMMISSION, GST, BANK & MONDAY-SUNDAY OPEN/CLOSE SCHEDULE
+          TAB 5: STORE CONFIGURATION (Store Setup, Meta Data, Daily Time Schedule) + BANK & COMMISSION
          ======================================================== */}
       {tab === 'settings' && canEdit && (
-        <div className="panel-card">
-          <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: 14 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gap: 18 }}>
+          <StoreConfigSection shop={shop} onUpdateShop={onUpdateShop} />
+
+          <div className="panel-card">
+            <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 16, fontWeight: 800 }}>
+              Platform Commission & Bank Payout Vault
+            </h3>
+            <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: 14 }}>
               <div>
                 <label className="form-label">Platform Commission (%)</label>
                 <input
@@ -1458,189 +1464,68 @@ export default function ShopWorkspacePage({
                   min="0"
                   max="50"
                   className="form-input"
+                  style={{ maxWidth: 260 }}
                   value={commissionPercent}
                   onChange={(e) => setCommissionPercent(e.target.value)}
                 />
               </div>
-              <div>
-                <label className="form-label">Shop GST Rate (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="30"
-                  step="0.5"
-                  className="form-input"
-                  value={gstPercent}
-                  onChange={(e) => setGstPercent(e.target.value)}
-                />
-              </div>
-            </div>
 
-            <div className="detail-subcard">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <b style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Lock size={14} color="#0284c7" /> Bank Payout Details (Secured Vault)
-                </b>
-                <button
-                  type="button"
-                  className="nav-btn"
-                  style={{ padding: '4px 10px', fontSize: 12 }}
-                  onClick={() => setRevealSecrets((r) => !r)}
-                >
-                  {revealSecrets ? 'Hide Bank Numbers' : 'Reveal Bank Numbers'}
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Account Holder Name"
-                  value={bankHolder}
-                  onChange={(e) => setBankHolder(e.target.value)}
-                />
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Bank Name"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                />
-                <input
-                  type={revealSecrets ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="Account Number"
-                  value={bankAccount}
-                  onChange={(e) => setBankAccount(e.target.value)}
-                />
-                <input
-                  type={revealSecrets ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="IFSC / IBAN Code"
-                  value={bankCode}
-                  onChange={(e) => setBankCode(e.target.value)}
-                />
-              </div>
-              {!revealSecrets && bankAccount && (
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
-                  Stored Protected Account: <code>{maskSecret(bankAccount, 4)}</code>
-                </div>
-              )}
-            </div>
-
-            <div className="detail-subcard">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <div>
-                  <b>Monday–Sunday Open & Close Timing (2 Slots / Day)</b>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
-                    Untick any day (e.g. Sunday off) to keep it closed automatically. Set 2 slots on the same day for morning + evening splits!
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className={`nav-btn ${scheduleMode === 'auto' ? 'active' : ''}`}
-                    style={{ fontSize: 12, padding: '5px 10px' }}
-                    onClick={() => setScheduleMode(scheduleMode === 'auto' ? 'manual' : 'auto')}
-                  >
-                    {scheduleMode === 'auto' ? 'AUTO SCHEDULE: ON' : 'AUTO SCHEDULE: OFF (Manual)'}
-                  </button>
+              <div className="detail-subcard">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <b style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Lock size={14} color="#0284c7" /> Bank Payout Details (Secured Vault)
+                  </b>
                   <button
                     type="button"
                     className="nav-btn"
-                    style={{ fontSize: 12, padding: '5px 10px' }}
-                    onClick={copyMondayToWeekdays}
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => setRevealSecrets((r) => !r)}
                   >
-                    Copy Mon → Tue–Sat
+                    {revealSecrets ? 'Hide Bank Numbers' : 'Reveal Bank Numbers'}
                   </button>
                 </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Account Holder Name"
+                    value={bankHolder}
+                    onChange={(e) => setBankHolder(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Bank Name"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                  />
+                  <input
+                    type={revealSecrets ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Account Number"
+                    value={bankAccount}
+                    onChange={(e) => setBankAccount(e.target.value)}
+                  />
+                  <input
+                    type={revealSecrets ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="IFSC / IBAN Code"
+                    value={bankCode}
+                    onChange={(e) => setBankCode(e.target.value)}
+                  />
+                </div>
+                {!revealSecrets && bankAccount && (
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                    Stored Protected Account: <code>{maskSecret(bankAccount, 4)}</code>
+                  </div>
+                )}
               </div>
 
-              <div className="schedule-table-wrap">
-                <table className="schedule-table">
-                  <thead>
-                    <tr>
-                      <th>Day</th>
-                      <th>Status</th>
-                      <th>Slot 1 (Morning / Main)</th>
-                      <th>Slot 2 (Evening Optional)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEK_DAYS.map((d) => {
-                      const cfg = weeklySchedule[d.key] || {
-                        enabled: false,
-                        slot1Start: '',
-                        slot1End: '',
-                        slot2Start: '',
-                        slot2End: '',
-                      };
-                      return (
-                        <tr key={d.key}>
-                          <td><b>{d.label}</b></td>
-                          <td>
-                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(cfg.enabled)}
-                                onChange={(e) => updateDayField(d.key, 'enabled', e.target.checked)}
-                              />
-                              {cfg.enabled ? 'Open' : 'Day Off'}
-                            </label>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                              <input
-                                type="time"
-                                className="form-input"
-                                style={{ padding: '5px 7px', fontSize: 12 }}
-                                disabled={!cfg.enabled}
-                                value={cfg.slot1Start || ''}
-                                onChange={(e) => updateDayField(d.key, 'slot1Start', e.target.value)}
-                              />
-                              <span>–</span>
-                              <input
-                                type="time"
-                                className="form-input"
-                                style={{ padding: '5px 7px', fontSize: 12 }}
-                                disabled={!cfg.enabled}
-                                value={cfg.slot1End || ''}
-                                onChange={(e) => updateDayField(d.key, 'slot1End', e.target.value)}
-                              />
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                              <input
-                                type="time"
-                                className="form-input"
-                                style={{ padding: '5px 7px', fontSize: 12 }}
-                                disabled={!cfg.enabled}
-                                value={cfg.slot2Start || ''}
-                                onChange={(e) => updateDayField(d.key, 'slot2Start', e.target.value)}
-                              />
-                              <span>–</span>
-                              <input
-                                type="time"
-                                className="form-input"
-                                style={{ padding: '5px 7px', fontSize: 12 }}
-                                disabled={!cfg.enabled}
-                                value={cfg.slot2End || ''}
-                                onChange={(e) => updateDayField(d.key, 'slot2End', e.target.value)}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <button type="submit" className="btn-primary" style={{ maxWidth: 320 }}>
-              Save Commission, Bank & Schedule Settings
-            </button>
-          </form>
+              <button type="submit" className="btn-primary" style={{ maxWidth: 280 }}>
+                Save Commission & Bank Vault
+              </button>
+            </form>
+          </div>
         </div>
       )}
 

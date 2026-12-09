@@ -40,7 +40,10 @@ export default function ShopCard({ shop, foodItems = [] }) {
 
         {!shop.isOpen && (
           <div className="z-shop-closed-overlay">
-            <Lock size={14} /> CURRENTLY CLOSED
+            <Lock size={14} />{' '}
+            {shop.tempClosed && shop.tempClosedTitle
+              ? shop.tempClosedTitle
+              : 'CURRENTLY CLOSED'}
           </div>
         )}
       </div>
@@ -62,12 +65,50 @@ export default function ShopCard({ shop, foodItems = [] }) {
           </span>
         </div>
 
-        {/* Special badge — "Bolt's Finest" style */}
-        {(shop.offerBadge || shop.hasTopOffer || shop.isBranded) && (
+        {/* Special badge — "Bolt's Finest" style + Pure Veg / Take Away */}
+        {(shop.offerBadge ||
+          shop.hasTopOffer ||
+          shop.isBranded ||
+          (shop.servesVeg !== false && shop.servesNonVeg === false) ||
+          shop.allowTakeAway ||
+          Number(shop.minOrderAmount || 0) > 0) && (
           <div className="z-shop-special-row">
             {shop.isBranded && <span className="z-finest-badge">✦ zu's Finest</span>}
             {shop.hasTopOffer && shop.offerBadge && (
               <span className="z-offer-pill">{shop.offerBadge}</span>
+            )}
+            {shop.servesVeg !== false && shop.servesNonVeg === false && (
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: '#ecfdf5',
+                  color: '#059669',
+                }}
+              >
+                Pure Veg
+              </span>
+            )}
+            {shop.allowTakeAway && (
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: '#ecfeff',
+                  color: '#0e7490',
+                }}
+              >
+                Take Away
+              </span>
+            )}
+            {Number(shop.minOrderAmount || 0) > 0 && (
+              <span className="z-shop-special-mention">
+                Min €{Number(shop.minOrderAmount).toFixed(0)}
+              </span>
             )}
             {shop.specialMention && (
               <span className="z-shop-special-mention">{shop.specialMention}</span>

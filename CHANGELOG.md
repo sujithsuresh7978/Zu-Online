@@ -4,6 +4,20 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.12.0] — 2026-12-09
+### Store-Panel Store Config (`Store Setup`, `Store Meta Data`, `Daily Time Schedule`) & Live Customer Rules
+- **Admin Store Config UI (`StoreConfigSection.jsx`, `ShopWorkspacePage.jsx`, `StaffPortalPage.jsx`):**
+  - Added dedicated **Store Config** navigation module in Admin/Staff sidebar and integrated it directly into each shop's **Store Config & Timing** workspace tab.
+  - **Store Temporarily Closed Title:** Instant toggle + customizable message that marks the store temporarily closed on the Customer App (`timeSort.js`, `ShopCard.jsx`, `ShopDetailPage.jsx`).
+  - **Store Settings (6 Toggles):** `Scheduled Order`, `Delivery`, `Take Away`, `Veg`, `Non Veg`, and `Cutlery`.
+  - **Basic Settings:** `Minimum Order Amount`, `Approx Delivery Time` (`Min`, `Max`, `Minutes`/`Hours`), `Gst` toggle + dynamic GST `%`, plus `Reset` and `Update` controls.
+  - **Store Meta Data & Meta Image:** Language underline tabs (`Default`, `English(EN)`, `Malayalam - മലയാളം(ML)`), `Meta title`, `Meta description`, 1:1 `Meta Image`, and `Save Changes`.
+  - **Daily Time Schedule:** Clean Monday–Sunday rows with bordered `Opening Time` / `Closing Time` boxes, `+` slot add button, `ⓧ` slot remove button, and `Auto Schedule: ON/OFF` mode.
+- **Full Customer App & Billing Wiring (`billing.js`, `CartPage.jsx`, `CheckoutPage.jsx`, `OrdersSection.jsx`, `App.jsx`):**
+  - Enforced `Minimum Order Amount` checks on Cart & Checkout CTAs, dynamic store GST (`0%` when disabled), Veg / Non Veg menu filtering on `ShopDetailPage.jsx`, Delivery vs Take Away (`€0` delivery fee pickup), optional Scheduled Order date/time picker, Cutlery request flag, and live Admin Order badges (`Take Away Pickup`, `Scheduled`, `Cutlery Requested`).
+
+---
+
 ## [v2.11.0] — 2026-12-09
 ### Store-Panel Coupons Management (`Add New Coupon`, `Coupon List`) & Live Customer Checkout Integration
 - **Admin Coupons Module (`CouponsManagerSection.jsx`, `StaffPortalPage.jsx`):**

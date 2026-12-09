@@ -50,6 +50,12 @@ export default function CustomerApp({
   walletApplied,
   restaurantNote,
   deliveryNote,
+  orderType = 'delivery',
+  scheduledFor = '',
+  needCutlery = false,
+  onChangeOrderType,
+  onChangeScheduledFor,
+  onChangeNeedCutlery,
   themeMode,
   onChangeTheme,
   language = 'en',
@@ -243,6 +249,12 @@ export default function CustomerApp({
               onChangeRestaurantNote={onChangeRestaurantNote}
               deliveryNote={deliveryNote}
               onChangeDeliveryNote={onChangeDeliveryNote}
+              orderType={orderType}
+              onChangeOrderType={onChangeOrderType}
+              scheduledFor={scheduledFor}
+              onChangeScheduledFor={onChangeScheduledFor}
+              needCutlery={needCutlery}
+              onChangeNeedCutlery={onChangeNeedCutlery}
             />
           }
         />
@@ -262,6 +274,12 @@ export default function CustomerApp({
               tipAmount={tipAmount}
               walletApplied={walletApplied}
               onChangeWalletApplied={onChangeWalletApplied}
+              orderType={orderType}
+              onChangeOrderType={onChangeOrderType}
+              scheduledFor={scheduledFor}
+              onChangeScheduledFor={onChangeScheduledFor}
+              needCutlery={needCutlery}
+              onChangeNeedCutlery={onChangeNeedCutlery}
               onCompleteOrder={onCompleteOrder}
             />
           }

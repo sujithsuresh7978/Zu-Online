@@ -111,11 +111,13 @@ export function calculateBill(
       : null
   );
 
-  const baseDeliveryFee = primaryShop?.freeDelivery
-    ? 0
-    : Number(matchingZone?.deliveryCharge ?? 2.5);
+  const isTakeAway = couponContext.orderType === 'takeaway';
+  const baseDeliveryFee =
+    isTakeAway || primaryShop?.freeDelivery
+      ? 0
+      : Number(matchingZone?.deliveryCharge ?? 2.5);
 
-  const freeDeliverySaving = primaryShop?.freeDelivery ? 2.5 : 0;
+  const freeDeliverySaving = !isTakeAway && primaryShop?.freeDelivery ? 2.5 : 0;
 
   const activeCatalog =
     Array.isArray(couponsList) && couponsList.length > 0 ? couponsList : DEFAULT_COUPONS;
@@ -196,10 +198,15 @@ export function calculateBill(
     0,
     itemSubtotal - (isFreeDeliveryCoupon ? 0 : couponDiscount)
   );
-  const gstRate = Number(primaryShop?.gstPercent ?? 5) / 100;
+  const gstEnabled = primaryShop?.gstEnabled !== false;
+  const gstPercentValue = gstEnabled ? Number(primaryShop?.gstPercent ?? 5) : 0;
+  const gstRate = gstPercentValue / 100;
   const gst = +(discountedSubtotal * gstRate).toFixed(2);
   const platformFee = itemSubtotal > 0 ? 0.5 : 0;
   const tip = Math.max(0, Number(tipAmount || 0));
+  const minOrderAmount = Number(primaryShop?.minOrderAmount ?? 0);
+  const belowMinOrder =
+    itemSubtotal > 0 && minOrderAmount > 0 && itemSubtotal < minOrderAmount;
 
   const originalTotalBeforeSavings = +(
     itemSubtotal +
@@ -229,6 +236,10 @@ export function calculateBill(
     couponError,
     couponDiscount: +couponDiscount.toFixed(2),
     gst,
+    gstPercent: gstPercentValue,
+    gstEnabled,
+    minOrderAmount,
+    belowMinOrder,
     deliveryFee: +deliveryFee.toFixed(2),
     platformFee: +platformFee.toFixed(2),
     tip: +tip.toFixed(2),

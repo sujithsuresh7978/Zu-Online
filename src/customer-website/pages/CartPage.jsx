@@ -10,6 +10,11 @@ import {
   Tag,
   ChevronRight,
   Trash2,
+  Bike,
+  Store,
+  Calendar,
+  UtensilsCrossed,
+  AlertTriangle,
 } from 'lucide-react';
 import { DEFAULT_COUPONS } from '../../shared/data/initialData';
 import { calculateBill, resolveCartItems } from '../../shared/services/billing';
@@ -36,6 +41,12 @@ export default function CartPage({
   onChangeRestaurantNote,
   deliveryNote,
   onChangeDeliveryNote,
+  orderType = 'delivery',
+  onChangeOrderType,
+  scheduledFor = '',
+  onChangeScheduledFor,
+  needCutlery = false,
+  onChangeNeedCutlery,
 }) {
   const navigate = useNavigate();
   const [bottomTab, setBottomTab] = useState('tip'); // 'tip' | 'instructions'
@@ -59,6 +70,17 @@ export default function CartPage({
     ? userOrdersList.filter((o) => (o.couponCode || '').toUpperCase() === normalizedCode).length
     : 0;
 
+  const primaryShopId = cartItemsList[0]?.shopId;
+  const primaryShopObj = shops.find((s) => s.id === primaryShopId);
+  const canDelivery = primaryShopObj?.allowDelivery !== false;
+  const canTakeAway = primaryShopObj?.allowTakeAway !== false;
+  const resolvedOrderType =
+    !canDelivery && canTakeAway
+      ? 'takeaway'
+      : canDelivery && !canTakeAway
+      ? 'delivery'
+      : orderType;
+
   const bill = calculateBill(
     cartItemsList,
     shops,
@@ -68,7 +90,7 @@ export default function CartPage({
     tipAmount,
     0,
     coupons,
-    { userOrdersCount: userOrdersList.length, couponUseCount }
+    { userOrdersCount: userOrdersList.length, couponUseCount, orderType: resolvedOrderType }
   );
 
   const shop = bill.primaryShop;
@@ -204,6 +226,150 @@ export default function CartPage({
             />
           </div>
         </section>
+
+        {/* Store Options: Delivery / Take Away, Scheduled Order & Cutlery */}
+        {shop && (
+          <section className="panel-card" style={{ marginTop: 14, padding: 16 }}>
+            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10 }}>
+              Order Preferences ({shop.name})
+            </div>
+
+            {/* Delivery vs Take Away */}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+              {canDelivery && (
+                <button
+                  type="button"
+                  onClick={() => onChangeOrderType?.('delivery')}
+                  style={{
+                    flex: 1,
+                    minWidth: 130,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border:
+                      resolvedOrderType === 'delivery'
+                        ? '2px solid #0891b2'
+                        : '1px solid #e2e8f0',
+                    background: resolvedOrderType === 'delivery' ? '#ecfeff' : '#ffffff',
+                    color: resolvedOrderType === 'delivery' ? '#0e7490' : '#334155',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Bike size={15} /> Delivery
+                </button>
+              )}
+              {canTakeAway && (
+                <button
+                  type="button"
+                  onClick={() => onChangeOrderType?.('takeaway')}
+                  style={{
+                    flex: 1,
+                    minWidth: 130,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border:
+                      resolvedOrderType === 'takeaway'
+                        ? '2px solid #0891b2'
+                        : '1px solid #e2e8f0',
+                    background: resolvedOrderType === 'takeaway' ? '#ecfeff' : '#ffffff',
+                    color: resolvedOrderType === 'takeaway' ? '#0e7490' : '#334155',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Store size={15} /> Take Away (Free Pickup)
+                </button>
+              )}
+            </div>
+
+            {/* Scheduled Order (if enabled on store config) */}
+            {shop.allowScheduledOrder && (
+              <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                  <Calendar size={14} color="#0891b2" /> Scheduled Order (Optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  className="form-input"
+                  style={{ padding: '7px 10px', fontSize: 13 }}
+                  value={scheduledFor}
+                  onChange={(e) => onChangeScheduledFor?.(e.target.value)}
+                />
+                {scheduledFor && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    style={{ fontSize: 11.5, marginTop: 4 }}
+                    onClick={() => onChangeScheduledFor?.('')}
+                  >
+                    Switch back to Deliver Now
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Cutlery toggle (if enabled on store config) */}
+            {shop.allowCutlery && (
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <UtensilsCrossed size={15} color="#0891b2" />
+                  Need Cutlery (spoons, forks & napkins)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(needCutlery)}
+                  onChange={(e) => onChangeNeedCutlery?.(e.target.checked)}
+                />
+              </label>
+            )}
+          </section>
+        )}
+
+        {/* Minimum Order Amount Enforcement Banner */}
+        {bill.belowMinOrder && shop && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '11px 14px',
+              borderRadius: 10,
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#b91c1c',
+              fontSize: 13,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <AlertTriangle size={16} />
+            Minimum order amount for {shop.name} is €{bill.minOrderAmount.toFixed(2)}. Add €
+            {(bill.minOrderAmount - bill.itemSubtotal).toFixed(2)} more to checkout.
+          </div>
+        )}
 
         {/* Offers & Benefits Section */}
         <h2 style={{ fontSize: 16, fontWeight: 800, margin: '20px 0 10px' }}>
@@ -385,7 +551,9 @@ export default function CartPage({
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span>GST (5%) + Platform Fee (€{bill.platformFee.toFixed(2)})</span>
+            <span>
+              {bill.gstEnabled === false ? 'GST (Disabled)' : `GST (${bill.gstPercent}%)`} + Platform Fee (€{bill.platformFee.toFixed(2)})
+            </span>
             <span>€{(bill.gst + bill.platformFee).toFixed(2)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -411,9 +579,16 @@ export default function CartPage({
         <button
           type="button"
           className="y-green-cta"
-          onClick={() => navigate('/checkout')}
+          disabled={bill.belowMinOrder}
+          style={bill.belowMinOrder ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+          onClick={() => {
+            if (!bill.belowMinOrder) navigate('/checkout');
+          }}
         >
-          Proceed to Pay <ChevronRight size={18} />
+          {bill.belowMinOrder
+            ? `Min €${bill.minOrderAmount.toFixed(2)} Required`
+            : 'Proceed to Pay'}{' '}
+          <ChevronRight size={18} />
         </button>
       </div>
     </div>

@@ -58,7 +58,7 @@ export function isTimeWindowActive(startTime, endTime, now = new Date()) {
  *    If a day (e.g. Sunday) is disabled or has no valid time slot, the shop automatically shows CLOSED.
  */
 export function isShopCurrentlyOpen(shop, now = new Date()) {
-  if (!shop) return false;
+  if (!shop || shop.tempClosed) return false;
   if (shop.scheduleMode === 'auto' && shop.weeklySchedule) {
     const dayKey = JS_DAY_TO_KEY[now.getDay()];
     const dayCfg = shop.weeklySchedule[dayKey];

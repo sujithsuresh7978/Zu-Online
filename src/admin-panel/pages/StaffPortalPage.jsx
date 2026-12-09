@@ -29,6 +29,7 @@ import {
   Bot,
   Image,
   Tag,
+  Settings,
   Database,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms, getMongoDbStatus } from '../../shared/services/storage';
@@ -43,6 +44,7 @@ import CategoryManagerSection from '../components/CategoryManagerSection';
 import FoodManagerSection, { FOOD_SUB_PAGES } from '../components/FoodManagerSection';
 import BannersManagerSection, { BANNER_SUB_PAGES } from '../components/BannersManagerSection';
 import CouponsManagerSection from '../components/CouponsManagerSection';
+import StoreConfigSection from '../components/StoreConfigSection';
 import ZonesMapSection from '../components/ZonesMapSection';
 
 const ADMIN_NAV = [
@@ -54,6 +56,7 @@ const ADMIN_NAV = [
   { id: 'delivery', label: 'Delivery Boy', icon: Bike },
   { id: 'category', label: 'Category', icon: Layers },
   { id: 'restaurant', label: 'Vendor', icon: Store },
+  { id: 'store_config', label: 'Store Config', icon: Settings },
   { id: 'food', label: 'Food', icon: UtensilsCrossed },
   { id: 'coupons', label: 'Coupons', icon: Tag },
   { id: 'banners', label: 'Banners', icon: Image },
@@ -184,6 +187,7 @@ export default function StaffPortalPage({
   const [vendorSubPage, setVendorSubPage] = useState('default');
   const [foodSubPage, setFoodSubPage] = useState('list');
   const [bannerSubPage, setBannerSubPage] = useState('home_banner');
+  const [selectedConfigShopId, setSelectedConfigShopId] = useState(() => shops[0]?.id || '');
   const [selectedVertical, setSelectedVertical] = useState('food');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [dbStatus, setDbStatus] = useState(null);
@@ -231,10 +235,14 @@ export default function StaffPortalPage({
     rawPerms.includes('food') && !rawPerms.includes('banners')
       ? [...rawPerms, 'banners']
       : rawPerms;
-  const perms =
+  const withCoupons =
     (withBanners.includes('banners') || withBanners.includes('food')) && !withBanners.includes('coupons')
       ? [...withBanners, 'coupons']
       : withBanners;
+  const perms =
+    (withCoupons.includes('restaurant') || withCoupons.includes('food')) && !withCoupons.includes('store_config')
+      ? [...withCoupons, 'store_config']
+      : withCoupons;
 
   useEffect(() => {
     if (currentEmployee && perms.length > 0) {
@@ -287,7 +295,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.11.0</div>
+          <div className="split-version-tag">Software Version : v2.12.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -1112,6 +1120,16 @@ export default function StaffPortalPage({
               isShopScoped={isShopScoped}
               subTab={vendorSubPage}
               onChangeSubTab={setVendorSubPage}
+            />
+          )}
+
+          {/* 7B. STORE CONFIGURATION MODULE (Store Setup, Store Meta Data, Daily Time Schedule) */}
+          {activeTab === 'store_config' && (
+            <StoreConfigSection
+              shops={scopedShops}
+              selectedShopId={selectedConfigShopId || scopedShops[0]?.id}
+              onSelectShop={setSelectedConfigShopId}
+              onUpdateShop={onUpdateShop}
             />
           )}
 

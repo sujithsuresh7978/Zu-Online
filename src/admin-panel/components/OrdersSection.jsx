@@ -353,6 +353,21 @@ export default function OrdersSection({
                 <span className="perm-badge" style={{ marginTop: 0 }}>
                   {isCod ? 'COD Order' : 'Online Paid'}
                 </span>
+                {activeOrder.orderType === 'takeaway' && (
+                  <span className="perm-badge" style={{ marginTop: 0, background: '#ecfeff', color: '#0e7490' }}>
+                    Take Away Pickup
+                  </span>
+                )}
+                {activeOrder.scheduledFor && (
+                  <span className="perm-badge" style={{ marginTop: 0, background: '#fef3c7', color: '#92400e' }}>
+                    Scheduled: {activeOrder.scheduledFor}
+                  </span>
+                )}
+                {activeOrder.needCutlery && (
+                  <span className="perm-badge" style={{ marginTop: 0, background: '#ecfdf5', color: '#065f46' }}>
+                    Cutlery Requested
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
                 {new Date(activeOrder.createdAt).toLocaleString()} • {activeOrder.paymentMethod}

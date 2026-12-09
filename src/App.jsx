@@ -132,6 +132,9 @@ function AppCoordinator() {
   const [walletApplied, setWalletApplied] = useState(0);
   const [restaurantNote, setRestaurantNote] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
+  const [orderType, setOrderType] = useState('delivery'); // 'delivery' | 'takeaway'
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [needCutlery, setNeedCutlery] = useState(false);
 
   // Admin & Staff states
   const [employees, setEmployees] = useState(() => getSavedEmployees());
@@ -277,6 +280,9 @@ function AppCoordinator() {
     setAppliedCoupon('');
     setTipAmount(0);
     setWalletApplied(0);
+    setOrderType('delivery');
+    setScheduledFor('');
+    setNeedCutlery(false);
   };
 
   const handleCompleteOrder = ({ items, shopName, bill, paymentMethod, paymentStatus }) => {
@@ -301,6 +307,9 @@ function AppCoordinator() {
       walletUsed: bill.walletUsed,
       restaurantNote,
       deliveryNote,
+      orderType: orderType || 'delivery',
+      scheduledFor: scheduledFor || '',
+      needCutlery: Boolean(needCutlery),
       total: bill.grandTotal,
       savedAmount: bill.totalSaved,
       paymentMethod,
@@ -341,6 +350,9 @@ function AppCoordinator() {
     setWalletApplied(0);
     setRestaurantNote('');
     setDeliveryNote('');
+    setOrderType('delivery');
+    setScheduledFor('');
+    setNeedCutlery(false);
     return newOrder;
   };
 
@@ -1012,6 +1024,12 @@ function AppCoordinator() {
       walletApplied={walletApplied}
       restaurantNote={restaurantNote}
       deliveryNote={deliveryNote}
+      orderType={orderType}
+      scheduledFor={scheduledFor}
+      needCutlery={needCutlery}
+      onChangeOrderType={setOrderType}
+      onChangeScheduledFor={setScheduledFor}
+      onChangeNeedCutlery={setNeedCutlery}
       themeMode={themeMode}
       onChangeTheme={handleChangeTheme}
       language={language}

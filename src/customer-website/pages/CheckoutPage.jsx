@@ -28,6 +28,9 @@ export default function CheckoutPage({
   tipAmount,
   walletApplied,
   onChangeWalletApplied,
+  orderType = 'delivery',
+  scheduledFor = '',
+  needCutlery = false,
   onCompleteOrder,
 }) {
   const navigate = useNavigate();
@@ -56,6 +59,17 @@ export default function CheckoutPage({
     ? userOrdersList.filter((o) => (o.couponCode || '').toUpperCase() === normalizedCode).length
     : 0;
 
+  const primaryShopId = cartItemsList[0]?.shopId;
+  const primaryShopObj = shops.find((s) => s.id === primaryShopId);
+  const canDelivery = primaryShopObj?.allowDelivery !== false;
+  const canTakeAway = primaryShopObj?.allowTakeAway !== false;
+  const resolvedOrderType =
+    !canDelivery && canTakeAway
+      ? 'takeaway'
+      : canDelivery && !canTakeAway
+      ? 'delivery'
+      : orderType;
+
   const bill = calculateBill(
     cartItemsList,
     shops,
@@ -65,7 +79,7 @@ export default function CheckoutPage({
     tipAmount,
     walletApplied,
     coupons,
-    { userOrdersCount: userOrdersList.length, couponUseCount }
+    { userOrdersCount: userOrdersList.length, couponUseCount, orderType: resolvedOrderType }
   );
 
   const userWalletBal = Number(user?.walletBalance || 0);
@@ -105,6 +119,12 @@ export default function CheckoutPage({
 
   const handlePlaceOrderClick = () => {
     setPaymentError('');
+    if (bill.belowMinOrder) {
+      setPaymentError(
+        `Minimum order amount for ${bill.primaryShop?.name || 'this store'} is €${bill.minOrderAmount.toFixed(2)}.`
+      );
+      return;
+    }
     if (bill.grandTotal === 0 && bill.walletUsed > 0) {
       finalizeOrder('zu Wallet (Full Paid)', 'Paid');
       return;
@@ -216,9 +236,27 @@ export default function CheckoutPage({
                 </div>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>GST (5%)</span>
+                <span>{bill.gstEnabled === false ? 'GST (0%)' : `GST (${bill.gstPercent}%)`}</span>
                 <span>€{bill.gst.toFixed(2)}</span>
               </div>
+              {resolvedOrderType === 'takeaway' && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0e7490', fontWeight: 700 }}>
+                  <span>Order Mode</span>
+                  <span>Take Away Self-Pickup</span>
+                </div>
+              )}
+              {scheduledFor && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#92400e', fontWeight: 700 }}>
+                  <span>Scheduled For</span>
+                  <span>{scheduledFor}</span>
+                </div>
+              )}
+              {needCutlery && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#065f46', fontWeight: 700 }}>
+                  <span>Cutlery</span>
+                  <span>Requested ✓</span>
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Delivery Fee</span>
                 <span>{bill.deliveryFee === 0 ? 'FREE' : `€${bill.deliveryFee.toFixed(2)}`}</span>
@@ -330,10 +368,20 @@ export default function CheckoutPage({
         <button
           type="button"
           className="y-green-cta"
-          style={{ width: '100%', maxWidth: 640, justifyContent: 'center', padding: '14px 20px', fontSize: 16 }}
+          disabled={bill.belowMinOrder}
+          style={{
+            width: '100%',
+            maxWidth: 640,
+            justifyContent: 'center',
+            padding: '14px 20px',
+            fontSize: 16,
+            ...(bill.belowMinOrder ? { opacity: 0.5, cursor: 'not-allowed' } : {}),
+          }}
           onClick={handlePlaceOrderClick}
         >
-          Place Order • €{bill.grandTotal.toFixed(2)}
+          {bill.belowMinOrder
+            ? `Min €${bill.minOrderAmount.toFixed(2)} Required`
+            : `Place Order • €${bill.grandTotal.toFixed(2)}`}
         </button>
       </div>
 

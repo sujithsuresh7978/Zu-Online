@@ -68,11 +68,16 @@ export default function ShopDetailPage({
     });
   };
 
-  // All available dishes for this shop respecting active time slots
+  // All available dishes for this shop respecting active time slots & Veg / Non Veg config
   const shopMenu = useMemo(() => {
     if (!shop) return [];
     return foodItems.filter((item) => {
       if (item.shopId !== shop.id || item.isAvailable === false) return false;
+      const isVegDish =
+        item.itemType === 'Veg' || item.itemType === 'Vegan';
+      const isNonVegDish = item.itemType === 'Non veg';
+      if (shop.servesVeg === false && isVegDish) return false;
+      if (shop.servesNonVeg === false && isNonVegDish) return false;
       if (item.availableStart && item.availableEnd) {
         return isTimeWindowActive(item.availableStart, item.availableEnd);
       }
@@ -249,9 +254,12 @@ export default function ShopDetailPage({
 
           <button
             type="button"
+            disabled={!shop.isOpen}
             className={`bolt-dish-plus ${totalQty > 0 ? 'has-qty' : ''}`}
+            style={!shop.isOpen ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
             onClick={(e) => {
               e.stopPropagation();
+              if (!shop.isOpen) return;
               setCustomizingItem(item);
             }}
             aria-label={`Customize and add ${item.name}`}
@@ -357,6 +365,26 @@ export default function ShopDetailPage({
               </div>
             </div>
 
+            {/* Inline Temporarily Closed Notice */}
+            {!shop.isOpen && (
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#b91c1c',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  marginBottom: 12,
+                }}
+              >
+                {shop.tempClosed && shop.tempClosedTitle
+                  ? shop.tempClosedTitle
+                  : 'This store is currently closed and not accepting orders right now.'}
+              </div>
+            )}
+
             {/* Inline Menu Search Bar */}
             {searchOpen && (
               <div className="bolt-inline-search">
@@ -461,12 +489,45 @@ export default function ShopDetailPage({
         <div className="modal-backdrop" onClick={() => setShowInfoModal(false)} style={{ zIndex: 110 }}>
           <div className="auth-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>{shop.name}</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {shop.metaImage && (
+                  <img
+                    src={shop.metaImage}
+                    alt={shop.name}
+                    style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover' }}
+                  />
+                )}
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 19, fontWeight: 900 }}>
+                    {(language === 'ml' && shop.metaData?.ml?.title) ||
+                      shop.metaData?.en?.title ||
+                      shop.metaData?.default?.title ||
+                      shop.name}
+                  </h3>
+                </div>
+              </div>
               <button type="button" className="nav-btn" onClick={() => setShowInfoModal(false)}>
                 <X size={16} />
               </button>
             </div>
-            <p className="section-subtitle" style={{ marginBottom: 12 }}>{shop.cuisine}</p>
+            <p className="section-subtitle" style={{ marginBottom: 12 }}>
+              {(language === 'ml' && shop.metaData?.ml?.description) ||
+                shop.metaData?.en?.description ||
+                shop.metaData?.default?.description ||
+                shop.cuisine}
+            </p>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {shop.allowDelivery !== false && <span className="perm-badge">Delivery</span>}
+              {shop.allowTakeAway !== false && <span className="perm-badge">Take Away</span>}
+              {shop.allowScheduledOrder && <span className="perm-badge">Scheduled Order</span>}
+              {shop.allowCutlery && <span className="perm-badge">Cutlery Option</span>}
+              {Number(shop.minOrderAmount || 0) > 0 && (
+                <span className="perm-badge">Min Order €{Number(shop.minOrderAmount).toFixed(2)}</span>
+              )}
+              <span className="perm-badge">
+                {shop.gstEnabled === false ? 'GST 0%' : `GST ${shop.gstPercent ?? 5}%`}
+              </span>
+            </div>
             <div style={{ display: 'grid', gap: 8, fontSize: 13, marginBottom: 14 }}>
               <div>
                 <MapPin size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
@@ -487,14 +548,17 @@ export default function ShopDetailPage({
               {shop.weeklySchedule ? (
                 WEEK_DAYS.map((d) => {
                   const cfg = shop.weeklySchedule[d.key];
+                  const slotTexts = [];
+                  if (cfg?.enabled && cfg.slot1Start && cfg.slot1End) {
+                    slotTexts.push(`${cfg.slot1Start}–${cfg.slot1End}`);
+                  }
+                  if (cfg?.enabled && cfg.slot2Start && cfg.slot2End) {
+                    slotTexts.push(`${cfg.slot2Start}–${cfg.slot2End}`);
+                  }
                   return (
                     <div key={d.key} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
                       <span>{d.label}</span>
-                      <b>
-                        {cfg?.enabled
-                          ? (cfg.slots || []).map((s) => `${s.open}–${s.close}`).join(', ')
-                          : 'Closed'}
-                      </b>
+                      <b>{slotTexts.length > 0 ? slotTexts.join(', ') : 'Closed'}</b>
                     </div>
                   );
                 })

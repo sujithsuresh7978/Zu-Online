@@ -121,6 +121,13 @@ export const AVAILABLE_PERMISSIONS = [
     ],
   },
   {
+    id: 'store_config',
+    label: 'Store Configuration',
+    subPermissions: [
+      { id: 'manage_store_config', label: 'Store Setup, Meta & Schedule' },
+    ],
+  },
+  {
     id: 'food',
     label: 'Food Menu & Imports',
     subPermissions: [
