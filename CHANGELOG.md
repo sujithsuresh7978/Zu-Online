@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.11.0] — 2026-12-09
+### Store-Panel Coupons Management (`Add New Coupon`, `Coupon List`) & Live Customer Checkout Integration
+- **Admin Coupons Module (`CouponsManagerSection.jsx`, `StaffPortalPage.jsx`):**
+  - Added **Coupons** navigation entry right above **Banners** in the Admin/Staff sidebar and permissions.
+  - Built **Add New Coupon** Store-Panel form matching the exact layout: **Default / English(EN) / Malayalam - മലയാളം(ML)** language underline tabs (`Title`), `Coupon type` (`Default`, `First Order`, `Zone Wise`, `Store Wise`, `Free Delivery`), `Code` (with auto-generator), `Limit for same user`, `Start date`, `Expire date`, `Discount type` (`Amount (€)` / `Percent (%)`), `Discount`, `Max discount`, `Min purchase`, and `Reset` / `Submit` actions.
+  - Built **Coupon List** bottom table card with live count badge, `Ex : Search by title or code` search bar, inline `Status` toggle switch, `Edit`, and `Delete` confirmation popup.
+- **MongoDB Persistence & Customer Checkout (`mongoDb.js`, `storage.js`, `billing.js`, `CartPage.jsx`, `CheckoutPage.jsx`, `App.jsx`):**
+  - Stored coupons inside dedicated MongoDB `coupons` collection (`zu_online_coupons`) with real-time SSE cross-tab sync.
+  - Updated `calculateBill`, `CartPage.jsx`, and `CheckoutPage.jsx` to apply admin-created coupons dynamically and validate active status, start/expire dates, minimum purchase, per-user usage limit, first-order eligibility, and zone/store rules.
+
+---
+
 ## [v2.10.0] — 2026-12-09
 ### Store-Panel Style Food Item Management UI (Item List, Add New Item, Gallery, Import/Export)
 - **Food Management Redesign (`FoodManagerSection.jsx`, `StaffPortalPage.jsx`):**

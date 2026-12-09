@@ -1,6 +1,7 @@
 import { DEFAULT_CATEGORIES } from '../data/categories';
 import {
   DEFAULT_BANNERS,
+  DEFAULT_COUPONS,
   DEFAULT_DELIVERY_BOYS,
   DEFAULT_FOOD_CATEGORIES,
   DEFAULT_SHOPS,
@@ -25,6 +26,7 @@ const KEYS = {
   USER: 'zu_online_user',
   LOCATION: 'zu_online_location',
   BANNERS: 'zu_online_banners',
+  COUPONS: 'zu_online_coupons',
   CATEGORIES: 'zu_online_categories',
   FOOD_CATEGORIES: 'zu_online_food_categories',
   SHOPS: 'zu_online_shops',
@@ -124,6 +126,13 @@ export const AVAILABLE_PERMISSIONS = [
     subPermissions: [
       { id: 'view_menu', label: 'View Food List' },
       { id: 'add_food', label: 'Add / Edit / Approve / Import Food' },
+    ],
+  },
+  {
+    id: 'coupons',
+    label: 'Coupons & Promo Codes',
+    subPermissions: [
+      { id: 'manage_coupons', label: 'Add / Edit / Toggle / Delete Coupons' },
     ],
   },
   {
@@ -260,6 +269,7 @@ export const DEFAULT_EMPLOYEES = [
 
 const SHARED_SYNC_KEYS = [
   KEYS.BANNERS,
+  KEYS.COUPONS,
   KEYS.CATEGORIES,
   KEYS.FOOD_CATEGORIES,
   KEYS.SHOPS,
@@ -411,6 +421,8 @@ export async function syncWithSharedServer(onSynced) {
             bootstrapPatch[key] = DEFAULT_CATEGORIES;
           } else if (key === KEYS.BANNERS) {
             bootstrapPatch[key] = DEFAULT_BANNERS;
+          } else if (key === KEYS.COUPONS) {
+            bootstrapPatch[key] = DEFAULT_COUPONS;
           } else if (key === KEYS.TERMS) {
             bootstrapPatch[key] = DEFAULT_TERMS;
           } else if (key === KEYS.ORDERS) {
@@ -535,6 +547,14 @@ export function getSavedBanners() {
 
 export function saveBanners(banners) {
   safeWrite(KEYS.BANNERS, banners);
+}
+
+export function getSavedCoupons() {
+  return safeRead(KEYS.COUPONS, DEFAULT_COUPONS);
+}
+
+export function saveCoupons(coupons) {
+  safeWrite(KEYS.COUPONS, coupons);
 }
 
 export function getSavedCategories() {

@@ -21,6 +21,8 @@ export default function CheckoutPage({
   shops,
   foodItems,
   zones,
+  coupons = [],
+  orders = [],
   cart,
   appliedCoupon,
   tipAmount,
@@ -42,6 +44,17 @@ export default function CheckoutPage({
   const [placedOrderInfo, setPlacedOrderInfo] = useState(null);
 
   const cartItemsList = resolveCartItems(cart, foodItems);
+  const normalizedCode = (appliedCoupon || '').trim().toUpperCase();
+  const userOrdersList = orders.filter(
+    (o) =>
+      user &&
+      ((o.customerPhone && o.customerPhone === user.phone) ||
+        (o.customerEmail && o.customerEmail === user.email) ||
+        (o.customer && o.customer === user.contact))
+  );
+  const couponUseCount = normalizedCode
+    ? userOrdersList.filter((o) => (o.couponCode || '').toUpperCase() === normalizedCode).length
+    : 0;
 
   const bill = calculateBill(
     cartItemsList,
@@ -50,7 +63,9 @@ export default function CheckoutPage({
     savedLocation?.label,
     appliedCoupon,
     tipAmount,
-    walletApplied
+    walletApplied,
+    coupons,
+    { userOrdersCount: userOrdersList.length, couponUseCount }
   );
 
   const userWalletBal = Number(user?.walletBalance || 0);

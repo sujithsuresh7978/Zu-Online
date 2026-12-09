@@ -15,12 +15,16 @@ import { DEFAULT_COUPONS } from '../../shared/data/initialData';
 import { calculateBill, resolveCartItems } from '../../shared/services/billing';
 
 export default function CartPage({
+  user,
   savedLocation,
   shops,
   foodItems,
   zones,
+  coupons = DEFAULT_COUPONS,
+  orders = [],
   cart,
   appliedCoupon,
+  language = 'en',
   onApplyCoupon,
   onAddToCart,
   onRemoveFromCart,
@@ -40,6 +44,20 @@ export default function CartPage({
   const [customTipOpen, setCustomTipOpen] = useState(false);
 
   const cartItemsList = resolveCartItems(cart, foodItems);
+  const activeCoupons = (coupons.length > 0 ? coupons : DEFAULT_COUPONS).filter(
+    (c) => c.isActive !== false
+  );
+  const normalizedCode = (appliedCoupon || '').trim().toUpperCase();
+  const userOrdersList = orders.filter(
+    (o) =>
+      user &&
+      ((o.customerPhone && o.customerPhone === user.phone) ||
+        (o.customerEmail && o.customerEmail === user.email) ||
+        (o.customer && o.customer === user.contact))
+  );
+  const couponUseCount = normalizedCode
+    ? userOrdersList.filter((o) => (o.couponCode || '').toUpperCase() === normalizedCode).length
+    : 0;
 
   const bill = calculateBill(
     cartItemsList,
@@ -48,11 +66,18 @@ export default function CartPage({
     savedLocation?.label,
     appliedCoupon,
     tipAmount,
-    0
+    0,
+    coupons,
+    { userOrdersCount: userOrdersList.length, couponUseCount }
   );
 
   const shop = bill.primaryShop;
-  const featuredCoupon = DEFAULT_COUPONS[0]; // ZU50
+  const featuredCoupon = activeCoupons[0] || DEFAULT_COUPONS[0];
+  const featuredTitle =
+    (language === 'ml' && featuredCoupon.translations?.ml?.title) ||
+    featuredCoupon.title ||
+    featuredCoupon.label;
+  const featuredMin = Number(featuredCoupon.minPurchase ?? featuredCoupon.minOrder ?? 0);
 
   if (cartItemsList.length === 0) {
     return (
@@ -192,10 +217,10 @@ export default function CartPage({
               <div>
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{featuredCoupon.code}</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
-                  {featuredCoupon.label}
+                  {featuredTitle}
                 </div>
                 <div style={{ fontSize: 12, color: '#64748b' }}>
-                  Get 50% off on minimum purchase of €{featuredCoupon.minOrder.toFixed(2)}
+                  Min purchase €{featuredMin.toFixed(2)}
                 </div>
               </div>
             </div>
@@ -249,20 +274,24 @@ export default function CartPage({
               </button>
             </form>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              {DEFAULT_COUPONS.map((c) => (
-                <button
-                  key={c.code}
-                  type="button"
-                  className="perm-badge"
-                  style={{ border: 'none', cursor: 'pointer' }}
-                  onClick={() => {
-                    setCustomCoupon(c.code);
-                    onApplyCoupon(c.code);
-                  }}
-                >
-                  {c.code} ({c.label})
-                </button>
-              ))}
+              {activeCoupons.map((c) => {
+                const chipLabel =
+                  (language === 'ml' && c.translations?.ml?.title) || c.title || c.label;
+                return (
+                  <button
+                    key={c.id || c.code}
+                    type="button"
+                    className="perm-badge"
+                    style={{ border: 'none', cursor: 'pointer' }}
+                    onClick={() => {
+                      setCustomCoupon(c.code);
+                      onApplyCoupon(c.code);
+                    }}
+                  >
+                    {c.code} ({chipLabel})
+                  </button>
+                );
+              })}
             </div>
             {bill.couponError && <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>{bill.couponError}</p>}
           </div>

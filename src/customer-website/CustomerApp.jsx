@@ -33,6 +33,7 @@ export default function CustomerApp({
   onLogout,
   terms,
   banners,
+  coupons = [],
   categories,
   appFeatures = {},
   shops,
@@ -221,12 +222,16 @@ export default function CustomerApp({
           path="/cart"
           element={
             <CartPage
+              user={user}
               savedLocation={savedLocation}
               shops={shops}
               foodItems={foodItems}
               zones={zones}
+              coupons={coupons}
+              orders={orders}
               cart={cart}
               appliedCoupon={appliedCoupon}
+              language={language}
               onApplyCoupon={onApplyCoupon}
               onAddToCart={handleRequestAdd}
               onRemoveFromCart={onRemoveFromCart}
@@ -250,6 +255,8 @@ export default function CustomerApp({
               shops={shops}
               foodItems={foodItems}
               zones={zones}
+              coupons={coupons}
+              orders={orders}
               cart={cart}
               appliedCoupon={appliedCoupon}
               tipAmount={tipAmount}

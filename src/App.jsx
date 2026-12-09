@@ -8,6 +8,7 @@ import {
   clearUser,
   getSavedAppFeatures,
   getSavedBanners,
+  getSavedCoupons,
   getSavedCategories,
   getSavedCustomers,
   getSavedDeliveryBoys,
@@ -28,6 +29,7 @@ import {
   getSavedZones,
   getStaffSession,
   saveBanners,
+  saveCoupons,
   saveCategories,
   saveCustomers,
   saveDeliveryBoys,
@@ -66,6 +68,7 @@ function AppCoordinator() {
 
   // Shared Data & Business Layer
   const [banners, setBanners] = useState(() => getSavedBanners());
+  const [coupons, setCoupons] = useState(() => getSavedCoupons());
   const [categories, setCategories] = useState(() => getSavedCategories());
   const [foodCategories, setFoodCategories] = useState(() => getSavedFoodCategories());
   const [shops, setShops] = useState(() => getSavedShops());
@@ -91,6 +94,7 @@ function AppCoordinator() {
       setFoodCategories(getSavedFoodCategories());
       setCategories(getSavedCategories());
       setBanners(getSavedBanners());
+      setCoupons(getSavedCoupons());
       setOrders(getSavedOrders());
       setDeliveryBoys(getSavedDeliveryBoys());
       setZones(getSavedZones());
@@ -288,6 +292,7 @@ function AppCoordinator() {
       shopName,
       items: items.map((i) => ({ id: i.id, name: i.name, qty: i.qty, price: i.price })),
       subtotal: bill.itemSubtotal,
+      couponCode: bill.coupon?.code || '',
       discount: bill.couponDiscount,
       gst: bill.gst,
       deliveryFee: bill.deliveryFee,
@@ -585,6 +590,36 @@ function AppCoordinator() {
     const updated = banners.filter((b) => b.id !== id);
     setBanners(updated);
     saveBanners(updated);
+  };
+
+  const handleAddCoupon = (newCoupon) => {
+    const updated = [newCoupon, ...coupons];
+    setCoupons(updated);
+    saveCoupons(updated);
+  };
+
+  const handleUpdateCoupon = (idOrCode, patch) => {
+    const updated = coupons.map((c) =>
+      (c.id || c.code) === idOrCode ? { ...c, ...patch } : c
+    );
+    setCoupons(updated);
+    saveCoupons(updated);
+  };
+
+  const handleToggleCoupon = (idOrCode) => {
+    const updated = coupons.map((c) =>
+      (c.id || c.code) === idOrCode
+        ? { ...c, isActive: c.isActive === false }
+        : c
+    );
+    setCoupons(updated);
+    saveCoupons(updated);
+  };
+
+  const handleDeleteCoupon = (idOrCode) => {
+    const updated = coupons.filter((c) => (c.id || c.code) !== idOrCode);
+    setCoupons(updated);
+    saveCoupons(updated);
   };
 
   const handleAddCategory = (newCat) => {
@@ -899,6 +934,11 @@ function AppCoordinator() {
         banners={banners}
         onAddBanner={handleAddBanner}
         onDeleteBanner={handleDeleteBanner}
+        coupons={coupons}
+        onAddCoupon={handleAddCoupon}
+        onUpdateCoupon={handleUpdateCoupon}
+        onToggleCoupon={handleToggleCoupon}
+        onDeleteCoupon={handleDeleteCoupon}
         deliveryBoys={deliveryBoys}
         onAddDeliveryBoy={handleAddDeliveryBoy}
         onUpdateDeliveryBoy={handleUpdateDeliveryBoy}
@@ -955,6 +995,7 @@ function AppCoordinator() {
       onLogout={handleLogout}
       terms={terms}
       banners={banners}
+      coupons={coupons}
       categories={categories}
       appFeatures={appFeatures}
       shops={customerShops}

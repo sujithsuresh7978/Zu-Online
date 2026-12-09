@@ -28,6 +28,7 @@ import {
   Layers,
   Bot,
   Image,
+  Tag,
   Database,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms, getMongoDbStatus } from '../../shared/services/storage';
@@ -41,6 +42,7 @@ import CustomerProfileModal from '../components/CustomerProfileModal';
 import CategoryManagerSection from '../components/CategoryManagerSection';
 import FoodManagerSection, { FOOD_SUB_PAGES } from '../components/FoodManagerSection';
 import BannersManagerSection, { BANNER_SUB_PAGES } from '../components/BannersManagerSection';
+import CouponsManagerSection from '../components/CouponsManagerSection';
 import ZonesMapSection from '../components/ZonesMapSection';
 
 const ADMIN_NAV = [
@@ -53,6 +55,7 @@ const ADMIN_NAV = [
   { id: 'category', label: 'Category', icon: Layers },
   { id: 'restaurant', label: 'Vendor', icon: Store },
   { id: 'food', label: 'Food', icon: UtensilsCrossed },
+  { id: 'coupons', label: 'Coupons', icon: Tag },
   { id: 'banners', label: 'Banners', icon: Image },
   { id: 'features', label: 'Features & AI', icon: Bot },
   { id: 'zone', label: 'Zone', icon: MapIcon },
@@ -112,6 +115,11 @@ export default function StaffPortalPage({
   banners,
   onAddBanner,
   onDeleteBanner,
+  coupons = [],
+  onAddCoupon,
+  onUpdateCoupon,
+  onToggleCoupon,
+  onDeleteCoupon,
   deliveryBoys,
   onAddDeliveryBoy,
   onUpdateDeliveryBoy,
@@ -219,10 +227,14 @@ export default function StaffPortalPage({
       ? AVAILABLE_PERMISSIONS.map((p) => p.id)
       : currentEmployee.permissions || []
     : [];
-  const perms =
+  const withBanners =
     rawPerms.includes('food') && !rawPerms.includes('banners')
       ? [...rawPerms, 'banners']
       : rawPerms;
+  const perms =
+    (withBanners.includes('banners') || withBanners.includes('food')) && !withBanners.includes('coupons')
+      ? [...withBanners, 'coupons']
+      : withBanners;
 
   useEffect(() => {
     if (currentEmployee && perms.length > 0) {
@@ -275,7 +287,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.10.0</div>
+          <div className="split-version-tag">Software Version : v2.11.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -771,6 +783,7 @@ export default function StaffPortalPage({
                       { key: 'auth_credentials', label: 'ID & Passwords (Hashed)', tab: 'employees' },
                       { key: 'orders', label: 'Orders', tab: 'orders' },
                       { key: 'food_items', label: 'Food Catalog', tab: 'food' },
+                      { key: 'coupons', label: 'Coupons', tab: 'coupons' },
                       { key: 'zones', label: 'Delivery Zones', tab: 'zone' },
                     ].map((col) => (
                       <div
@@ -1116,6 +1129,19 @@ export default function StaffPortalPage({
               onDeleteFoodItem={onDeleteFoodItem}
               onUpdateFoodImage={onUpdateFoodImage}
               onToggleFoodAvailable={onToggleFoodAvailable}
+            />
+          )}
+
+          {/* 8A. COUPONS MANAGEMENT MODULE (Store-Panel Style) */}
+          {activeTab === 'coupons' && (
+            <CouponsManagerSection
+              coupons={coupons}
+              shops={scopedShops}
+              zones={zones}
+              onAddCoupon={onAddCoupon}
+              onUpdateCoupon={onUpdateCoupon}
+              onToggleCoupon={onToggleCoupon}
+              onDeleteCoupon={onDeleteCoupon}
             />
           )}
 
