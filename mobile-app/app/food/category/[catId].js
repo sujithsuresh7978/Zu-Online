@@ -13,7 +13,7 @@ import BottomCartBar from '../../../src/components/BottomCartBar';
 export default function CategoryProductsScreen() {
   const { catId } = useLocalSearchParams();
   const router = useRouter();
-  const { foodCategories, foodItems, shops, addToCart, getItemQty, updateCartQty, cart } = useApp();
+  const { foodCategories, foodItems, shops, addToCart, getItemQty, updateCartQty, cart, language } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubCat, setSelectedSubCat] = useState('ALL');
@@ -127,6 +127,11 @@ export default function CategoryProductsScreen() {
           const img = resolveImageSource(item.image);
           const hasCustom = item.variants?.length > 0 || item.addonGroups?.length > 0;
           const qty = getItemQty(item.id);
+          const displayName =
+            (language === 'ml' && item.translations?.ml?.name) ||
+            (language === 'en' && item.translations?.en?.name) ||
+            item.name;
+          const isVegType = item.itemType === 'Veg' || item.itemType === 'Vegan' || item.itemType === 'Halal';
 
           return (
             <View key={item.id} style={styles.itemCard}>
@@ -138,13 +143,30 @@ export default function CategoryProductsScreen() {
                 </View>
               )}
               <View style={{ flex: 1 }}>
-                {item.isSignature && (
-                  <View style={styles.sigBadge}>
-                    <Sparkles size={10} color="#b45309" />
-                    <Text style={styles.sigText}>Signature</Text>
-                  </View>
-                )}
-                <Text style={styles.itemName}>{item.name}</Text>
+                <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap', marginBottom: 3 }}>
+                  {!!item.itemType && (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                        backgroundColor: isVegType ? '#ecfdf5' : '#fef2f2',
+                        color: isVegType ? '#059669' : '#dc2626',
+                      }}
+                    >
+                      {item.itemType}
+                    </Text>
+                  )}
+                  {item.isSignature && (
+                    <View style={styles.sigBadge}>
+                      <Sparkles size={10} color="#b45309" />
+                      <Text style={styles.sigText}>Signature</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.itemName}>{displayName}</Text>
                 <TouchableOpacity onPress={() => router.push(`/shop/${item.shopId}`)}>
                   <Text style={styles.itemShop}>
                     {item.restaurant} • <Star size={11} color="#f59e0b" fill="#f59e0b" /> {item.rating}
@@ -195,6 +217,7 @@ export default function CategoryProductsScreen() {
       <ProductCustomizeModal
         visible={!!customItem}
         item={customItem}
+        language={language}
         onClose={() => setCustomItem(null)}
         onConfirm={(customization) => {
           const shop = shops.find((s) => s.id === customItem?.shopId);

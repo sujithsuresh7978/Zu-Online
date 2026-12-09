@@ -8,6 +8,11 @@ export default function ShopCard({ shop, foodItems = [] }) {
   const router = useRouter();
   const heroPhoto = getShopHeroPhoto(shop, foodItems);
   const imgSource = resolveImageSource(heroPhoto);
+  const isPureVeg = shop.servesVeg !== false && shop.servesNonVeg === false;
+  const closedTitle =
+    shop.tempClosed && shop.tempClosedTitle
+      ? shop.tempClosedTitle
+      : 'CURRENTLY CLOSED';
 
   return (
     <TouchableOpacity
@@ -32,7 +37,7 @@ export default function ShopCard({ shop, foodItems = [] }) {
         {!shop.isOpen && (
           <View style={styles.closedOverlay}>
             <Lock size={14} color="#fff" />
-            <Text style={styles.closedText}>CURRENTLY CLOSED</Text>
+            <Text style={styles.closedText}>{closedTitle}</Text>
           </View>
         )}
       </View>
@@ -57,7 +62,13 @@ export default function ShopCard({ shop, foodItems = [] }) {
           </View>
         </View>
 
-        {(shop.offerBadge || shop.hasTopOffer || shop.isBranded || shop.specialMention) && (
+        {(shop.offerBadge ||
+          shop.hasTopOffer ||
+          shop.isBranded ||
+          shop.specialMention ||
+          isPureVeg ||
+          shop.allowTakeAway ||
+          Number(shop.minOrderAmount || 0) > 0) && (
           <View style={styles.specialRow}>
             {shop.isBranded && (
               <View style={styles.finestBadge}>
@@ -68,6 +79,19 @@ export default function ShopCard({ shop, foodItems = [] }) {
               <View style={styles.offerPill}>
                 <Text style={styles.offerText}>{shop.offerBadge}</Text>
               </View>
+            )}
+            {isPureVeg && (
+              <View style={[styles.tagPill, { backgroundColor: '#ecfdf5' }]}>
+                <Text style={[styles.tagText, { color: '#059669' }]}>Pure Veg</Text>
+              </View>
+            )}
+            {shop.allowTakeAway && (
+              <View style={[styles.tagPill, { backgroundColor: '#ecfeff' }]}>
+                <Text style={[styles.tagText, { color: '#0e7490' }]}>Take Away</Text>
+              </View>
+            )}
+            {Number(shop.minOrderAmount || 0) > 0 && (
+              <Text style={styles.mention}>Min €{Number(shop.minOrderAmount).toFixed(0)}</Text>
             )}
             {!!shop.specialMention && (
               <Text style={styles.mention} numberOfLines={1}>
@@ -118,25 +142,28 @@ const styles = StyleSheet.create({
   ratingText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   closedOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,23,42,0.58)',
-    flexDirection: 'row',
+    backgroundColor: 'rgba(15,23,42,0.68)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
     gap: 6,
+    paddingHorizontal: 14,
   },
-  closedText: { color: '#fff', fontWeight: '900', fontSize: 12, letterSpacing: 0.5 },
-  body: { padding: 14 },
-  name: { fontSize: 16, fontWeight: '900', color: '#0f172a' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  freeText: { fontSize: 12, fontWeight: '800', color: '#16a34a' },
-  feeText: { fontSize: 12, fontWeight: '700', color: '#0284c7' },
-  dot: { color: '#cbd5e1', fontSize: 12 },
+  closedText: { color: '#fff', fontWeight: '900', fontSize: 12, letterSpacing: 0.6, textAlign: 'center' },
+  body: { padding: 13 },
+  name: { fontSize: 16, fontWeight: '900', color: '#0f172a', marginBottom: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  freeText: { fontSize: 12.5, fontWeight: '800', color: '#16a34a' },
+  feeText: { fontSize: 12.5, fontWeight: '600', color: '#475569' },
+  dot: { color: '#94a3b8' },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  timeText: { fontSize: 12, color: '#64748b', fontWeight: '600' },
+  timeText: { fontSize: 12.5, fontWeight: '600', color: '#475569' },
   specialRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 },
-  finestBadge: { backgroundColor: '#e0f2fe', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  finestBadge: { backgroundColor: '#e0f2fe', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   finestText: { color: '#0369a1', fontWeight: '800', fontSize: 11 },
-  offerPill: { backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  offerText: { color: '#b45309', fontWeight: '800', fontSize: 11 },
-  mention: { fontSize: 11, color: '#64748b', fontWeight: '600' },
+  offerPill: { backgroundColor: '#dcfce7', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  offerText: { color: '#15803d', fontWeight: '800', fontSize: 11 },
+  tagPill: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
+  tagText: { fontWeight: '800', fontSize: 10.5 },
+  mention: { fontSize: 11.5, color: '#64748b', flex: 1 },
 });

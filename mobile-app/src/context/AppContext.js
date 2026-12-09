@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_BANNERS,
@@ -11,6 +11,7 @@ import {
   SAMPLE_INITIAL_ORDERS,
 } from '../data/initialData';
 import { getMobileSocket, getStoredUser, getToken, mobileApi, setStoredUser } from '../services/api';
+import { isShopCurrentlyOpen } from '../utils/timeSort';
 
 const AppContext = createContext(null);
 
@@ -20,6 +21,7 @@ const LOCATION_KEY = 'zu_mobile_location';
 const FAV_SHOPS_KEY = 'zu_mobile_fav_shops';
 const TICKETS_KEY = 'zu_mobile_tickets';
 const REVIEWS_KEY = 'zu_mobile_reviews';
+const LANG_KEY = 'zu_mobile_language';
 
 export function AppProvider({ children }) {
   const [showSplash, setShowSplash] = useState(true);
@@ -30,15 +32,16 @@ export function AppProvider({ children }) {
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [foodCategories, setFoodCategories] = useState(DEFAULT_FOOD_CATEGORIES);
   const [banners, setBanners] = useState(DEFAULT_BANNERS);
-  const [shops, setShops] = useState(DEFAULT_SHOPS);
-  const [foodItems, setFoodItems] = useState(SAMPLE_FOOD_ITEMS);
+  const [rawShops, setRawShops] = useState(DEFAULT_SHOPS);
+  const [rawFoodItems, setRawFoodItems] = useState(SAMPLE_FOOD_ITEMS);
   const [coupons, setCoupons] = useState(DEFAULT_COUPONS);
   const [zones, setZones] = useState(DEFAULT_ZONES);
+  const [terms, setTerms] = useState([]);
   const [orders, setOrders] = useState(SAMPLE_INITIAL_ORDERS);
   const [supportTickets, setSupportTickets] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [favShopIds, setFavShopIds] = useState([]);
-  const [appFeatures] = useState({
+  const [appFeatures, setAppFeatures] = useState({
     superZuEnabled: true,
     heroBannerEnabled: true,
     portionsEnabled: true,
@@ -52,11 +55,20 @@ export function AppProvider({ children }) {
   const [walletApplied, setWalletApplied] = useState(0);
   const [restaurantNote, setRestaurantNote] = useState('');
   const [deliveryNote, setDeliveryNote] = useState('');
+  const [orderType, setOrderType] = useState('delivery'); // 'delivery' | 'takeaway'
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [needCutlery, setNeedCutlery] = useState(false);
 
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguageState] = useState('en');
+  const [scheduleTick, setScheduleTick] = useState(() => Date.now());
   const [loading, setLoading] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+
+  const setLanguage = (lang) => {
+    setLanguageState(lang);
+    AsyncStorage.setItem(LANG_KEY, lang).catch(() => {});
+  };
 
   const setLocation = async (loc) => {
     setSavedLocation(loc);
@@ -77,7 +89,7 @@ export function AppProvider({ children }) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cats, fCats, bans, shps, items, coups, zns] = await Promise.all([
+      const [cats, fCats, bans, shps, items, coups, zns, trms, feats] = await Promise.all([
         mobileApi.catalog.getCategories(),
         mobileApi.catalog.getFoodCategories(),
         mobileApi.catalog.getBanners(),
@@ -85,14 +97,20 @@ export function AppProvider({ children }) {
         mobileApi.catalog.getFoodItems(),
         mobileApi.catalog.getCoupons(),
         mobileApi.catalog.getZones(),
+        mobileApi.catalog.getTerms().catch(() => ({ data: [] })),
+        mobileApi.catalog.getAppFeatures().catch(() => ({ data: null })),
       ]);
       if (cats.data?.length) setCategories(cats.data);
       if (fCats.data?.length) setFoodCategories(fCats.data);
       if (bans.data?.length) setBanners(bans.data);
-      if (shps.data?.length) setShops(shps.data);
-      if (items.data?.length) setFoodItems(items.data);
+      if (shps.data?.length) setRawShops(shps.data);
+      if (items.data?.length) setRawFoodItems(items.data);
       if (coups.data?.length) setCoupons(coups.data);
       if (zns.data?.length) setZones(zns.data);
+      if (trms?.data?.length) setTerms(trms.data);
+      if (feats?.data && typeof feats.data === 'object') {
+        setAppFeatures((prev) => ({ ...prev, ...feats.data }));
+      }
       setBackendOnline(true);
 
       const token = await getToken();
@@ -114,16 +132,25 @@ export function AppProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const [savedUser, savedCart, savedOrders, savedLoc, savedFavs, savedTickets, savedRevs] =
-          await Promise.all([
-            getStoredUser(),
-            AsyncStorage.getItem(CART_KEY),
-            AsyncStorage.getItem(ORDERS_KEY),
-            AsyncStorage.getItem(LOCATION_KEY),
-            AsyncStorage.getItem(FAV_SHOPS_KEY),
-            AsyncStorage.getItem(TICKETS_KEY),
-            AsyncStorage.getItem(REVIEWS_KEY),
-          ]);
+        const [
+          savedUser,
+          savedCart,
+          savedOrders,
+          savedLoc,
+          savedFavs,
+          savedTickets,
+          savedRevs,
+          savedLang,
+        ] = await Promise.all([
+          getStoredUser(),
+          AsyncStorage.getItem(CART_KEY),
+          AsyncStorage.getItem(ORDERS_KEY),
+          AsyncStorage.getItem(LOCATION_KEY),
+          AsyncStorage.getItem(FAV_SHOPS_KEY),
+          AsyncStorage.getItem(TICKETS_KEY),
+          AsyncStorage.getItem(REVIEWS_KEY),
+          AsyncStorage.getItem(LANG_KEY),
+        ]);
         if (savedUser) setUserState(savedUser);
         if (savedCart) setCart(JSON.parse(savedCart));
         if (savedOrders) setOrders(JSON.parse(savedOrders));
@@ -131,6 +158,7 @@ export function AppProvider({ children }) {
         if (savedFavs) setFavShopIds(JSON.parse(savedFavs));
         if (savedTickets) setSupportTickets(JSON.parse(savedTickets));
         if (savedRevs) setReviews(JSON.parse(savedRevs));
+        if (savedLang) setLanguageState(savedLang);
       } catch {
         // ignore storage parse errors
       } finally {
@@ -143,21 +171,43 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const socket = getMobileSocket();
     const refresh = () => loadAll();
-    socket.on('order:created', refresh);
-    socket.on('order:updated', refresh);
-    socket.on('sync:shops', refresh);
-    socket.on('sync:foodItems', refresh);
-    socket.on('sync:banners', refresh);
-    socket.on('sync:categories', refresh);
+    const events = [
+      'order:created',
+      'order:updated',
+      'order:chat',
+      'sync:shops',
+      'sync:foodItems',
+      'sync:banners',
+      'sync:categories',
+      'sync:foodCategories',
+      'sync:coupons',
+      'sync:zones',
+      'sync:appFeatures',
+    ];
+    events.forEach((ev) => socket.on(ev, refresh));
+    const timer = setInterval(() => setScheduleTick(Date.now()), 30000);
     return () => {
-      socket.off('order:created', refresh);
-      socket.off('order:updated', refresh);
-      socket.off('sync:shops', refresh);
-      socket.off('sync:foodItems', refresh);
-      socket.off('sync:banners', refresh);
-      socket.off('sync:categories', refresh);
+      events.forEach((ev) => socket.off(ev, refresh));
+      clearInterval(timer);
     };
   }, [loadAll]);
+
+  // Match Website: filter out pending shops/items & evaluate live Store Config + Mon-Sun weeklySchedule
+  const shops = useMemo(
+    () =>
+      rawShops
+        .filter((s) => s.approvalStatus !== 'pending')
+        .map((s) => ({
+          ...s,
+          isOpen: isShopCurrentlyOpen(s, new Date(scheduleTick)),
+        })),
+    [rawShops, scheduleTick]
+  );
+
+  const foodItems = useMemo(
+    () => rawFoodItems.filter((f) => f.approvalStatus !== 'pending'),
+    [rawFoodItems]
+  );
 
   const persistCart = (next) => {
     AsyncStorage.setItem(CART_KEY, JSON.stringify(next)).catch(() => {});
@@ -172,6 +222,7 @@ export function AppProvider({ children }) {
     const unitPrice = Number(customization?.variant?.price ?? item.price) + addonTotal;
     const cartKey = `${item.id}::${variantLabel}::${addonLabels}`;
     const resolvedShop = shop || shops.find((s) => s.id === item.shopId);
+    const qtyToAdd = Math.max(1, Number(customization?.qty || 1));
 
     return {
       cartKey,
@@ -180,7 +231,8 @@ export function AppProvider({ children }) {
       addonsText: addonLabels,
       price: Number(unitPrice.toFixed(2)),
       originalPrice: item.originalPrice ? Number(item.originalPrice) : undefined,
-      qty: 1,
+      maxPurchaseLimit: Number(item.maxPurchaseLimit || 0),
+      qty: qtyToAdd,
       shopId: item.shopId || resolvedShop?.id || 'shop-1',
       shopName: resolvedShop?.name || item.restaurant || 'Zu Partner',
       emoji: item.emoji || '🍽️',
@@ -189,12 +241,14 @@ export function AppProvider({ children }) {
   };
 
   const addToCart = (itemOrKey, shop = null, customization = null) => {
-    // Support incrementing an existing cart item by its cartKey directly
     if (typeof itemOrKey === 'string') {
       setCart((prev) => {
-        const next = prev.map((c) =>
-          (c.cartKey || c.id) === itemOrKey ? { ...c, qty: c.qty + 1 } : c
-        );
+        const next = prev.map((c) => {
+          if ((c.cartKey || c.id) !== itemOrKey) return c;
+          const cap = Number(c.maxPurchaseLimit || 0);
+          if (cap > 0 && c.qty >= cap) return c;
+          return { ...c, qty: c.qty + 1 };
+        });
         return persistCart(next);
       });
       return;
@@ -213,8 +267,13 @@ export function AppProvider({ children }) {
       }
 
       const existing = prev.find((c) => (c.cartKey || c.id) === entry.cartKey);
+      const cap = Number(entry.maxPurchaseLimit || 0);
       const next = existing
-        ? prev.map((c) => ((c.cartKey || c.id) === entry.cartKey ? { ...c, qty: c.qty + 1 } : c))
+        ? prev.map((c) => {
+            if ((c.cartKey || c.id) !== entry.cartKey) return c;
+            const nextQty = c.qty + entry.qty;
+            return { ...c, qty: cap > 0 ? Math.min(cap, nextQty) : nextQty };
+          })
         : [...prev, entry];
       return persistCart(next);
     });
@@ -235,7 +294,13 @@ export function AppProvider({ children }) {
   const updateCartQty = (cartKeyOrId, delta) => {
     setCart((prev) => {
       const next = prev
-        .map((c) => ((c.cartKey || c.id) === cartKeyOrId ? { ...c, qty: c.qty + delta } : c))
+        .map((c) => {
+          if ((c.cartKey || c.id) !== cartKeyOrId) return c;
+          const cap = Number(c.maxPurchaseLimit || 0);
+          const nextQty = c.qty + delta;
+          if (cap > 0 && delta > 0 && nextQty > cap) return c;
+          return { ...c, qty: nextQty };
+        })
         .filter((c) => c.qty > 0);
       return persistCart(next);
     });
@@ -255,6 +320,9 @@ export function AppProvider({ children }) {
     setWalletApplied(0);
     setRestaurantNote('');
     setDeliveryNote('');
+    setOrderType('delivery');
+    setScheduledFor('');
+    setNeedCutlery(false);
     AsyncStorage.removeItem(CART_KEY).catch(() => {});
   };
 
@@ -273,22 +341,28 @@ export function AppProvider({ children }) {
   const completeOrder = async ({ items, shopName, bill, paymentMethod, paymentStatus }) => {
     const first = items[0] || {};
     const orderPayload = {
-      id: `ORD-${Date.now().toString().slice(-5)}`,
+      id: `ORD-${Date.now().toString().slice(-6)}`,
       customerName: user?.name || 'Zu Customer',
       customerPhone: user?.phone || '',
+      customerEmail: user?.email || '',
       customer: user?.contact || user?.phone || user?.email || '',
       location: savedLocation?.label || 'Malta',
       shopId: first.shopId || 'shop-1',
       shopName: shopName || first.shopName || 'zu Kitchen',
       items,
       subtotal: bill.itemSubtotal,
+      couponCode: bill.coupon?.code || '',
       discount: bill.couponDiscount,
       gst: bill.gst,
       deliveryFee: bill.deliveryFee,
       platformFee: bill.platformFee,
       tip: bill.tip,
       walletUsed: bill.walletUsed,
+      orderType: orderType || 'delivery',
+      scheduledFor: scheduledFor || '',
+      needCutlery: Boolean(needCutlery),
       total: bill.grandTotal,
+      savedAmount: bill.totalSaved,
       paymentMethod,
       paymentStatus,
       restaurantNote,
@@ -392,6 +466,7 @@ export function AppProvider({ children }) {
         foodItems,
         coupons,
         zones,
+        terms,
         orders,
         setOrders,
         completeOrder,
@@ -422,6 +497,12 @@ export function AppProvider({ children }) {
         setRestaurantNote,
         deliveryNote,
         setDeliveryNote,
+        orderType,
+        setOrderType,
+        scheduledFor,
+        setScheduledFor,
+        needCutlery,
+        setNeedCutlery,
         language,
         setLanguage,
         loading,

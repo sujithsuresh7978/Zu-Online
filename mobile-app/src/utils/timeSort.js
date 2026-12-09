@@ -1,3 +1,13 @@
+export const WEEK_DAYS = [
+  { key: 'mon', label: 'Monday' },
+  { key: 'tue', label: 'Tuesday' },
+  { key: 'wed', label: 'Wednesday' },
+  { key: 'thu', label: 'Thursday' },
+  { key: 'fri', label: 'Friday' },
+  { key: 'sat', label: 'Saturday' },
+  { key: 'sun', label: 'Sunday' },
+];
+
 const JS_DAY_TO_KEY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 function toMinutes(hhmm) {
@@ -17,7 +27,7 @@ export function isTimeWindowActive(startTime, endTime, now = new Date()) {
 }
 
 export function isShopCurrentlyOpen(shop, now = new Date()) {
-  if (!shop) return false;
+  if (!shop || shop.tempClosed) return false;
   if (shop.scheduleMode === 'auto' && shop.weeklySchedule) {
     const dayKey = JS_DAY_TO_KEY[now.getDay()];
     const dayCfg = shop.weeklySchedule[dayKey];

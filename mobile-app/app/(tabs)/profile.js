@@ -18,6 +18,7 @@ import {
   Copy,
   Gamepad2,
   Gift,
+  Globe,
   Headphones,
   LogOut,
   MapPin,
@@ -44,6 +45,8 @@ export default function ProfileScreen() {
     addSupportTicket,
     reviews,
     addReview,
+    language,
+    setLanguage,
   } = useApp();
 
   const [view, setView] = useState('menu'); // 'menu' | 'edit' | 'orders' | 'wallet' | 'refer' | 'support' | 'reviews'
@@ -395,6 +398,37 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             );
           })}
+
+          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}>
+            <View style={styles.menuIconBox}>
+              <Globe size={18} color="#0284c7" />
+            </View>
+            <Text style={[styles.menuLabel, { flex: 1 }]}>App Language</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {[
+                { id: 'en', label: 'EN' },
+                { id: 'ml', label: 'ML (മലയാളം)' },
+              ].map((lang) => {
+                const active = language === lang.id;
+                return (
+                  <TouchableOpacity
+                    key={lang.id}
+                    onPress={() => setLanguage(lang.id)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: active ? '#0284c7' : '#f1f5f9',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#fff' : '#475569' }}>
+                      {lang.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
 
           <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}>
             <View style={styles.menuIconBox}>

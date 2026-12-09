@@ -4,6 +4,17 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.14.0] — 2026-12-09
+### Android App Full Website UI/Data Parity & Node.js Express + MongoDB Unification
+- **Node.js + Express Backend (`backend/`):**
+  - Connected `backend/src/` (`app.js`, `auth.routes.js`, `catalog.routes.js`, `orders.routes.js`, `operations.routes.js`, `mongoBridge.js`) directly to the shared **`zu_online` MongoDB** database (`server/mongoDb.js`), so Customer Website, Super Admin, Vendor Panel, and Android App share **100% identical live data** (`vendors`, `food_items`, `coupons`, `categories`, `banners`, `zones`, `orders`, `customers`, `terms`, `app_settings`, `auth_credentials`).
+  - Added `/api/auth/login`, `/api/auth/signup`, `/api/coupons`, `/api/terms`, `/api/app-features`, `/api/zu-db`, `/api/db/status`, live `evaluateShopOpen` (`tempClosed` + `weeklySchedule`), and Store Config / Order Preferences persistence (`orderType`, `scheduledFor`, `needCutlery`, `couponCode`, `tip`, `walletUsed`) with real-time Socket.io sync.
+- **Android Mobile App (`mobile-app/` — Expo React Native v2.14.0):**
+  - Upgraded `OtpAuth.js` to match Website Login / Sign Up UI (Sky-blue hero showcase card, pill inputs, password + show/hide + OTP demo fallback, Google/Apple quick buttons, live Terms).
+  - Upgraded `ShopCard.js` (`tempClosedTitle`, `Pure Veg`, `Take Away`, `Min €X`), `ShopDetail` (`app/shop/[id].js`: Veg/Non-Veg filter, Store Config badges, EN/ML names, `Meta Data`, Mon–Sun Opening Hours without any shop location map), `ProductCustomizeModal.js` (`ItemType`, `#tags`, `#qty` stepper capped at `maxPurchaseLimit`, required addon validation), `Cart` & `Checkout` (`Delivery / Take Away`, `Scheduled Order`, `Cutlery`, `Min Order` enforcement, dynamic `GST %`, full Coupon rules), and `Profile` (`EN / ML` language toggle).
+
+---
+
 ## [v2.13.1] — 2026-12-09
 ### Customer Privacy Polish — Removed Shop Location Map from Customer Shop Pages
 - **ShopDetailPage (`ShopDetailPage.jsx`):**

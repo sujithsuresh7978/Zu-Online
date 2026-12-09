@@ -14,11 +14,15 @@ export default function CheckoutScreen() {
     shops,
     zones,
     coupons,
+    orders,
     location,
     appliedCoupon,
     tipAmount,
     walletApplied,
     setWalletApplied,
+    orderType,
+    scheduledFor,
+    needCutlery,
     completeOrder,
   } = useApp();
 
@@ -29,6 +33,28 @@ export default function CheckoutScreen() {
   const [placedInfo, setPlacedInfo] = useState(null);
   const [placing, setPlacing] = useState(false);
 
+  const primaryShopObj = shops.find((s) => s.id === cart[0]?.shopId);
+  const canDelivery = primaryShopObj?.allowDelivery !== false;
+  const canTakeAway = primaryShopObj?.allowTakeAway !== false;
+  const resolvedOrderType =
+    !canDelivery && canTakeAway
+      ? 'takeaway'
+      : canDelivery && !canTakeAway
+      ? 'delivery'
+      : orderType;
+
+  const normalizedCode = (appliedCoupon || '').trim().toUpperCase();
+  const userOrdersList = orders.filter(
+    (o) =>
+      user &&
+      ((o.customerPhone && o.customerPhone === user.phone) ||
+        (o.customerEmail && o.customerEmail === user.email) ||
+        (o.customer && o.customer === user.contact))
+  );
+  const couponUseCount = normalizedCode
+    ? userOrdersList.filter((o) => (o.couponCode || '').toUpperCase() === normalizedCode).length
+    : 0;
+
   const bill = calculateMobileBill(
     cart,
     shops,
@@ -37,7 +63,12 @@ export default function CheckoutScreen() {
     location.label,
     appliedCoupon,
     tipAmount,
-    walletApplied
+    walletApplied,
+    {
+      userOrdersCount: userOrdersList.length,
+      couponUseCount,
+      orderType: resolvedOrderType,
+    }
   );
   const userWalletBal = Number(user?.walletBalance || 0);
 
@@ -75,6 +106,7 @@ export default function CheckoutScreen() {
   };
 
   const handlePlaceOrder = () => {
+    if (bill.belowMinOrder) return;
     if (bill.grandTotal === 0 && bill.walletUsed > 0) {
       finalize('zu Wallet (Full Paid)', 'Paid');
       return;
@@ -94,7 +126,7 @@ export default function CheckoutScreen() {
             <PartyPopper size={44} color="#0284c7" />
           </View>
           <Text style={styles.celTitle}>Order Placed!</Text>
-          <Text style={styles.celSub}>Order {placedInfo.orderId} is confirmed & sent to kitchen.</Text>
+          <Text style={styles.celSub}>Order {placedInfo.orderId} is confirmed &amp; sent to kitchen.</Text>
           {placedInfo.saved > 0 && (
             <View style={styles.savedPill}>
               <Text style={styles.savedPillText}>🎉 You saved €{placedInfo.saved.toFixed(2)}!</Text>
@@ -177,9 +209,33 @@ export default function CheckoutScreen() {
         <View style={styles.card}>
           <Text style={[styles.cardTitle, { marginBottom: 8 }]}>Payment Summary</Text>
           <View style={styles.sumRow}>
-            <Text style={styles.sumLabel}>Order Total</Text>
-            <Text style={styles.sumVal}>€{bill.beforeWalletTotal.toFixed(2)}</Text>
+            <Text style={styles.sumLabel}>Item Subtotal</Text>
+            <Text style={styles.sumVal}>€{bill.itemSubtotal.toFixed(2)}</Text>
           </View>
+          <View style={styles.sumRow}>
+            <Text style={styles.sumLabel}>
+              {bill.gstEnabled === false ? 'GST (0%)' : `GST (${bill.gstPercent}%)`}
+            </Text>
+            <Text style={styles.sumVal}>€{bill.gst.toFixed(2)}</Text>
+          </View>
+          {resolvedOrderType === 'takeaway' && (
+            <View style={styles.sumRow}>
+              <Text style={styles.sumLabel}>Order Mode</Text>
+              <Text style={[styles.sumVal, { color: '#0e7490' }]}>Take Away Pickup</Text>
+            </View>
+          )}
+          {!!scheduledFor && (
+            <View style={styles.sumRow}>
+              <Text style={styles.sumLabel}>Scheduled For</Text>
+              <Text style={[styles.sumVal, { color: '#92400e' }]}>{scheduledFor}</Text>
+            </View>
+          )}
+          {needCutlery && (
+            <View style={styles.sumRow}>
+              <Text style={styles.sumLabel}>Cutlery</Text>
+              <Text style={[styles.sumVal, { color: '#065f46' }]}>Requested ✓</Text>
+            </View>
+          )}
           {bill.walletUsed > 0 && (
             <View style={styles.sumRow}>
               <Text style={styles.sumLabel}>zu Wallet Used</Text>
@@ -195,9 +251,17 @@ export default function CheckoutScreen() {
       </ScrollView>
 
       <View style={styles.bottomDock}>
-        <TouchableOpacity style={styles.placeBtn} onPress={handlePlaceOrder} disabled={placing}>
+        <TouchableOpacity
+          style={[styles.placeBtn, (placing || bill.belowMinOrder) && { opacity: 0.45 }]}
+          onPress={handlePlaceOrder}
+          disabled={placing || bill.belowMinOrder}
+        >
           <Text style={styles.placeBtnText}>
-            {placing ? 'Placing Order...' : `Place Order • €${bill.grandTotal.toFixed(2)}`}
+            {bill.belowMinOrder
+              ? `Min €${bill.minOrderAmount.toFixed(2)} Required`
+              : placing
+              ? 'Placing Order...'
+              : `Place Order • €${bill.grandTotal.toFixed(2)}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -252,60 +316,43 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#f8fafc',
+    fontSize: 14,
   },
-  applyBtn: { backgroundColor: '#0284c7', borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
+  applyBtn: { backgroundColor: '#0284c7', borderRadius: 10, paddingHorizontal: 18, justifyContent: 'center' },
   applyBtnText: { color: '#fff', fontWeight: '800' },
   errText: { color: '#dc2626', fontSize: 12, fontWeight: '700', marginTop: 6 },
   payOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
-    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 13,
     marginBottom: 8,
   },
   payOptionActive: { borderColor: '#0284c7', backgroundColor: '#f0f9ff' },
   payTitle: { fontWeight: '800', fontSize: 14, color: '#0f172a' },
-  paySub: { fontSize: 11, color: '#64748b', marginTop: 1 },
+  paySub: { fontSize: 12, color: '#64748b' },
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  sumLabel: { color: '#64748b', fontSize: 13 },
-  sumVal: { color: '#0f172a', fontWeight: '700', fontSize: 13 },
+  sumLabel: { fontSize: 13.5, color: '#475569' },
+  sumVal: { fontSize: 13.5, fontWeight: '700', color: '#0f172a' },
   divider: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 8 },
   grandLabel: { fontSize: 16, fontWeight: '900', color: '#0f172a' },
-  grandVal: { fontSize: 17, fontWeight: '900', color: '#0284c7' },
-  bottomDock: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#fff',
-    padding: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-  },
-  placeBtn: { backgroundColor: '#0284c7', borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-  placeBtnText: { color: '#fff', fontWeight: '900', fontSize: 15 },
-  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
-  modalCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  modalTitle: { fontSize: 18, fontWeight: '900', color: '#0f172a', marginBottom: 4 },
-  modalSub: { fontSize: 14, color: '#0284c7', fontWeight: '800', marginBottom: 16 },
-  celebrationWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28, backgroundColor: '#f0f9ff' },
-  partyBadge: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  celTitle: { fontSize: 26, fontWeight: '900', color: '#0f172a' },
-  celSub: { fontSize: 14, color: '#475569', textAlign: 'center', marginTop: 6, marginBottom: 16 },
-  savedPill: { backgroundColor: '#dcfce7', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, marginBottom: 20 },
+  grandVal: { fontSize: 17, fontWeight: '900', color: '#16a34a' },
+  bottomDock: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', padding: 14, borderTopWidth: 1, borderTopColor: '#e2e8f0' },
+  placeBtn: { backgroundColor: '#16a34a', borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+  placeBtnText: { color: '#fff', fontWeight: '900', fontSize: 15.5 },
+  celebrationWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#f8fafc' },
+  partyBadge: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  celTitle: { fontSize: 24, fontWeight: '900', color: '#0f172a' },
+  celSub: { fontSize: 14, color: '#64748b', textAlign: 'center', marginTop: 6, marginBottom: 14 },
+  savedPill: { backgroundColor: '#dcfce7', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginBottom: 20 },
   savedPillText: { color: '#15803d', fontWeight: '800', fontSize: 13 },
-  trackBtn: { backgroundColor: '#0284c7', paddingHorizontal: 24, paddingVertical: 14, borderRadius: 14 },
+  trackBtn: { backgroundColor: '#0284c7', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 28 },
   trackBtnText: { color: '#fff', fontWeight: '900', fontSize: 15 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
+  modalCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22 },
+  modalTitle: { fontSize: 18, fontWeight: '900', color: '#0f172a' },
+  modalSub: { fontSize: 14, color: '#475569', marginTop: 4, marginBottom: 16 },
 });

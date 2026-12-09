@@ -2,14 +2,14 @@
   "expo": {
     "name": "Zu Online",
     "slug": "zu-online",
-    "version": "1.0.0",
+    "version": "2.14.0",
     "orientation": "portrait",
     "scheme": "zuonline",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
       "package": "com.zuonline.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0284c7"
       },

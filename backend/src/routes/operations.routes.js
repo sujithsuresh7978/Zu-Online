@@ -1,145 +1,116 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
-import { prisma } from '../lib/prisma.js';
+import { readStoreKey, writeStoreKey } from '../lib/mongoBridge.js';
 import { requireAuth, requirePermission, requireStaff } from '../middleware/auth.js';
 import { emitSync } from '../realtime/socket.js';
-import { serializeCustomer, serializeEmployee, toJson } from '../utils/json.js';
 
 const router = Router();
 
 // --- Delivery Boys ---
 router.get('/delivery-boys', requireStaff, async (_req, res) => {
-  const boys = await prisma.deliveryBoy.findMany();
+  const boys = await readStoreKey('zu_online_delivery_boys', []);
   res.json({ ok: true, data: boys });
 });
 
 router.post('/delivery-boys', requirePermission('delivery', 'add_rider'), async (req, res) => {
-  const b = req.body;
+  const b = req.body || {};
+  const existing = await readStoreKey('zu_online_delivery_boys', []);
   const id = b.id || `DB-${Date.now().toString().slice(-3)}`;
-  const saved = await prisma.deliveryBoy.upsert({
-    where: { id },
-    update: { ...b, id },
-    create: { ...b, id },
-  });
+  const saved = { ...b, id };
+  const exists = existing.some((x) => x.id === id);
+  const updated = exists ? existing.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...existing];
+  await writeStoreKey('zu_online_delivery_boys', updated);
   emitSync('sync:deliveryBoys', saved, ['admin']);
   res.json({ ok: true, data: saved });
 });
 
-// --- Employees (RBAC) ---
+// --- Employees ---
 router.get('/employees', requirePermission('employees'), async (_req, res) => {
-  const rows = await prisma.employee.findMany();
-  res.json({ ok: true, data: rows.map(serializeEmployee) });
+  const rows = await readStoreKey('zu_online_employees', []);
+  res.json({ ok: true, data: rows });
 });
 
 router.post('/employees', requirePermission('employees'), async (req, res) => {
-  const e = req.body;
+  const e = req.body || {};
+  const existing = await readStoreKey('zu_online_employees', []);
   const id = e.id || `EMP-${Date.now().toString().slice(-4)}`;
-  const passwordHash = e.password ? await bcrypt.hash(e.password, 10) : await bcrypt.hash('staff123', 10);
-
-  const data = {
-    id,
-    companyId: e.companyId || `ZU-EMP-${Date.now().toString().slice(-3)}`,
-    slug: e.slug || id.toLowerCase(),
-    email: e.email,
-    name: e.name,
-    roleTitle: e.roleTitle || 'Staff',
-    phone: e.phone || '',
-    currentAddress: e.currentAddress || '',
-    aadhaarNumber: e.aadhaarNumber || '',
-    shiftTiming: e.shiftTiming || '09:00 AM - 06:00 PM',
-    baseSalary: Number(e.baseSalary || 0),
-    currentSalary: Number(e.currentSalary || e.baseSalary || 0),
-    incentives: toJson(e.incentives || [], '[]'),
-    payoutLedger: toJson(e.payoutLedger || [], '[]'),
-    incrementHistory: toJson(e.incrementHistory || [], '[]'),
-    bankDetails: toJson(e.bankDetails || {}, '{}'),
-    autoSalaryEnabled: Boolean(e.autoSalaryEnabled),
-    autoSalaryDay: String(e.autoSalaryDay || '1'),
-    permissions: toJson(e.permissions || [], '[]'),
-    subPermissions: toJson(e.subPermissions || {}, '{}'),
-    assignedShopIds: toJson(e.assignedShopIds || [], '[]'),
-    isSuperAdmin: Boolean(e.isSuperAdmin),
-  };
-
-  const saved = await prisma.employee.upsert({
-    where: { id },
-    update: e.password ? { ...data, passwordHash } : data,
-    create: { ...data, passwordHash },
-  });
-  res.json({ ok: true, data: serializeEmployee(saved) });
+  const saved = { ...e, id };
+  const exists = existing.some((x) => x.id === id);
+  const updated = exists ? existing.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...existing];
+  await writeStoreKey('zu_online_employees', updated);
+  res.json({ ok: true, data: saved });
 });
 
 // --- Customers ---
 router.get('/customers', requirePermission('customers', 'customer_directory'), async (_req, res) => {
-  const rows = await prisma.customer.findMany({ orderBy: { createdAt: 'desc' } });
-  res.json({ ok: true, data: rows.map(serializeCustomer) });
+  const rows = await readStoreKey('zu_online_customers', []);
+  res.json({ ok: true, data: rows });
 });
 
 router.patch('/customers/:id/profile', requireAuth, async (req, res) => {
-  const { name, email, savedAddresses } = req.body;
-  const data = {};
-  if (name !== undefined) data.name = name;
-  if (email !== undefined) data.email = email;
-  if (savedAddresses !== undefined) data.savedAddresses = toJson(savedAddresses, '[]');
-  const updated = await prisma.customer.update({ where: { id: req.params.id }, data });
-  res.json({ ok: true, data: serializeCustomer(updated) });
+  const { name, email, phone, idPassportNumber, savedAddresses } = req.body || {};
+  const existing = await readStoreKey('zu_online_customers', []);
+  let target = null;
+  const updated = existing.map((c) => {
+    if (c.id !== req.params.id && c.contact !== req.params.id && c.phone !== req.user.phone) {
+      return c;
+    }
+    target = {
+      ...c,
+      ...(name !== undefined ? { name } : {}),
+      ...(email !== undefined ? { email } : {}),
+      ...(phone !== undefined ? { phone } : {}),
+      ...(idPassportNumber !== undefined ? { idPassportNumber } : {}),
+      ...(savedAddresses !== undefined ? { savedAddresses } : {}),
+    };
+    return target;
+  });
+  if (!target) return res.status(404).json({ ok: false, error: 'Customer not found' });
+  await writeStoreKey('zu_online_customers', updated);
+  res.json({ ok: true, data: target });
 });
 
 // --- Reviews ---
 router.get('/reviews', async (req, res) => {
-  const where = req.query.shopId ? { shopId: String(req.query.shopId) } : {};
-  const reviews = await prisma.review.findMany({ where, orderBy: { createdAt: 'desc' } });
+  let reviews = await readStoreKey('zu_online_reviews', []);
+  if (req.query.shopId) {
+    reviews = reviews.filter((r) => r.shopId === String(req.query.shopId));
+  }
   res.json({ ok: true, data: reviews });
 });
 
 router.post('/reviews', requireAuth, async (req, res) => {
-  const created = await prisma.review.create({
-    data: {
-      orderId: req.body.orderId || '',
-      shopId: req.body.shopId || '',
-      customer: req.body.customer || req.user.phone || 'Customer',
-      rating: Number(req.body.rating || 5),
-      comment: req.body.comment || '',
-    },
-  });
+  const existing = await readStoreKey('zu_online_reviews', []);
+  const created = {
+    id: `rev-${Date.now()}`,
+    orderId: req.body?.orderId || '',
+    shopId: req.body?.shopId || '',
+    customer: req.body?.customer || req.user.phone || 'Customer',
+    rating: Number(req.body?.rating || 5),
+    comment: req.body?.comment || '',
+    createdAt: new Date().toISOString(),
+  };
+  await writeStoreKey('zu_online_reviews', [created, ...existing]);
   res.status(201).json({ ok: true, data: created });
 });
 
 // --- Support Tickets ---
 router.get('/support-tickets', requireAuth, async (_req, res) => {
-  const tickets = await prisma.supportTicket.findMany({ orderBy: { createdAt: 'desc' } });
+  const tickets = await readStoreKey('zu_online_support_tickets', []);
   res.json({ ok: true, data: tickets });
 });
 
 router.post('/support-tickets', requireAuth, async (req, res) => {
-  const created = await prisma.supportTicket.create({
-    data: {
-      customer: req.body.customer || 'Customer',
-      phone: req.body.phone || req.user.phone || '',
-      subject: req.body.subject || 'Support Request',
-      message: req.body.message || '',
-    },
-  });
-  emitSync('sync:supportTickets', created, ['admin']);
-  res.status(201).json({ ok: true, data: created });
-});
-
-// --- Push Notifications ---
-router.get('/push-notifications', async (_req, res) => {
-  const list = await prisma.pushNotification.findMany({ orderBy: { createdAt: 'desc' } });
-  res.json({ ok: true, data: list });
-});
-
-router.post('/push-notifications', requirePermission('push', 'send_push'), async (req, res) => {
-  const created = await prisma.pushNotification.create({
-    data: {
-      title: req.body.title || 'Zu Online Alert',
-      body: req.body.body || '',
-      target: req.body.target || 'all',
-      sentBy: req.user?.name || 'Admin',
-    },
-  });
-  emitSync('push:notification', created);
+  const existing = await readStoreKey('zu_online_support_tickets', []);
+  const created = {
+    id: `TCK-${Date.now().toString().slice(-5)}`,
+    customer: req.body?.customer || 'Customer',
+    phone: req.body?.phone || req.user.phone || '',
+    subject: req.body?.subject || 'Support Request',
+    message: req.body?.message || '',
+    status: 'Open',
+    createdAt: new Date().toISOString(),
+  };
+  await writeStoreKey('zu_online_support_tickets', [created, ...existing]);
   res.status(201).json({ ok: true, data: created });
 });
 

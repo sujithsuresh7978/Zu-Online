@@ -20,6 +20,7 @@ function AppShell() {
     editingLocation,
     setEditingLocation,
     zones,
+    terms,
   } = useApp();
 
   if (!hydrated) return null;
@@ -29,7 +30,7 @@ function AppShell() {
   }
 
   if (!user) {
-    return <OtpAuth onLoginSuccess={setUser} />;
+    return <OtpAuth onLoginSuccess={setUser} terms={terms} />;
   }
 
   if (!savedLocation) {
