@@ -30,6 +30,7 @@ import {
   Image,
   Tag,
   Settings,
+  BarChart3,
   Database,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms, getMongoDbStatus } from '../../shared/services/storage';
@@ -45,6 +46,7 @@ import FoodManagerSection, { FOOD_SUB_PAGES } from '../components/FoodManagerSec
 import BannersManagerSection, { BANNER_SUB_PAGES } from '../components/BannersManagerSection';
 import CouponsManagerSection from '../components/CouponsManagerSection';
 import StoreConfigSection from '../components/StoreConfigSection';
+import StoreReportsSection, { REPORT_SUB_PAGES } from '../components/StoreReportsSection';
 import ZonesMapSection from '../components/ZonesMapSection';
 
 const ADMIN_NAV = [
@@ -60,6 +62,7 @@ const ADMIN_NAV = [
   { id: 'food', label: 'Food', icon: UtensilsCrossed },
   { id: 'coupons', label: 'Coupons', icon: Tag },
   { id: 'banners', label: 'Banners', icon: Image },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
   { id: 'features', label: 'Features & AI', icon: Bot },
   { id: 'zone', label: 'Zone', icon: MapIcon },
   { id: 'accounts', label: 'Settlements', icon: Wallet },
@@ -151,6 +154,17 @@ export default function StaffPortalPage({
 }) {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const isVendorRoute = pathname.startsWith('/vendor');
+  const vendorSlugFromUrl = isVendorRoute
+    ? decodeURIComponent(pathname.replace(/^\/vendor\/?/, '').replace(/\/+$/, ''))
+    : '';
+  const matchedUrlVendor = vendorSlugFromUrl
+    ? shops.find(
+        (s) =>
+          s.id.toLowerCase() === vendorSlugFromUrl.toLowerCase() ||
+          (s.partnerLoginId || '').toLowerCase() === vendorSlugFromUrl.toLowerCase()
+      ) || null
+    : null;
   const staffSlugFromUrl = pathname.startsWith('/staff/')
     ? decodeURIComponent(pathname.replace('/staff/', '').replace(/\/+$/, ''))
     : '';
@@ -164,14 +178,22 @@ export default function StaffPortalPage({
     : null;
 
   const [empIdInput, setEmpIdInput] = useState(
-    () => matchedUrlStaff?.email || matchedUrlStaff?.id || searchParams.get('emp') || ''
+    () =>
+      matchedUrlStaff?.email ||
+      matchedUrlStaff?.id ||
+      matchedUrlVendor?.partnerLoginId ||
+      matchedUrlVendor?.email ||
+      searchParams.get('emp') ||
+      ''
   );
 
   useEffect(() => {
     if (!empIdInput && matchedUrlStaff) {
       setEmpIdInput(matchedUrlStaff.email || matchedUrlStaff.id);
+    } else if (!empIdInput && matchedUrlVendor) {
+      setEmpIdInput(matchedUrlVendor.partnerLoginId || matchedUrlVendor.email);
     }
-  }, [matchedUrlStaff, empIdInput]);
+  }, [matchedUrlStaff, matchedUrlVendor, empIdInput]);
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -187,6 +209,7 @@ export default function StaffPortalPage({
   const [vendorSubPage, setVendorSubPage] = useState('default');
   const [foodSubPage, setFoodSubPage] = useState('list');
   const [bannerSubPage, setBannerSubPage] = useState('home_banner');
+  const [reportSubPage, setReportSubPage] = useState('transaction');
   const [selectedConfigShopId, setSelectedConfigShopId] = useState(() => shops[0]?.id || '');
   const [selectedVertical, setSelectedVertical] = useState('food');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -222,8 +245,30 @@ export default function StaffPortalPage({
 
   // Zone Form state moved to ZonesMapSection component
 
+  const VENDOR_PANEL_PERMS = [
+    'dashboard',
+    'orders',
+    'food',
+    'coupons',
+    'store_config',
+    'restaurant',
+    'reports',
+  ];
+
+  const resolvedVendorShop = staffSession?.isVendorSession
+    ? shops.find((s) => s.id === staffSession.vendorShopId) || null
+    : null;
+
   const currentEmployee = staffSession
-    ? employees.find((e) => e.id === staffSession.id) || staffSession
+    ? staffSession.isVendorSession
+      ? {
+          ...staffSession,
+          name: resolvedVendorShop?.name || staffSession.name,
+          assignedShopIds: [staffSession.vendorShopId],
+          permissions: VENDOR_PANEL_PERMS,
+          isSuperAdmin: false,
+        }
+      : employees.find((e) => e.id === staffSession.id) || staffSession
     : null;
 
   const rawPerms = currentEmployee
@@ -239,15 +284,20 @@ export default function StaffPortalPage({
     (withBanners.includes('banners') || withBanners.includes('food')) && !withBanners.includes('coupons')
       ? [...withBanners, 'coupons']
       : withBanners;
-  const perms =
+  const withStoreConfig =
     (withCoupons.includes('restaurant') || withCoupons.includes('food')) && !withCoupons.includes('store_config')
       ? [...withCoupons, 'store_config']
       : withCoupons;
+  const perms =
+    (withStoreConfig.includes('restaurant') || withStoreConfig.includes('orders')) &&
+    !withStoreConfig.includes('reports')
+      ? [...withStoreConfig, 'reports']
+      : withStoreConfig;
 
   useEffect(() => {
     if (currentEmployee && perms.length > 0) {
       if (!activeTab || !perms.includes(activeTab)) {
-        setActiveTab(perms.includes('cod') ? 'cod' : perms[0]);
+        setActiveTab(currentEmployee.isVendorSession ? 'dashboard' : perms.includes('cod') ? 'cod' : perms[0]);
         setSubTab('default');
       }
     }
@@ -263,20 +313,47 @@ export default function StaffPortalPage({
     }
 
     const identifier = empIdInput.trim();
-    const matched = employees.find(
+    const matchedEmployee = employees.find(
       (emp) =>
         (emp.id.toUpperCase() === identifier.toUpperCase() ||
           (emp.companyId || '').toUpperCase() === identifier.toUpperCase() ||
           (emp.email && emp.email.toLowerCase() === identifier.toLowerCase())) &&
         emp.password === passwordInput
     );
-    if (!matched) {
-      setLoginError('Invalid Employee ID / Email or Password.');
+    if (matchedEmployee) {
+      onStaffLogin(matchedEmployee);
+      setPasswordInput('');
+      setVerifyInput('');
       return;
     }
-    onStaffLogin(matched);
-    setPasswordInput('');
-    setVerifyInput('');
+
+    // Also allow any Vendor / Restaurant Partner to log in directly using Partner Login ID or Shop Email
+    const matchedShop = shops.find(
+      (s) =>
+        ((s.partnerLoginId && s.partnerLoginId.toUpperCase() === identifier.toUpperCase()) ||
+          (s.email && s.email.toLowerCase() === identifier.toLowerCase()) ||
+          s.id.toLowerCase() === identifier.toLowerCase()) &&
+        s.partnerPassword === passwordInput
+    );
+    if (matchedShop) {
+      onStaffLogin({
+        id: matchedShop.partnerLoginId || matchedShop.id,
+        companyId: matchedShop.partnerLoginId || matchedShop.id,
+        name: matchedShop.name,
+        email: matchedShop.email || '',
+        roleTitle: 'Vendor Partner',
+        isVendorSession: true,
+        vendorShopId: matchedShop.id,
+        assignedShopIds: [matchedShop.id],
+        permissions: VENDOR_PANEL_PERMS,
+        isSuperAdmin: false,
+      });
+      setPasswordInput('');
+      setVerifyInput('');
+      return;
+    }
+
+    setLoginError('Invalid Login ID / Email or Password.');
   };
 
   if (!currentEmployee) {
@@ -295,16 +372,24 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.12.0</div>
+          <div className="split-version-tag">Software Version : v2.13.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
-              {matchedUrlStaff ? 'Staff Portal Signin' : 'Super Admin & Staff Signin'}
+              {isVendorRoute
+                ? 'Vendor / Store Panel Signin'
+                : matchedUrlStaff
+                ? 'Staff Portal Signin'
+                : 'Super Admin, Staff & Vendor Signin'}
             </h1>
             <p className="split-form-sub">
-              {matchedUrlStaff
+              {isVendorRoute
+                ? matchedUrlVendor
+                  ? `Welcome ${matchedUrlVendor.name} • Partner ID: ${matchedUrlVendor.partnerLoginId || matchedUrlVendor.id}`
+                  : 'Welcome back, log in with your Shop Partner ID or Email to open your Store Panel.'
+                : matchedUrlStaff
                 ? `Welcome ${matchedUrlStaff.name} (${matchedUrlStaff.roleTitle}) • ID: ${matchedUrlStaff.companyId || matchedUrlStaff.id}`
-                : 'Welcome back, login to your Super Admin panel.'}
+                : 'Welcome back, login to your Super Admin or Store Partner panel.'}
             </p>
 
             <form onSubmit={handleLoginSubmit} style={{ marginTop: 26 }}>
@@ -423,6 +508,7 @@ export default function StaffPortalPage({
             <div className="otp-demo-box" style={{ marginTop: 18, marginBottom: 0, fontSize: 12 }}>
               <div><b>Super Admin:</b> <code>SUJITH</code> / <code>sujith@zuonline.com</code> • Pass: <code>admin123</code></div>
               <div style={{ marginTop: 3 }}><b>Sample Staff:</b> <code>EMP101</code> / <code>staff@zuonline.com</code> • Pass: <code>staff123</code></div>
+              <div style={{ marginTop: 3 }}><b>Vendor Partner (/vendor):</b> <code>SHOP_SPICE</code> / <code>spicehub@zuonline.com</code> • Pass: <code>shop123</code></div>
             </div>
           </div>
         </div>
@@ -578,9 +664,14 @@ export default function StaffPortalPage({
           {ADMIN_NAV.filter((item) => perms.includes(item.id)).map((item) => {
             const Icon = item.icon;
             const isOrdersParent = item.id === 'orders';
-            const isVendorParent = item.id === 'restaurant';
+            const isVendorParent = item.id === 'restaurant' && !currentEmployee?.isVendorSession;
             const isFoodParent = item.id === 'food';
             const isBannersParent = item.id === 'banners';
+            const isReportsParent = item.id === 'reports';
+            const navLabel =
+              item.id === 'restaurant' && currentEmployee?.isVendorSession
+                ? 'My Shop'
+                : item.label;
 
             return (
               <div key={item.id}>
@@ -590,14 +681,20 @@ export default function StaffPortalPage({
                   onClick={() => {
                     setActiveTab(item.id);
                     setSubTab('default');
-                    if (isOrdersParent || isVendorParent || isFoodParent || isBannersParent) {
+                    if (
+                      isOrdersParent ||
+                      isVendorParent ||
+                      isFoodParent ||
+                      isBannersParent ||
+                      isReportsParent
+                    ) {
                       setSidebarExpanded(true);
                     }
                   }}
-                  title={item.label}
+                  title={navLabel}
                 >
                   <Icon size={18} />
-                  <span className="sb-nav-label">{item.label}</span>
+                  <span className="sb-nav-label">{navLabel}</span>
                 </button>
 
                 {sidebarExpanded && isOrdersParent && activeTab === 'orders' && (
@@ -665,6 +762,21 @@ export default function StaffPortalPage({
                         type="button"
                         className={`sb-subnav-item ${bannerSubPage === sub.id ? 'active' : ''}`}
                         onClick={() => setBannerSubPage(sub.id)}
+                      >
+                        <span>{sub.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {sidebarExpanded && isReportsParent && activeTab === 'reports' && (
+                  <div className="sb-subnav-list">
+                    {REPORT_SUB_PAGES.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`sb-subnav-item ${reportSubPage === sub.id ? 'active' : ''}`}
+                        onClick={() => setReportSubPage(sub.id)}
                       >
                         <span>{sub.label}</span>
                       </button>
@@ -1118,6 +1230,8 @@ export default function StaffPortalPage({
               onToggleFoodAvailable={onToggleFoodAvailable}
               subPerms={restaurantSubPerms}
               isShopScoped={isShopScoped}
+              isVendorSession={Boolean(currentEmployee?.isVendorSession)}
+              defaultSelectedShopId={currentEmployee?.vendorShopId || ''}
               subTab={vendorSubPage}
               onChangeSubTab={setVendorSubPage}
             />
@@ -1171,6 +1285,18 @@ export default function StaffPortalPage({
               banners={banners}
               onAddBanner={onAddBanner}
               onDeleteBanner={onDeleteBanner}
+            />
+          )}
+
+          {/* 8C. VENDOR & ADMIN REPORTS (Expense Report, Disbursement Report, Transaction Report) */}
+          {activeTab === 'reports' && (
+            <StoreReportsSection
+              activeSubPage={reportSubPage}
+              onChangeSubPage={setReportSubPage}
+              orders={scopedOrders}
+              shops={scopedShops}
+              foodItems={scopedFoodItems}
+              isVendorScoped={Boolean(currentEmployee?.isVendorSession || isShopScoped)}
             />
           )}
 

@@ -35,10 +35,12 @@ export default function RestaurantsSection({
   onToggleFoodAvailable,
   subPerms = ['view_vendors', 'add_vendor', 'toggle_open'],
   isShopScoped = false,
+  isVendorSession = false,
+  defaultSelectedShopId = '',
   subTab: externalSubTab,
   onChangeSubTab,
 }) {
-  const canAddVendor = subPerms.includes('add_vendor');
+  const canAddVendor = subPerms.includes('add_vendor') && !isVendorSession;
   const canToggleOpen = subPerms.includes('toggle_open');
   const [localSubTab, setLocalSubTab] = useState('default');
   const subTab = externalSubTab || localSubTab;
@@ -47,7 +49,9 @@ export default function RestaurantsSection({
     if (onChangeSubTab) onChangeSubTab(next);
   };
 
-  const [selectedShopId, setSelectedShopId] = useState(null);
+  const [selectedShopId, setSelectedShopId] = useState(
+    () => defaultSelectedShopId || (isVendorSession && shops[0]?.id ? shops[0].id : null)
+  );
   const [shopAddedMsg, setShopAddedMsg] = useState('');
   const [pendingDeleteShop, setPendingDeleteShop] = useState(null);
   const [selectedZoneFilter, setSelectedZoneFilter] = useState('ALL');
@@ -309,6 +313,9 @@ export default function RestaurantsSection({
               )}
               <span>• Commission: <b>{shop.commissionPercent ?? 15}%</b></span>
               <span>• Shop GST: <b>{shop.gstPercent ?? 5}%</b></span>
+              {shop.partnerLoginId && (
+                <span>• Partner ID: <code>{shop.partnerLoginId}</code></span>
+              )}
             </div>
           </div>
         </div>

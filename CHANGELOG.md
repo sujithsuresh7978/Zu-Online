@@ -4,6 +4,19 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.13.0] — 2026-12-09
+### Store-Panel Reports (`Expense`, `Disbursement`, `Transaction`) & Dedicated Vendor Partner Panel (`/vendor`)
+- **Vendor Reports Module (`StoreReportsSection.jsx`):**
+  - **Expense Report:** Tracks store-funded discounts (Coupon discount, Free Delivery expense, Item discounts) with Time Filter, Search by Order ID, CSV Export, and empty-state display.
+  - **Disbursement Report:** Live `Pending Disbursements`, `Completed Disbursements`, and `Canceled Transactions` KPI cards, 3-filter `Search Data` bar (`Payment Method`, `Status`, `Time`), and `Total Disbursements` table with CSV Export.
+  - **Transaction Report:** 4 colored KPI summary cards (`Total earnings`, `Missing Orders (Store Cancelled)` with `View Missing Orders (N)`, `Completed orders`, `Total item amount`), `Time Filter` + `Status` filters, and `Transaction List` breakdown (`Total Item Amount`, `Item Discount`, `Vat/Tax`, `Store Discount`, `Net Commission`, `Store Earning`).
+- **Dual Access — Admin + Dedicated Vendor Panel (`/vendor` & `/superadmin`):**
+  - Enabled direct **Vendor Partner Login** via `/vendor` (or `/vendor/:partnerId` & `/superadmin`) using any shop's `partnerLoginId` / Shop Email + `partnerPassword` (e.g., `SHOP_SPICE` / `shop123`).
+  - Scoped Vendor Panel grants shop owners access to their **Dashboard**, **Orders**, **Food**, **Coupons**, **Store Config**, **My Shop**, and **Reports** (`Expense Report`, `Disbursement Report`, `Transaction Report`).
+  - Super Admin gets **Reports** in the sidebar with an All-Stores / Single-Vendor filter AND a **Store Reports** tab inside every shop's `Open Page` workspace (`ShopWorkspacePage.jsx`).
+
+---
+
 ## [v2.12.0] — 2026-12-09
 ### Store-Panel Store Config (`Store Setup`, `Store Meta Data`, `Daily Time Schedule`) & Live Customer Rules
 - **Admin Store Config UI (`StoreConfigSection.jsx`, `ShopWorkspacePage.jsx`, `StaffPortalPage.jsx`):**

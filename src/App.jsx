@@ -902,9 +902,9 @@ function AppCoordinator() {
     return <Navigate to="/superadmin" replace />;
   }
 
-  if (pathname.startsWith('/superadmin') || pathname.startsWith('/staff')) {
+  if (pathname.startsWith('/superadmin') || pathname.startsWith('/staff') || pathname.startsWith('/vendor')) {
     return (
-      <Suspense fallback={<div className="route-loader">Loading zu online Super Admin Portal...</div>}>
+      <Suspense fallback={<div className="route-loader">Loading zu online Portal...</div>}>
         <AdminApp
         staffSession={staffSession}
         employees={employees}

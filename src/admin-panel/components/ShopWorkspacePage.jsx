@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import AddonGroupsEditor, { sanitizeAddonGroups } from './AddonGroupsEditor';
 import StoreConfigSection from './StoreConfigSection';
+import StoreReportsSection from './StoreReportsSection';
 import {
   AlertTriangle,
   ArrowLeft,
+  BarChart3,
   Calendar,
   Check,
   CheckCircle2,
@@ -57,6 +59,7 @@ export default function ShopWorkspacePage({
   canDelete = true,
 }) {
   const [tab, setTab] = useState('statements');
+  const [workspaceReportSub, setWorkspaceReportSub] = useState('transaction');
   const [revealSecrets, setRevealSecrets] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
   const [copiedStmt, setCopiedStmt] = useState(false);
@@ -564,6 +567,24 @@ export default function ShopWorkspacePage({
                 {liveOpen ? 'LIVE OPEN' : 'CLOSED'} ({shop.scheduleMode === 'auto' ? 'Auto Schedule' : 'Manual'})
               </span>
               <span>• Products: <b>{shopProducts.length}</b></span>
+              {shop.partnerLoginId && (
+                <a
+                  href={`/vendor/${shop.partnerLoginId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    background: '#ecfeff',
+                    color: '#0e7490',
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Vendor Panel: /vendor ({shop.partnerLoginId})
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -642,6 +663,13 @@ export default function ShopWorkspacePage({
           onClick={() => setTab('withdrawals')}
         >
           <Wallet size={14} /> Earnings & Withdrawals
+        </button>
+        <button
+          type="button"
+          className={`nav-btn ${tab === 'reports' ? 'active' : ''}`}
+          onClick={() => setTab('reports')}
+        >
+          <BarChart3 size={14} /> Store Reports
         </button>
         {canEdit && (
           <>
@@ -1443,6 +1471,20 @@ export default function ShopWorkspacePage({
             </button>
           </form>
         </div>
+      )}
+
+      {/* ========================================================
+          TAB 3B: STORE REPORTS (Expense, Disbursement, Transaction)
+         ======================================================== */}
+      {tab === 'reports' && (
+        <StoreReportsSection
+          activeSubPage={workspaceReportSub}
+          onChangeSubPage={setWorkspaceReportSub}
+          orders={shopOrdersAll}
+          shops={[shop]}
+          foodItems={shopProducts}
+          isVendorScoped
+        />
       )}
 
       {/* ========================================================

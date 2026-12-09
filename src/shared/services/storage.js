@@ -150,6 +150,13 @@ export const AVAILABLE_PERMISSIONS = [
     ],
   },
   {
+    id: 'reports',
+    label: 'Reports (Expense, Disbursement, Transaction)',
+    subPermissions: [
+      { id: 'view_reports', label: 'View Expense, Disbursement & Transaction Reports' },
+    ],
+  },
+  {
     id: 'features',
     label: 'App Features & Super Zu AI',
     subPermissions: [
