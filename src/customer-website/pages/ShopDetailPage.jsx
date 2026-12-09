@@ -18,7 +18,6 @@ import { WEEK_DAYS, isTimeWindowActive } from '../../shared/services/timeSort';
 import { t } from '../../shared/services/i18n';
 import BottomCartBar from '../components/BottomCartBar';
 import ProductCustomizeModal from '../components/ProductCustomizeModal';
-import ShopLocationMap from '../components/ShopLocationMap';
 
 const FAV_SHOPS_KEY = 'zu_fav_shops';
 
@@ -312,14 +311,6 @@ export default function ShopDetailPage({
             >
               <span>Shop Details & Hours</span>
             </button>
-
-            {/* Desktop Sticky Mini-Map (Restaurant Location & Zone Coverage) */}
-            <div className="bolt-sidebar-map-card">
-              <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6, color: 'var(--slate-700)' }}>
-                Shop Location & Map
-              </div>
-              <ShopLocationMap shop={shop} zones={zones} savedLocation={savedLocation} height={145} />
-            </div>
           </aside>
 
           {/* CENTER SHOP FEED */}
@@ -539,9 +530,6 @@ export default function ShopDetailPage({
               {shop.gstNumber && (
                 <div>GST / VAT: <b>{shop.gstNumber}</b></div>
               )}
-            </div>
-            <div style={{ marginBottom: 14 }}>
-              <ShopLocationMap shop={shop} zones={zones} savedLocation={savedLocation} height={185} />
             </div>
             <div className="otp-demo-box" style={{ fontSize: 12, marginBottom: 0 }}>
               <b style={{ display: 'block', marginBottom: 6 }}>Opening Hours</b>

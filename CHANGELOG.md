@@ -4,6 +4,13 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.13.1] — 2026-12-09
+### Customer Privacy Polish — Removed Shop Location Map from Customer Shop Pages
+- **ShopDetailPage (`ShopDetailPage.jsx`):**
+  - Removed the `Shop Location & Map` sidebar card and `ShopLocationMap` embed inside the `Shop Details & Hours` (`More info`) modal so store coordinates/map are no longer shown to customers.
+
+---
+
 ## [v2.13.0] — 2026-12-09
 ### Store-Panel Reports (`Expense`, `Disbursement`, `Transaction`) & Dedicated Vendor Partner Panel (`/vendor`)
 - **Vendor Reports Module (`StoreReportsSection.jsx`):**
