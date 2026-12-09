@@ -5,6 +5,7 @@ const LOCAL_IMAGES = {
   '/images/cat-fresh.jpg': require('../../assets/images/cat-fresh.jpg'),
   '/images/cat-room.jpg': require('../../assets/images/cat-room.jpg'),
   '/images/zu-superman-splash.jpg': require('../../assets/images/zu-superman-splash.jpg'),
+  '/images/hero-breakfast-dosa.jpg': require('../../assets/images/hero-breakfast-dosa.jpg'),
 };
 
 export function resolveImageSource(src, fallback = null) {
