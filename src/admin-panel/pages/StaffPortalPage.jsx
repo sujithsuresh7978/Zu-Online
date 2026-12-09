@@ -275,7 +275,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.9.0</div>
+          <div className="split-version-tag">Software Version : v2.10.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">

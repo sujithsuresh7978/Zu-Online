@@ -4,6 +4,17 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.10.0] — 2026-12-09
+### Store-Panel Style Food Item Management UI (Item List, Add New Item, Gallery, Import/Export)
+- **Food Management Redesign (`FoodManagerSection.jsx`, `StaffPortalPage.jsx`):**
+  - Added 6 sidebar sub-pages under **Food**: **Add New**, **List**, **Pending Item List**, **Product Gallery**, **Bulk Import**, and **Bulk Export**.
+  - **Item List (`List`):** Added `Search data` 3-dropdown filter card (`All category`, `All sub category`, `All`), `Ex search name` search box, `+ Add New Item` CTA, and tabular table (`#`, `Name` with thumbnail, `Category`, `Price`, inline `Recommended` toggle switch, inline `Status` toggle switch, and outlined `Edit`/`Delete` action buttons).
+  - **Add New Item (`Add New`):** Built multi-card form with **Default / English(EN) / Malayalam - മലയാളം(ML)** language underline tabs (`Item Info`), multi-image `Item images` gallery + auto-cropped 1:1 `Item thumbnail *` (`Item Image`), `Item Details` (`Category *`, `Sub category`, `Item type`: Veg/Non veg/Vegan/Halal, `Price`, `Discount type`, `Discount`, `Maximum Purchase Quantity Limit`), `Food Variations`, `Addons`, `Tags`, `Available Time Schedule`, and `Reset` / `Save to Pending List` / `Submit` footer.
+- **Customer Website Wiring (`ProductCustomizeModal.jsx`, `ShopDetailPage.jsx`, `CategoryProductsPage.jsx`):**
+  - Rendered `Item type` Veg/Non-veg badges, `Tags`, localized English/Malayalam names & descriptions (`translations.ml` / `translations.en`), and enforced `Maximum Purchase Quantity Limit` in the customization stepper.
+
+---
+
 ## [v2.9.0] — 2026-12-09
 ### MongoDB Database Integration with Separate Collections & Salted Scrypt Credentials
 - **MongoDB Backend Architecture (`server/mongoDb.js`, `server/index.js`, `vite.config.js`):**

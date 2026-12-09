@@ -234,8 +234,17 @@ export default function CategoryProductsPage({
             const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
             const totalQty = getItemTotalQty(cart, item.id);
             const directQty = cart[item.id] || 0;
+            const displayName =
+              (language === 'ml' && item.translations?.ml?.name) ||
+              (language === 'en' && item.translations?.en?.name) ||
+              item.name;
+            const displayDesc =
+              (language === 'ml' && item.translations?.ml?.description) ||
+              (language === 'en' && item.translations?.en?.description) ||
+              item.description;
+            const isVegType = item.itemType === 'Veg' || item.itemType === 'Vegan' || item.itemType === 'Halal';
             const offerBadge =
-              item.offerType === 'percent' && Number(item.offerValue) > 0
+              (item.offerType === 'percent' || item.offerType === 'percentage') && Number(item.offerValue) > 0
                 ? `${item.offerValue}% OFF`
                 : item.offerType === 'amount' && Number(item.offerValue) > 0
                 ? `€${Number(item.offerValue).toFixed(2)} OFF`
@@ -245,7 +254,22 @@ export default function CategoryProductsPage({
               <div key={item.id} className="z-menu-row">
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className="y-veg-mark" style={{ marginTop: 0 }} />
+                    {item.itemType ? (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: isVegType ? '#ecfdf5' : '#fef2f2',
+                          color: isVegType ? '#059669' : '#dc2626',
+                        }}
+                      >
+                        {item.itemType}
+                      </span>
+                    ) : (
+                      <span className="y-veg-mark" style={{ marginTop: 0 }} />
+                    )}
                     {item.isSignature && (
                       <span className="status-badge open" style={{ background: '#fef3c7', color: '#b45309' }}>
                         <Sparkles size={11} style={{ marginRight: 3, verticalAlign: '-1px' }} /> Signature
@@ -262,11 +286,11 @@ export default function CategoryProductsPage({
                     )}
                   </div>
 
-                  <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>{item.name}</div>
+                  <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>{displayName}</div>
 
-                  {item.description && (
+                  {displayDesc && (
                     <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
-                      {item.description}
+                      {displayDesc}
                     </div>
                   )}
 
@@ -382,6 +406,7 @@ export default function CategoryProductsPage({
       {customizingItem && (
         <ProductCustomizeModal
           item={customizingItem}
+          language={language}
           onClose={() => setCustomizingItem(null)}
           onAddToCart={onAddToCart}
         />

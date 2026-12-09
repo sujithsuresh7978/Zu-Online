@@ -151,6 +151,15 @@ export default function ShopDetailPage({
   const renderDishRow = (item) => {
     const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
     const totalQty = getItemTotalQty(cart, item.id);
+    const displayName =
+      (language === 'ml' && item.translations?.ml?.name) ||
+      (language === 'en' && item.translations?.en?.name) ||
+      item.name;
+    const displayDesc =
+      (language === 'ml' && item.translations?.ml?.description) ||
+      (language === 'en' && item.translations?.en?.description) ||
+      item.description;
+    const isVegType = item.itemType === 'Veg' || item.itemType === 'Vegan' || item.itemType === 'Halal';
     const offerBadge =
       (item.offerType === 'percentage' || item.offerType === 'percent') &&
       Number(item.offerValue) > 0
@@ -175,6 +184,20 @@ export default function ShopDetailPage({
       >
         <div className="bolt-dish-info">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {item.itemType && (
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: isVegType ? '#ecfdf5' : '#fef2f2',
+                  color: isVegType ? '#059669' : '#dc2626',
+                }}
+              >
+                {item.itemType}
+              </span>
+            )}
             {item.isSignature && (
               <span className="pcm-sig-pill">
                 <Sparkles size={10} /> Signature
@@ -187,7 +210,7 @@ export default function ShopDetailPage({
             {item.isTwoEuro && <span className="pcm-offer-pill">€2 Deal</span>}
           </div>
 
-          <h3 className="bolt-dish-name">{item.name}</h3>
+          <h3 className="bolt-dish-name">{displayName}</h3>
 
           <div className="bolt-dish-price-line">
             <span className="bolt-dish-price">
@@ -202,8 +225,8 @@ export default function ShopDetailPage({
             )}
           </div>
 
-          {item.description && (
-            <p className="bolt-dish-desc">{item.description}</p>
+          {displayDesc && (
+            <p className="bolt-dish-desc">{displayDesc}</p>
           )}
           {item.availableStart && item.availableEnd && (
             <div className="bolt-dish-time">
@@ -427,6 +450,7 @@ export default function ShopDetailPage({
       {customizingItem && (
         <ProductCustomizeModal
           item={customizingItem}
+          language={language}
           onClose={() => setCustomizingItem(null)}
           onAddToCart={onAddToCart}
         />

@@ -2,9 +2,20 @@ import { useMemo, useState } from 'react';
 import { X, Sparkles, Check, Minus, Plus, AlertCircle } from 'lucide-react';
 import { buildCustomizedCartKey } from '../../shared/services/billing';
 
-export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
+export default function ProductCustomizeModal({ item, onClose, onAddToCart, language = 'en' }) {
   const variants = Array.isArray(item.variants) ? item.variants : [];
   const addonGroups = Array.isArray(item.addonGroups) ? item.addonGroups : [];
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  const maxLimit = Number(item.maxPurchaseLimit) > 0 ? Number(item.maxPurchaseLimit) : 99;
+  const displayName =
+    (language === 'ml' && item.translations?.ml?.name) ||
+    (language === 'en' && item.translations?.en?.name) ||
+    item.name;
+  const displayDesc =
+    (language === 'ml' && item.translations?.ml?.description) ||
+    (language === 'en' && item.translations?.en?.description) ||
+    item.description;
+  const isVegType = item.itemType === 'Veg' || item.itemType === 'Vegan' || item.itemType === 'Halal';
 
   const [selectedVariantLabel, setSelectedVariantLabel] = useState(
     variants.length > 0 ? variants[0].label : ''
@@ -101,7 +112,7 @@ export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
         {/* Top Banner Image + Close Circle */}
         <div className="pcm-hero">
           {item.image ? (
-            <img src={item.image} alt={item.name} className="pcm-hero-img" />
+            <img src={item.image} alt={displayName} className="pcm-hero-img" />
           ) : (
             <div className="pcm-hero-fallback">
               <span style={{ fontSize: 64 }}>{item.emoji || '🍽️'}</span>
@@ -119,7 +130,33 @@ export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
 
         {/* Scrollable Details & Admin Suggestions */}
         <div className="pcm-body">
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6, alignItems: 'center' }}>
+            {item.itemType && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: isVegType ? '#ecfdf5' : '#fef2f2',
+                  color: isVegType ? '#059669' : '#dc2626',
+                  border: `1px solid ${isVegType ? '#a7f3d0' : '#fecaca'}`,
+                }}
+              >
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    background: isVegType ? '#10b981' : '#ef4444',
+                  }}
+                />
+                {item.itemType}
+              </span>
+            )}
             {(item.isPopular || item.isTopOffer) && (
               <span className="pcm-popular-pill">Popular</span>
             )}
@@ -131,7 +168,7 @@ export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
             {offerBadge && <span className="pcm-offer-pill">{offerBadge}</span>}
           </div>
 
-          <h2 className="pcm-title">{item.name}</h2>
+          <h2 className="pcm-title">{displayName}</h2>
 
           <div className="pcm-price-row">
             <span className="pcm-price">€{baseUnitPrice.toFixed(2)}</span>
@@ -147,7 +184,27 @@ export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
             </div>
           )}
 
-          {item.description && <p className="pcm-desc">{item.description}</p>}
+          {displayDesc && <p className="pcm-desc">{displayDesc}</p>}
+
+          {tags.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0 10px' }}>
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  style={{
+                    padding: '2px 9px',
+                    borderRadius: 999,
+                    background: '#f1f5f9',
+                    color: '#475569',
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Portion Variants (if defined) */}
           {variants.length > 0 && (
@@ -251,12 +308,21 @@ export default function ProductCustomizeModal({ item, onClose, onAddToCart }) {
             <span>{qty}</span>
             <button
               type="button"
-              onClick={() => setQty((q) => q + 1)}
+              onClick={() => setQty((q) => Math.min(maxLimit, q + 1))}
+              disabled={qty >= maxLimit}
+              style={qty >= maxLimit ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
               aria-label="Increase quantity"
+              title={Number(item.maxPurchaseLimit) > 0 ? `Max limit: ${maxLimit}` : undefined}
             >
               <Plus size={16} />
             </button>
           </div>
+
+          {Number(item.maxPurchaseLimit) > 0 && (
+            <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>
+              Max {maxLimit}
+            </span>
+          )}
 
           <button type="button" className="pcm-add-btn" onClick={handleConfirmAdd}>
             <span>Add</span>
