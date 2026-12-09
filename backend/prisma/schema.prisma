@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String  @id
+  name        String
+  description String  @default("")
+  icon        String  @default("")
+  image       String  @default("")
+  route       String  @default("")
+  isActive    Boolean @default(true)
+  isVisible   Boolean @default(true)
+  badge       String  @default("")
+  sortOrder   Int     @default(0)
+}
+
+model FoodCategory {
+  id            String @id
+  name          String
+  image         String @default("")
+  subCategories String @default("[]") // JSON array
+  sortOrder     Int    @default(0)
+}
+
+model Banner {
+  id          String  @id
+  tag         String  @default("")
+  offerSource String  @default("Company Offer")
+  title       String
+  subtitle    String  @default("")
+  placement   String  @default("all") // 'all' | 'home' | 'food-top' | 'food-mid'
+  imageUrl    String  @default("")
+  isActive    Boolean @default(true)
+}
+
+model Zone {
+  id             String  @id
+  name           String
+  deliveryCharge Float   @default(2.0)
+  radiusKm       Float   @default(5.0)
+  lat            Float   @default(35.9122)
+  lng            Float   @default(14.5041)
+  minOrder       Float   @default(5.0)
+  isActive       Boolean @default(true)
+}
+
+model Shop {
+  id                String     @id
+  vertical          String     @default("food")
+  name              String
+  cuisine           String     @default("")
+  rating            Float      @default(4.5)
+  time              String     @default("20-30 min")
+  distanceKm        Float      @default(1.0)
+  zone              String     @default("")
+  lat               String     @default("")
+  lng               String     @default("")
+  email             String     @default("")
+  phone             String     @default("")
+  altPhone          String     @default("")
+  mainImage         String     @default("")
+  fssaiNumber       String     @default("")
+  gstNumber         String     @default("")
+  openTime          String     @default("09:00")
+  closeTime         String     @default("23:00")
+  commissionPercent Float      @default(15)
+  partnerLoginId    String     @default("")
+  partnerPassword   String     @default("")
+  isOpen            Boolean    @default(true)
+  freeDelivery      Boolean    @default(false)
+  isBudgetFriendly  Boolean    @default(false)
+  isNearest         Boolean    @default(false)
+  hasTopOffer       Boolean    @default(false)
+  isBranded         Boolean    @default(false)
+  isNewShop         Boolean    @default(false)
+  offerBadge        String     @default("")
+  specialMention    String     @default("")
+  emoji             String     @default("🏪")
+  foodItems         FoodItem[]
+  orders            Order[]
+}
+
+model FoodItem {
+  id             String  @id
+  shopId         String
+  shop           Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  foodCategoryId String  @default("")
+  subCategory    String  @default("")
+  name           String
+  restaurant     String  @default("")
+  category       String  @default("")
+  price          Float
+  originalPrice  Float?
+  variants       String  @default("[]") // JSON array
+  addonGroups    String  @default("[]") // JSON array
+  isTopOffer     Boolean @default(false)
+  isTwoEuro      Boolean @default(false)
+  isAvailable    Boolean @default(true)
+  rating         Float   @default(4.5)
+  time           String  @default("20-25 min")
+  emoji          String  @default("🍽️")
+  image          String  @default("")
+  description    String  @default("")
+  dietaryNote    String  @default("")
+}
+
+model DeliveryBoy {
+  id                 String  @id
+  name               String
+  phone              String
+  vehicle            String  @default("Scooter")
+  zone               String  @default("")
+  drivingLicence     String  @default("")
+  idProofType        String  @default("Passport")
+  idProofNumber      String  @default("")
+  photo              String  @default("")
+  idPhoto            String  @default("")
+  isOnDuty           Boolean @default(false)
+  dutyStartedAt      String?
+  totalWorkedMinutes Int     @default(0)
+  status             String  @default("Available")
+  orders             Order[]
+}
+
+model Employee {
+  id                String       @id
+  companyId         String       @unique
+  slug              String       @default("")
+  email             String       @unique
+  name              String
+  roleTitle         String       @default("Staff")
+  phone             String       @default("")
+  currentAddress    String       @default("")
+  aadhaarNumber     String       @default("")
+  passwordHash      String
+  shiftTiming       String       @default("09:00 AM - 06:00 PM")
+  baseSalary        Float        @default(0)
+  currentSalary     Float        @default(0)
+  incentives        String       @default("[]") // JSON array
+  payoutLedger      String       @default("[]") // JSON array
+  incrementHistory  String       @default("[]") // JSON array
+  bankDetails       String       @default("{}") // JSON object
+  autoSalaryEnabled Boolean      @default(false)
+  autoSalaryDay     String       @default("1")
+  permissions       String       @default("[]") // JSON array
+  subPermissions    String       @default("{}") // JSON object
+  assignedShopIds   String       @default("[]") // JSON array
+  isSuperAdmin      Boolean      @default(false)
+  workLogs          EmpWorkLog[]
+}
+
+model EmpWorkLog {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  action     String
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+}
+
+model Customer {
+  id             String   @id @default(cuid())
+  name           String   @default("Guest User")
+  phone          String   @unique
+  email          String   @default("")
+  walletBalance  Float    @default(0)
+  savedAddresses String   @default("[]") // JSON array
+  createdAt      DateTime @default(now())
+  orders         Order[]
+}
+
+model Order {
+  id              String       @id
+  vertical        String       @default("food")
+  customerId      String?
+  customerRef     Customer?    @relation(fields: [customerId], references: [id])
+  customerName    String
+  customerPhone   String
+  customerEmail   String       @default("")
+  customer        String       @default("")
+  location        String
+  shopId          String
+  shop            Shop         @relation(fields: [shopId], references: [id])
+  shopName        String
+  items           String       @default("[]") // JSON array
+  subtotal        Float
+  discount        Float        @default(0)
+  gst             Float        @default(0)
+  deliveryFee     Float        @default(0)
+  platformFee     Float        @default(0.5)
+  total           Float
+  savedAmount     Float        @default(0)
+  paymentMethod   String       @default("Cash On Delivery (COD)")
+  paymentStatus   String       @default("Unpaid")
+  codReceivedDate String?
+  codReceivedBy   String?
+  status          String       @default("Pending")
+  deliveryBoyId   String?
+  deliveryBoy     DeliveryBoy? @relation(fields: [deliveryBoyId], references: [id])
+  chatThreads     String       @default("{\"customer\":[],\"shop\":[],\"boy\":[]}")
+  adminMessages   String       @default("[]")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  orderId   String   @default("")
+  shopId    String   @default("")
+  customer  String   @default("")
+  rating    Int      @default(5)
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  customer  String   @default("")
+  phone     String   @default("")
+  subject   String
+  message   String
+  status    String   @default("Open")
+  reply     String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model PushNotification {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  target    String   @default("all")
+  sentBy    String   @default("Admin")
+  createdAt DateTime @default(now())
+}
+
+model Term {
+  id           String   @id
+  categoryId   String
+  categoryName String
+  title        String
+  content      String
+  updatedAt    DateTime @updatedAt
+}
+
+model AppSetting {
+  key       String   @id
+  value     String   @default("{}") // JSON string
+  updatedAt DateTime @updatedAt
+}

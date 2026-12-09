@@ -4,6 +4,18 @@ All notable daily updates, new features, UI improvements, and version releases f
 
 ---
 
+## [v2.9.0] — 2026-12-09
+### MongoDB Database Integration with Separate Collections & Salted Scrypt Credentials
+- **MongoDB Backend Architecture (`server/mongoDb.js`, `server/index.js`, `vite.config.js`):**
+  - Connected `zu online` directly to local MongoDB (`mongodb://127.0.0.1:27017/zu_online`) with automatic JSON fallback when offline.
+  - Separated data into **dedicated MongoDB collections**: **`customers`**, **`delivery_boys`**, **`vendors`**, **`employees`**, **`auth_credentials`**, **`orders`**, **`food_items`**, **`food_categories`**, **`service_categories`**, **`zones`**, **`banners`**, **`push_notifications`**, **`terms`**, **`support_tickets`**, **`reviews`**, **`emp_work_logs`**, and **`app_settings`**.
+  - Added server-side **`scrypt` salted password hashing** and **`auth_credentials`** ledger across `superadmin`, `staff`, `vendor`, `customer`, and `rider` roles plus `/api/auth/verify` & `/api/collections/:name` & `/api/db/status` endpoints.
+- **Security & Admin DB Monitor (`security.js`, `storage.js`, `StaffPortalPage.jsx`):**
+  - Added `sealCustomerSecrets` / `unsealCustomerSecrets` in `security.js` + automatic initial seeding into empty MongoDB collections.
+  - Added live **MongoDB: zu_online** status badge and Separate Collections document count dashboard inside Super Admin.
+
+---
+
 ## [v2.8.0] — 2026-12-08
 ### Modern Responsive Customer Login & Sign Up UI (Mobile Card + Desktop Split View)
 - **Customer Auth Redesign (`OtpAuth.jsx`, `index.css`):**

@@ -10,13 +10,16 @@ import {
   SAMPLE_INITIAL_ORDERS,
 } from '../data/initialData';
 import {
+  sealCustomerSecrets,
   sealEmployeeSecrets,
   sealRiderSecrets,
   sealShopSecrets,
+  unsealCustomerSecrets,
   unsealEmployeeSecrets,
   unsealRiderSecrets,
   unsealShopSecrets,
 } from './security';
+import { api, getAuthToken, getSocket } from './api';
 
 const KEYS = {
   USER: 'zu_online_user',
@@ -301,8 +304,70 @@ function safeWrite(key, value) {
   }
 }
 
+async function syncFromNodeBackend() {
+  try {
+    const [cats, fCats, banners, zones, shops, items, terms, features] = await Promise.all([
+      api.catalog.getCategories(),
+      api.catalog.getFoodCategories(),
+      api.catalog.getBanners(),
+      api.catalog.getZones(),
+      api.catalog.getShops(),
+      api.catalog.getFoodItems(),
+      api.catalog.getTerms(),
+      api.catalog.getAppFeatures(),
+    ]);
+
+    const patch = {
+      [KEYS.CATEGORIES]: cats.data,
+      [KEYS.FOOD_CATEGORIES]: fCats.data,
+      [KEYS.BANNERS]: banners.data,
+      [KEYS.ZONES]: zones.data,
+      [KEYS.SHOPS]: shops.data,
+      [KEYS.FOOD_ITEMS]: items.data,
+      [KEYS.TERMS]: terms.data,
+      [KEYS.APP_FEATURES]: features.data,
+    };
+
+    if (getAuthToken()) {
+      try {
+        const ordersRes = await api.orders.list();
+        patch[KEYS.ORDERS] = ordersRes.data;
+      } catch {
+        // ignore if token expired or unauthenticated
+      }
+    }
+
+    let changed = false;
+    isApplyingRemoteSync = true;
+    try {
+      Object.entries(patch).forEach(([k, v]) => {
+        if (v !== undefined) {
+          const remoteStr = JSON.stringify(v);
+          if (remoteStr !== localStorage.getItem(k)) {
+            localStorage.setItem(k, remoteStr);
+            changed = true;
+          }
+        }
+      });
+    } finally {
+      isApplyingRemoteSync = false;
+    }
+    return { ok: true, changed };
+  } catch {
+    return { ok: false, changed: false };
+  }
+}
+
 export async function syncWithSharedServer(onSynced) {
   if (typeof fetch !== 'function') return;
+  const backendRes = await syncFromNodeBackend();
+  if (backendRes.ok) {
+    if (backendRes.changed && typeof onSynced === 'function') {
+      onSynced();
+    }
+    return;
+  }
+
   try {
     const res = await fetch('/api/zu-db', { cache: 'no-store' });
     if (!res.ok) return;
@@ -330,6 +395,28 @@ export async function syncWithSharedServer(onSynced) {
             } catch {
               // ignore corrupt local entry
             }
+          } else if (key === KEYS.SHOPS) {
+            bootstrapPatch[key] = DEFAULT_SHOPS.map(sealShopSecrets);
+          } else if (key === KEYS.EMPLOYEES) {
+            bootstrapPatch[key] = DEFAULT_EMPLOYEES.map(sealEmployeeSecrets);
+          } else if (key === KEYS.DELIVERY_BOYS) {
+            bootstrapPatch[key] = DEFAULT_DELIVERY_BOYS.map(sealRiderSecrets);
+          } else if (key === KEYS.ZONES) {
+            bootstrapPatch[key] = DEFAULT_ZONES;
+          } else if (key === KEYS.FOOD_ITEMS) {
+            bootstrapPatch[key] = SAMPLE_FOOD_ITEMS;
+          } else if (key === KEYS.FOOD_CATEGORIES) {
+            bootstrapPatch[key] = DEFAULT_FOOD_CATEGORIES;
+          } else if (key === KEYS.CATEGORIES) {
+            bootstrapPatch[key] = DEFAULT_CATEGORIES;
+          } else if (key === KEYS.BANNERS) {
+            bootstrapPatch[key] = DEFAULT_BANNERS;
+          } else if (key === KEYS.TERMS) {
+            bootstrapPatch[key] = DEFAULT_TERMS;
+          } else if (key === KEYS.ORDERS) {
+            bootstrapPatch[key] = SAMPLE_INITIAL_ORDERS;
+          } else if (key === KEYS.APP_FEATURES) {
+            bootstrapPatch[key] = DEFAULT_APP_FEATURES;
           }
         }
       });
@@ -384,21 +471,38 @@ export async function syncOrdersOnlyFromServer(onOrdersSynced) {
 }
 
 export function subscribeSharedSync(onSynced) {
-  if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+  if (typeof window === 'undefined') {
     return () => {};
   }
   let es = null;
+  let socket = null;
+  const triggerSync = () => syncWithSharedServer(onSynced);
+
   try {
-    es = new EventSource('/api/zu-db/stream');
-    es.onmessage = () => {
-      syncWithSharedServer(onSynced);
-    };
+    socket = getSocket();
+    ['order:created', 'order:updated', 'order:chat', 'sync:categories', 'sync:foodCategories', 'sync:banners', 'sync:zones', 'sync:shops', 'sync:foodItems', 'sync:appFeatures'].forEach((ev) => {
+      socket.on(ev, triggerSync);
+    });
   } catch {
-    // Ignore when running static build without SSE endpoint
+    // ignore socket errors in static mode
+  }
+
+  if (typeof EventSource !== 'undefined') {
+    try {
+      es = new EventSource('/api/zu-db/stream');
+      es.onmessage = triggerSync;
+    } catch {
+      // Ignore when running static build without SSE endpoint
+    }
   }
   return () => {
     try {
       es?.close();
+      if (socket) {
+        ['order:created', 'order:updated', 'order:chat', 'sync:categories', 'sync:foodCategories', 'sync:banners', 'sync:zones', 'sync:shops', 'sync:foodItems', 'sync:appFeatures'].forEach((ev) => {
+          socket.off(ev, triggerSync);
+        });
+      }
     } catch {
       // ignore close error
     }
@@ -614,11 +718,22 @@ export function saveReviews(reviews) {
 }
 
 export function getSavedCustomers() {
-  return safeRead(KEYS.CUSTOMERS, []);
+  return (safeRead(KEYS.CUSTOMERS, []) || []).map(unsealCustomerSecrets);
 }
 
 export function saveCustomers(customers) {
-  safeWrite(KEYS.CUSTOMERS, customers);
+  safeWrite(KEYS.CUSTOMERS, (customers || []).map(sealCustomerSecrets));
+}
+
+export async function getMongoDbStatus() {
+  if (typeof fetch !== 'function') return { connected: false, engine: 'offline', collections: {} };
+  try {
+    const res = await fetch('/api/db/status', { cache: 'no-store' });
+    if (!res.ok) return { connected: false, engine: 'offline', collections: {} };
+    return await res.json();
+  } catch {
+    return { connected: false, engine: 'offline', collections: {} };
+  }
 }
 
 export function getSavedEmpWorkLogs() {

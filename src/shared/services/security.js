@@ -151,3 +151,19 @@ export function unsealEmployeeSecrets(emp) {
       : undefined,
   };
 }
+
+export function sealCustomerSecrets(customer) {
+  if (!customer) return customer;
+  return {
+    ...customer,
+    password: sealSecret(customer.password),
+  };
+}
+
+export function unsealCustomerSecrets(customer) {
+  if (!customer) return customer;
+  return {
+    ...customer,
+    password: unsealSecret(customer.password),
+  };
+}

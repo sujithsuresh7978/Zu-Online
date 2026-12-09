@@ -28,8 +28,9 @@ import {
   Layers,
   Bot,
   Image,
+  Database,
 } from 'lucide-react';
-import { AVAILABLE_PERMISSIONS, getAllowedSubPerms } from '../../shared/services/storage';
+import { AVAILABLE_PERMISSIONS, getAllowedSubPerms, getMongoDbStatus } from '../../shared/services/storage';
 import { WEEK_DAYS, createDefaultWeeklySchedule } from '../../shared/services/timeSort';
 import OrdersSection from '../components/OrdersSection';
 import CodSettlementSection from '../components/CodSettlementSection';
@@ -177,6 +178,19 @@ export default function StaffPortalPage({
   const [bannerSubPage, setBannerSubPage] = useState('home_banner');
   const [selectedVertical, setSelectedVertical] = useState('food');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [dbStatus, setDbStatus] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadDb = async () => {
+      const s = await getMongoDbStatus();
+      if (active) setDbStatus(s);
+    };
+    loadDb();
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   // Push Notification Form (Zone-wise + Monday-Sunday Schedule)
   const [pushTarget, setPushTarget] = useState('All Customers');
@@ -261,7 +275,7 @@ export default function StaffPortalPage({
 
         {/* Right Half: White Sign-In Form Panel */}
         <div className="split-login-right">
-          <div className="split-version-tag">Software Version : v2.8.0</div>
+          <div className="split-version-tag">Software Version : v2.9.0</div>
 
           <div className="split-form-box">
             <h1 className="split-form-title">
@@ -660,6 +674,16 @@ export default function StaffPortalPage({
             <span style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>
               {currentEmployee.name} ({currentEmployee.id})
             </span>
+            {dbStatus && (
+              <span
+                className={`status-badge ${dbStatus.connected ? 'open' : 'soon'}`}
+                style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                title={dbStatus.connected ? `MongoDB: ${dbStatus.uri}/${dbStatus.dbName}` : 'Fallback JSON mode'}
+              >
+                <Database size={11} />
+                {dbStatus.connected ? `MongoDB: ${dbStatus.dbName}` : 'JSON Fallback'}
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -711,6 +735,63 @@ export default function StaffPortalPage({
                   <div className="sb-kpi-label">Total Revenue</div>
                   <div className="sb-kpi-value" style={{ color: '#10b981' }}>€{totalRevenue.toFixed(2)}</div>
                 </div>
+              </div>
+
+              {/* Separate MongoDB Collections Health Card */}
+              <div className="panel-card" style={{ marginTop: 18 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                  <div>
+                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Database size={18} color="#0284c7" />
+                      MongoDB Database Architecture ({dbStatus?.dbName || 'zu_online'})
+                    </h3>
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                      {dbStatus?.connected
+                        ? `Connected cleanly to ${dbStatus.uri} • Separate collections & scrypt hashed credentials active`
+                        : 'Connecting to MongoDB on 127.0.0.1:27017...'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="nav-btn active"
+                    style={{ fontSize: 12 }}
+                    onClick={async () => setDbStatus(await getMongoDbStatus())}
+                  >
+                    <RefreshCw size={13} /> Refresh DB Status
+                  </button>
+                </div>
+
+                {dbStatus?.collections && Object.keys(dbStatus.collections).length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10 }}>
+                    {[
+                      { key: 'customers', label: 'Customers Collection', tab: 'customers' },
+                      { key: 'delivery_boys', label: 'Delivery Boys', tab: 'delivery' },
+                      { key: 'vendors', label: 'Vendors / Shops', tab: 'restaurant' },
+                      { key: 'employees', label: 'Employees / Staff', tab: 'employees' },
+                      { key: 'auth_credentials', label: 'ID & Passwords (Hashed)', tab: 'employees' },
+                      { key: 'orders', label: 'Orders', tab: 'orders' },
+                      { key: 'food_items', label: 'Food Catalog', tab: 'food' },
+                      { key: 'zones', label: 'Delivery Zones', tab: 'zone' },
+                    ].map((col) => (
+                      <div
+                        key={col.key}
+                        className="detail-subcard"
+                        style={{ cursor: 'pointer', padding: 10 }}
+                        onClick={() => setActiveTab(col.tab)}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>
+                          {col.label}
+                        </div>
+                        <div style={{ fontSize: 18, fontWeight: 900, color: '#0284c7', marginTop: 2 }}>
+                          {dbStatus.collections[col.key] ?? 0}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: '#94a3b8' }}>
+                          <code>{col.key}</code>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

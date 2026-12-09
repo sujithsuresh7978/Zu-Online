@@ -1,0 +1,211 @@
+import React, { useState } from 'react';
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronDown, ChevronUp, ShoppingBag, Trash2, X } from 'lucide-react-native';
+import { useApp } from '../context/AppContext';
+
+export default function BottomCartBar({ bottomOffset = 8 }) {
+  const router = useRouter();
+  const { cart, updateCartQty, deleteCartItem, clearCart } = useApp();
+  const [expanded, setExpanded] = useState(false);
+
+  if (!cart || cart.length === 0) return null;
+
+  const totalCount = cart.reduce((s, it) => s + it.qty, 0);
+  const subtotal = cart.reduce((s, it) => s + Number(it.price) * it.qty, 0);
+  const shopName = cart[0]?.shopName || 'Shop Cart';
+
+  return (
+    <>
+      <View style={[styles.dock, { bottom: bottomOffset }]}>
+        <View style={styles.pillBar}>
+          <TouchableOpacity style={styles.summaryBtn} onPress={() => setExpanded(true)}>
+            <Text style={styles.summarySub}>
+              {totalCount} item{totalCount > 1 ? 's' : ''} • {shopName}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.summaryPrice}>€{subtotal.toFixed(2)}</Text>
+              {expanded ? <ChevronDown size={15} color="#fff" /> : <ChevronUp size={15} color="#fff" />}
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.rightActions}>
+            <TouchableOpacity style={styles.clearIconBtn} onPress={clearCart}>
+              <Trash2 size={15} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.viewCartBtn} onPress={() => router.push('/cart')}>
+              <ShoppingBag size={14} color="#0284c7" />
+              <Text style={styles.viewCartText}>View Cart →</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      <Modal visible={expanded} transparent animationType="slide" onRequestClose={() => setExpanded(false)}>
+        <View style={styles.modalBg}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHead}>
+              <View>
+                <Text style={styles.sheetTitle}>{shopName}</Text>
+                <Text style={styles.sheetSub}>
+                  Single-shop order • {totalCount} item{totalCount > 1 ? 's' : ''}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TouchableOpacity
+                  style={styles.clearTextBtn}
+                  onPress={() => {
+                    clearCart();
+                    setExpanded(false);
+                  }}
+                >
+                  <Trash2 size={13} color="#dc2626" />
+                  <Text style={styles.clearText}>Clear</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setExpanded(false)}>
+                  <X size={20} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <ScrollView style={{ maxHeight: 280 }}>
+              {cart.map((item) => {
+                const key = item.cartKey || item.id;
+                return (
+                  <View key={key} style={styles.itemRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemName}>{item.name}</Text>
+                      {!!item.addonsText && <Text style={styles.itemAddons}>{item.addonsText}</Text>}
+                      <Text style={styles.itemUnit}>€{Number(item.price).toFixed(2)} each</Text>
+                    </View>
+                    <View style={styles.qtyControl}>
+                      <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(key, -1)}>
+                        <Text style={styles.qtyBtnText}>-</Text>
+                      </TouchableOpacity>
+                      <Text style={styles.qtyVal}>{item.qty}</Text>
+                      <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(key, 1)}>
+                        <Text style={styles.qtyBtnText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.itemTotal}>€{(Number(item.price) * item.qty).toFixed(2)}</Text>
+                    <TouchableOpacity onPress={() => deleteCartItem(key)} style={{ padding: 4 }}>
+                      <Trash2 size={15} color="#ef4444" />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.sheetCheckoutBtn}
+              onPress={() => {
+                setExpanded(false);
+                router.push('/cart');
+              }}
+            >
+              <ShoppingBag size={16} color="#fff" />
+              <Text style={styles.sheetCheckoutText}>Go to Cart • €{subtotal.toFixed(2)} →</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  dock: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    zIndex: 40,
+  },
+  pillBar: {
+    backgroundColor: '#0284c7',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#0284c7',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  summaryBtn: { flex: 1 },
+  summarySub: { color: '#e0f2fe', fontSize: 11, fontWeight: '700' },
+  summaryPrice: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  rightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  clearIconBtn: {
+    padding: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  viewCartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 11,
+  },
+  viewCartText: { color: '#0284c7', fontWeight: '900', fontSize: 13 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18 },
+  sheetHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  sheetTitle: { fontSize: 16, fontWeight: '900', color: '#0f172a' },
+  sheetSub: { fontSize: 12, color: '#64748b', marginTop: 2 },
+  clearTextBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#fef2f2',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  clearText: { color: '#dc2626', fontWeight: '800', fontSize: 12 },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  itemName: { fontWeight: '800', fontSize: 13, color: '#0f172a' },
+  itemAddons: { fontSize: 11, color: '#0284c7' },
+  itemUnit: { fontSize: 11, color: '#64748b' },
+  qtyControl: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  qtyBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    backgroundColor: '#e0f2fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyBtnText: { fontWeight: '900', color: '#0284c7', fontSize: 15 },
+  qtyVal: { fontWeight: '800', fontSize: 13, minWidth: 16, textAlign: 'center' },
+  itemTotal: { fontWeight: '800', fontSize: 13, minWidth: 48, textAlign: 'right', color: '#0f172a' },
+  sheetCheckoutBtn: {
+    marginTop: 14,
+    backgroundColor: '#0284c7',
+    borderRadius: 13,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  sheetCheckoutText: { color: '#fff', fontWeight: '900', fontSize: 15 },
+});

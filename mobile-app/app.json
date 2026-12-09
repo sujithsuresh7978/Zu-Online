@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Zu Online",
+    "slug": "zu-online",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "zuonline",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.zuonline.app",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "backgroundColor": "#0284c7"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Zu Online to use your location to find nearby shops and deliver orders."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": false,
+            "abiFilters": ["arm64-v8a"]
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "34d810ad-9d62-464c-aee1-1f403d081699"
+      }
+    },
+    "owner": "zuonline"
+  }
+}
