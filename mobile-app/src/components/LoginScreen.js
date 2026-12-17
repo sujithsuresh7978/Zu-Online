@@ -1,36 +1,81 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  Image,
-  StatusBar,
-  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Check,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  User,
-  Chrome,
-  Apple,
-  Sparkles,
-} from 'lucide-react-native';
-import { useApp } from '../context/AppContext';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import { Apple, Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { mobileApi } from '../services/api';
-import { resolveImageSource } from '../utils/images';
-import { lightTheme } from '../theme';
+
+function DeliveryRiderSvg() {
+  return (
+    <Svg width={118} height={110} viewBox="0 0 120 110" fill="none">
+      {/* Ground shadow */}
+      <Ellipse cx="62" cy="96" rx="38" ry="6" fill="rgba(0,0,0,0.18)" />
+      {/* Rear delivery box */}
+      <Rect x="16" y="48" width="22" height="20" rx="4" fill="#3B5B1E" stroke="#A3E635" strokeWidth="1.5" />
+      <Path d="M22 55h10M22 60h6" stroke="#BEF264" strokeWidth="2" strokeLinecap="round" />
+      {/* Wheels */}
+      <Circle cx="34" cy="84" r="11" fill="#1F2937" />
+      <Circle cx="34" cy="84" r="5" fill="#9CA3AF" />
+      <Circle cx="86" cy="84" r="11" fill="#1F2937" />
+      <Circle cx="86" cy="84" r="5" fill="#9CA3AF" />
+      {/* Scooter Body */}
+      <Path
+        d="M28 78 C32 66, 52 66, 62 76 L78 76 C84 68, 92 70, 92 80 L76 84 L32 84 Z"
+        fill="#65A30D"
+      />
+      <Path d="M74 46 L82 74" stroke="#4D7C0F" strokeWidth="5" strokeLinecap="round" />
+      <Rect x="68" y="42" width="12" height="5" rx="2.5" fill="#1F2937" />
+      {/* Rider Legs & Torso */}
+      <Path d="M48 64 L54 78 L64 78" stroke="#1E3A1E" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M44 42 C44 35, 60 35, 62 46 L58 66 L44 66 Z" fill="#84CC16" />
+      {/* Rider Arm waving / holding phone */}
+      <Path d="M58 46 L76 46" stroke="#84CC16" strokeWidth="6" strokeLinecap="round" />
+      <Path d="M46 46 L34 38" stroke="#84CC16" strokeWidth="5.5" strokeLinecap="round" />
+      <Rect x="27" y="29" width="9" height="14" rx="2" fill="#FFFFFF" stroke="#1F2937" strokeWidth="1.5" />
+      <Circle cx="31.5" cy="36" r="2" fill="#65A30D" />
+      {/* Head & Helmet */}
+      <Circle cx="54" cy="28" r="10" fill="#FDBA74" />
+      <Path d="M43 27 C43 16, 65 16, 65 27 Z" fill="#3F6212" />
+      <Rect x="44" y="24" width="21" height="4" rx="2" fill="#A3E635" />
+    </Svg>
+  );
+}
+
+function GoogleIconSvg() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24">
+      <Path
+        d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-1 2.3-2.1 3v2.5h3.4c2-1.8 3-4.5 3-7.4z"
+        fill="#4285F4"
+      />
+      <Path
+        d="M12 22c2.8 0 5.1-.9 6.8-2.4l-3.4-2.5c-.9.6-2.1 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H2.8v2.6C4.5 19.8 8 22 12 22z"
+        fill="#34A853"
+      />
+      <Path
+        d="M6.3 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.5H2.8C2.1 8.9 1.8 10.4 1.8 12s.3 3.1 1 4.5l3.5-2.6z"
+        fill="#FBBC05"
+      />
+      <Path
+        d="M12 5.9c1.5 0 2.9.5 3.9 1.5l2.9-2.9C17.1 2.9 14.8 2 12 2 8 2 4.5 4.2 2.8 7.5l3.5 2.6C7.1 7.7 9.4 5.9 12 5.9z"
+        fill="#EA4335"
+      />
+    </Svg>
+  );
+}
 
 export default function LoginScreen({ onLoginSuccess }) {
-  const { banners = [], terms = [] } = useApp();
   const [authMode, setAuthMode] = useState('login');
   const [contact, setContact] = useState('test@zuonline.com');
   const [password, setPassword] = useState('test1234');
@@ -42,38 +87,8 @@ export default function LoginScreen({ onLoginSuccess }) {
   const [enteredOtp, setEnteredOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const slideAnim = useRef(new Animated.Value(0)).current;
+  const [focusedField, setFocusedField] = useState('contact');
   const otpRefs = useRef([]);
-
-  const activeBanner = banners.find((b) => b.isActive !== false) || {
-    image: '/images/cat-food-cutout.jpg',
-    title: 'zu online.',
-    subtitle: 'Hot meals, fresh groceries & everything right at your door.',
-  };
-
-  const theme = lightTheme;
-
-  const completeSession = async (resolvedUser, overrideName) => {
-    const trimmed = contact.trim();
-    const isEmail = trimmed.includes('@');
-    const finalUser = {
-      id: resolvedUser?.id || `cust-${Date.now()}`,
-      name:
-        resolvedUser?.name ||
-        overrideName ||
-        fullName.trim() ||
-        (isEmail ? trimmed.split('@')[0] : 'Zu Customer'),
-      contact: trimmed,
-      method: isEmail ? 'email' : 'phone',
-      phone: !isEmail ? trimmed : resolvedUser?.phone || '',
-      email: isEmail ? trimmed : resolvedUser?.email || '',
-      keepSignedIn,
-      walletBalance: resolvedUser?.walletBalance ?? 25.0,
-      walletHistory: resolvedUser?.walletHistory || [],
-      loggedInAt: new Date().toISOString(),
-    };
-    await onLoginSuccess(finalUser);
-  };
 
   const buildTempDemoUser = (trimmed) => {
     const isEmail = trimmed.includes('@');
@@ -99,6 +114,28 @@ export default function LoginScreen({ onLoginSuccess }) {
     };
   };
 
+  const completeSession = async (resolvedUser, overrideName) => {
+    const trimmed = contact.trim();
+    const isEmail = trimmed.includes('@');
+    const finalUser = {
+      id: resolvedUser?.id || `cust-${Date.now()}`,
+      name:
+        resolvedUser?.name ||
+        overrideName ||
+        fullName.trim() ||
+        (isEmail ? trimmed.split('@')[0] : 'Zu Customer'),
+      contact: trimmed,
+      method: isEmail ? 'email' : 'phone',
+      phone: !isEmail ? trimmed : resolvedUser?.phone || '',
+      email: isEmail ? trimmed : resolvedUser?.email || '',
+      keepSignedIn,
+      walletBalance: resolvedUser?.walletBalance ?? 25.0,
+      walletHistory: resolvedUser?.walletHistory || [],
+      loggedInAt: new Date().toISOString(),
+    };
+    await onLoginSuccess(finalUser);
+  };
+
   const handleInstantTestLogin = async () => {
     if (loading) return;
     setError('');
@@ -113,7 +150,7 @@ export default function LoginScreen({ onLoginSuccess }) {
           return;
         }
       } catch {
-        // Offline or unreachable backend: fall back immediately to temp test user
+        // Offline/unreachable backend fallback
       }
       await onLoginSuccess(buildTempDemoUser('test@zuonline.com'));
     } finally {
@@ -163,7 +200,6 @@ export default function LoginScreen({ onLoginSuccess }) {
           setLoading(false);
           return;
         }
-        // Network / offline timeout on login or signup: complete local session immediately
         await completeSession(buildTempDemoUser(trimmed));
         return;
       } finally {
@@ -181,29 +217,7 @@ export default function LoginScreen({ onLoginSuccess }) {
     }
     setLoading(true);
     try {
-      const trimmed = contact.trim();
-      const isEmail = trimmed.includes('@');
-      const demoUser = {
-        id: `cust-${Date.now()}`,
-        name: fullName.trim() || (isEmail ? trimmed.split('@')[0] : 'Zu Customer'),
-        contact: trimmed,
-        method: isEmail ? 'email' : 'phone',
-        phone: !isEmail ? trimmed : '',
-        email: isEmail ? trimmed : '',
-        keepSignedIn,
-        walletBalance: 25.0,
-        walletHistory: [
-          {
-            id: 'w-init',
-            title: 'Welcome Bonus Credit',
-            amount: 25.0,
-            type: 'credit',
-            date: new Date().toISOString(),
-          },
-        ],
-        createdAt: new Date().toISOString(),
-      };
-      await completeSession(demoUser);
+      await completeSession(buildTempDemoUser(contact.trim()));
     } catch (err) {
       setError(err.message || 'Login failed.');
     } finally {
@@ -212,10 +226,11 @@ export default function LoginScreen({ onLoginSuccess }) {
   };
 
   const handleSocialQuick = async (provider) => {
+    if (loading) return;
     setLoading(true);
     try {
       await completeSession({ id: `soc-${Date.now()}`, name: `${provider} User` });
-    } catch (err) {
+    } catch {
       setError('Social login failed.');
     } finally {
       setLoading(false);
@@ -223,250 +238,272 @@ export default function LoginScreen({ onLoginSuccess }) {
   };
 
   const otpDigits = enteredOtp.split('');
+
   return (
-    <View style={styles.mainContainer}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" />
+    <View style={styles.screenBg}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAF5" />
+      {/* Subtle decorative green ambient blobs matching screenshot */}
+      <View style={styles.blobTopRight} pointerEvents="none" />
+      <View style={styles.blobBottomRight} pointerEvents="none" />
+
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{ flex: 1 }}
         >
-          <Animated.View style={[styles.scrollWrapper, { transform: [{ translateY: slideAnim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }] }]}>
-            <ScrollView
-              contentContainerStyle={styles.scroll}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              <View style={styles.heroWrapper}>
-                <View style={styles.bannerCard}>
-                  <Image
-                    source={resolveImageSource(activeBanner.image)}
-                    style={styles.bannerImg}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.bannerOverlay}>
-                    <View style={styles.bannerTopRow}>
-                      <Sparkles size={18} color="#fff" style={styles.sparkleIcon} />
-                      <Text style={styles.bannerTitle}>{activeBanner.title || 'zu online.'}</Text>
-                    </View>
-                    <Text style={styles.bannerSub}>{activeBanner.subtitle || 'Hot meals, right at your door.'}</Text>
-                    <View style={styles.bannerBadge}>
-                      <Text style={styles.bannerBadgeText}>Avg. 18 min • live kitchens</Text>
-                    </View>
-                  </View>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Olive-Green Illustrated Hero Card matching screenshot */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroLeft}>
+                <Text style={styles.brandWordmark}>
+                  zu <Text style={styles.brandDotAccent}>online.</Text>
+                </Text>
+                <Text style={styles.heroTagline}>Hot meals,{'\n'}right at your door.</Text>
+                <View style={styles.heroPill}>
+                  <Text style={styles.heroPillText}>Avg. 18 min • live kitchens</Text>
                 </View>
               </View>
-              {step === 'input' ? (
-                <>
-                  <View style={styles.content}>
-                    <Text style={styles.welcomeTitle}>
-                      {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
-                    </Text>
-                    <Text style={styles.welcomeSub}>
-                      {authMode === 'login'
-                        ? 'Sign in to continue your food journey.'
-                        : 'Join us for the best food experience.'}
-                    </Text>
+              <View style={styles.heroRight}>
+                <DeliveryRiderSvg />
+              </View>
+            </View>
 
-                    {!!error && (
-                      <View style={styles.errorBox}>
-                        <Text style={styles.errorText}>{error}</Text>
-                      </View>
-                    )}
+            {step === 'input' ? (
+              <View style={styles.formWrap}>
+                <Text style={styles.welcomeTitle}>
+                  {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
+                </Text>
+                <Text style={styles.welcomeSub}>
+                  {authMode === 'login'
+                    ? 'Sign in for hot meals at your door.'
+                    : 'Join zu online for lightning-fast delivery.'}
+                </Text>
 
-                    {authMode === 'signup' && (
-                      <View style={styles.inputGroup}>
-                        <User size={20} color={theme.accent} style={styles.inputIcon} />
-                        <TextInput
-                          style={styles.input}
-                          placeholder="Full Name"
-                          placeholderTextColor={theme.textMuted}
-                          value={fullName}
-                          onChangeText={setFullName}
-                          autoCapitalize="words"
-                        />
-                      </View>
-                    )}
-                    <View style={styles.inputGroup}>
-                      <Mail size={20} color={theme.accent} style={styles.inputIcon} />
-                      <TextInput
-                        style={styles.input}
-                        placeholder="you@example.com"
-                        placeholderTextColor={theme.textMuted}
-                        value={contact}
-                        onChangeText={setContact}
-                        autoCapitalize="none"
-                        keyboardType="email-address"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Lock size={20} color={theme.accent} style={styles.inputIcon} />
-                      <TextInput
-                        style={styles.input}
-                        placeholder="••••••••"
-                        placeholderTextColor={theme.textMuted}
-                        value={password}
-                        onChangeText={setPassword}
-                        secureTextEntry={!showPassword}
-                      />
-                      <TouchableOpacity
-                        style={styles.inputToggle}
-                        onPress={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? (
-                          <EyeOff size={20} color={theme.textMuted} />
-                        ) : (
-                          <Eye size={20} color={theme.textMuted} />
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                    <View style={styles.optionsRow}>
-                      <TouchableOpacity style={styles.checkRow} onPress={() => setKeepSignedIn(!keepSignedIn)}>
-                        <View style={[styles.checkbox, keepSignedIn && styles.checkboxActive]}>
-                          {keepSignedIn && <Check size={14} color="#fff" strokeWidth={3} />}
-                        </View>
-                        <Text style={styles.optionText}>Keep me signed in</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.forgotWrapper}>
-                        <Text style={styles.forgotText}>Forgot Password?</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    {authMode === 'signup' && (
-                      <View style={styles.termsRow}>
-                        <TouchableOpacity style={styles.termsCheckRow} onPress={() => setAgreedTerms(!agreedTerms)}>
-                          <View style={[styles.checkbox, agreedTerms && styles.checkboxActive]}>
-                            {agreedTerms && <Check size={14} color="#fff" strokeWidth={3} />}
-                          </View>
-                          <Text style={styles.optionText}>
-                            I agree to the{' '}
-                            <Text style={styles.termsLink}>Terms & Conditions</Text>
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                    <TouchableOpacity
-                      style={[styles.mainBtn, loading && { opacity: 0.7 }]}
-                      onPress={handlePrimarySubmit}
-                      disabled={loading}
-                      activeOpacity={0.85}
-                    >
-                      <View style={styles.btnContent}>
-                        {loading ? (
-                          <Animated.View style={styles.spinner}>
-                            <Text style={styles.spinnerText}>⟳</Text>
-                          </Animated.View>
-                        ) : null}
-                        <Text style={styles.mainBtnText}>
-                          {loading ? 'Signing in...' : authMode === 'login' ? 'Log In' : 'Sign Up'}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.tempCredBox}
-                      onPress={handleInstantTestLogin}
-                      disabled={loading}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.tempCredTitle}>⚡ Quick Test Login (No OTP Required)</Text>
-                      <Text style={styles.tempCredSub}>
-                        ID: test@zuonline.com • Pass: test1234 (Tap to enter)
-                      </Text>
-                    </TouchableOpacity>
-
-                    <View style={styles.divider}>
-                      <View style={styles.line} />
-                      <Text style={styles.dividerText}>Or continue with</Text>
-                      <View style={styles.line} />
-                    </View>
-
-                    <View style={styles.socialRow}>
-                      <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialQuick('Google')}>
-                        <Chrome size={22} color="#0f172a" />
-                        <Text style={styles.socialBtnText}>Google</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialQuick('Apple')}>
-                        <Apple size={22} color="#0f172a" />
-                        <Text style={styles.socialBtnText}>Apple</Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.footer}>
-                      <Text style={styles.footerText}>
-                        {authMode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.footerLinkWrapper}
-                        onPress={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}
-                      >
-                        <Text style={styles.footerLink}>
-                          {authMode === 'login' ? 'Sign Up' : 'Log In'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                {!!error && (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
                   </View>
-                </>
-              ) : step === 'verify' ? (
-                <View style={styles.content}>
-                  <Text style={styles.welcomeTitle}>Verify Code</Text>
-                  <Text style={styles.welcomeSub}>
-                    We sent a 4-digit code to {contact}. Enter it below.
+                )}
+
+                {authMode === 'signup' && (
+                  <View
+                    style={[
+                      styles.inputBox,
+                      focusedField === 'name' && styles.inputBoxFocused,
+                    ]}
+                  >
+                    <User size={19} color={focusedField === 'name' ? '#4D7C1F' : '#94A3B8'} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Full Name"
+                      placeholderTextColor="#94A3B8"
+                      value={fullName}
+                      onChangeText={setFullName}
+                      onFocus={() => setFocusedField('name')}
+                      autoCapitalize="words"
+                    />
+                  </View>
+                )}
+
+                <View
+                  style={[
+                    styles.inputBox,
+                    focusedField === 'contact' && styles.inputBoxFocused,
+                  ]}
+                >
+                  <Mail size={19} color={focusedField === 'contact' ? '#4D7C1F' : '#94A3B8'} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="you@example.com or phone"
+                    placeholderTextColor="#94A3B8"
+                    value={contact}
+                    onChangeText={setContact}
+                    onFocus={() => setFocusedField('contact')}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.inputBox,
+                    focusedField === 'password' && styles.inputBoxFocused,
+                  ]}
+                >
+                  <Lock size={19} color={focusedField === 'password' ? '#4D7C1F' : '#94A3B8'} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Password (leave empty for OTP)"
+                    placeholderTextColor="#94A3B8"
+                    value={password}
+                    onChangeText={setPassword}
+                    onFocus={() => setFocusedField('password')}
+                    secureTextEntry={!showPassword}
+                  />
+                  <TouchableOpacity onPress={() => setShowPassword((s) => !s)} hitSlop={8}>
+                    {showPassword ? (
+                      <EyeOff size={19} color="#94A3B8" />
+                    ) : (
+                      <Eye size={19} color="#94A3B8" />
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.optionsRow}>
+                  <TouchableOpacity
+                    style={styles.checkRow}
+                    onPress={() => setKeepSignedIn((v) => !v)}
+                  >
+                    <View style={[styles.checkbox, keepSignedIn && styles.checkboxChecked]}>
+                      {keepSignedIn && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                    </View>
+                    <Text style={styles.optionLabel}>Keep me signed in</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => setStep('verify')}>
+                    <Text style={styles.forgotLink}>Use OTP instead?</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {authMode === 'signup' && (
+                  <TouchableOpacity
+                    style={[styles.checkRow, { marginBottom: 14 }]}
+                    onPress={() => setAgreedTerms((v) => !v)}
+                  >
+                    <View style={[styles.checkbox, agreedTerms && styles.checkboxChecked]}>
+                      {agreedTerms && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                    </View>
+                    <Text style={styles.optionLabel}>
+                      I agree to the <Text style={styles.greenInline}>Terms & Conditions</Text>
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.loginBtn, loading && { opacity: 0.72 }]}
+                  onPress={handlePrimarySubmit}
+                  disabled={loading}
+                  activeOpacity={0.9}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.loginBtnText}>
+                      {authMode === 'login' ? 'Log In' : 'Sign Up'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.tempPill}
+                  onPress={handleInstantTestLogin}
+                  disabled={loading}
+                >
+                  <Text style={styles.tempPillTitle}>⚡ Quick Test Login (No OTP)</Text>
+                  <Text style={styles.tempPillSub}>ID: test@zuonline.com • Pass: test1234</Text>
+                </TouchableOpacity>
+
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>Or continue with</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <View style={styles.socialRow}>
+                  <TouchableOpacity
+                    style={styles.socialBtn}
+                    onPress={() => handleSocialQuick('Google')}
+                  >
+                    <GoogleIconSvg />
+                    <Text style={styles.socialBtnText}>Google</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.socialBtn}
+                    onPress={() => handleSocialQuick('Apple')}
+                  >
+                    <Apple size={19} color="#0F172A" />
+                    <Text style={styles.socialBtnText}>Apple</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.footerRow}>
+                  <Text style={styles.footerMuted}>
+                    {authMode === 'login' ? "Don't have an account? " : 'Already have an account? '}
                   </Text>
-
-                  <View style={styles.otpContainer}>
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <View key={i} style={styles.otpBox}>
-                        <TextInput
-                          ref={(r) => {
-                            otpRefs.current[i] = r;
-                          }}
-                          style={styles.otpInput}
-                          value={otpDigits[i] || ''}
-                          onChangeText={(t) => {
-                            const val = t.replace(/\D/g, '').slice(-1);
-                            const arr = [otpDigits[0] || '', otpDigits[1] || '', otpDigits[2] || '', otpDigits[3] || ''];
-                            arr[i] = val;
-                            setEnteredOtp(arr.join(''));
-                            if (val && i < 3) otpRefs.current[i + 1]?.focus?.();
-                          }}
-                          maxLength={1}
-                          keyboardType="numeric"
-                          autoCapitalize="none"
-                          autoFocus={i === 0}
-                        />
-                      </View>
-                    ))}
-                  </View>
-
-                  <View style={styles.otpHint}>
-                    <Text style={{ color: lightTheme.textSecondary, fontSize: 13, marginBottom: 6 }}>
-                      Demo OTP is <Text style={{ fontWeight: '900', color: '#0f172a' }}>1234</Text>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setAuthMode((m) => (m === 'login' ? 'signup' : 'login'))
+                    }
+                  >
+                    <Text style={styles.footerLink}>
+                      {authMode === 'login' ? 'Sign Up' : 'Log In'}
                     </Text>
-                    <TouchableOpacity onPress={() => setEnteredOtp('1234')}>
-                      <Text style={styles.otpResend}>Tap to Auto-Fill 1234</Text>
-                    </TouchableOpacity>
-                  </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.formWrap}>
+                <Text style={styles.welcomeTitle}>Verify Code</Text>
+                <Text style={styles.welcomeSub}>
+                  Enter 4-digit demo OTP for {contact || 'your account'}.
+                </Text>
 
-                  <TouchableOpacity style={styles.mainBtn} onPress={handleVerifyOtp} activeOpacity={0.85}>
-                    <Text style={styles.mainBtnText}>{loading ? 'Verifying...' : 'Verify & Continue'}</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.content}>
-                  <View style={styles.successIcon}>
-                    <Check size={48} color="#fff" strokeWidth={4} />
+                {!!error && (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
                   </View>
-                  <Text style={styles.welcomeTitle}>Welcome to zu online!</Text>
-                  <Text style={styles.welcomeSub}>You're all set. Let's get you some great food.</Text>
-                  <TouchableOpacity style={styles.mainBtn} onPress={() => setStep('input')} activeOpacity={0.85}>
-                    <Text style={styles.mainBtnText}>Enter App</Text>
-                  </TouchableOpacity>
+                )}
+
+                <View style={styles.otpRow}>
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <View key={i} style={styles.otpBox}>
+                      <TextInput
+                        ref={(r) => {
+                          otpRefs.current[i] = r;
+                        }}
+                        style={styles.otpInput}
+                        value={otpDigits[i] || ''}
+                        onChangeText={(t) => {
+                          const val = t.replace(/\D/g, '').slice(-1);
+                          const arr = [
+                            otpDigits[0] || '',
+                            otpDigits[1] || '',
+                            otpDigits[2] || '',
+                            otpDigits[3] || '',
+                          ];
+                          arr[i] = val;
+                          setEnteredOtp(arr.join(''));
+                          if (val && i < 3) otpRefs.current[i + 1]?.focus?.();
+                        }}
+                        maxLength={1}
+                        keyboardType="numeric"
+                        autoFocus={i === 0}
+                      />
+                    </View>
+                  ))}
                 </View>
-              )}
-            </ScrollView>
-          </Animated.View>
+
+                <TouchableOpacity onPress={() => setEnteredOtp('1234')} style={{ alignItems: 'center', marginBottom: 18 }}>
+                  <Text style={styles.forgotLink}>Demo OTP: 1234 (Tap to fill)</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.loginBtn} onPress={handleVerifyOtp} disabled={loading}>
+                  <Text style={styles.loginBtnText}>
+                    {loading ? 'Verifying...' : 'Verify & Continue'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => setStep('input')} style={{ alignItems: 'center', marginTop: 16 }}>
+                  <Text style={styles.footerMuted}>← Back to Password Login</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -474,348 +511,191 @@ export default function LoginScreen({ onLoginSuccess }) {
 }
 
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    backgroundColor: lightTheme.bg,
-  },
-  safe: {
-    flex: 1,
-  },
-  scrollWrapper: {
-    flex: 1,
-  },
-  scroll: {
-    flexGrow: 1,
-    paddingBottom: 40,
-  },
-  heroWrapper: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    marginBottom: 24,
-  },
-  bannerCard: {
-    height: 200,
-    borderRadius: 30,
-    overflow: 'hidden',
-    backgroundColor: lightTheme.accent,
-    elevation: 12,
-    shadowColor: lightTheme.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-  },
-  bannerImg: {
-    width: '100%',
-    height: '100%',
-    opacity: 0.55,
-  },
-  bannerOverlay: {
+  screenBg: { flex: 1, backgroundColor: '#F8FAF5', position: 'relative' },
+  blobTopRight: {
     position: 'absolute',
-    inset: 0,
-    padding: 24,
-    justifyContent: 'center',
-    backgroundColor: 'rgba(2, 132, 199, 0.35)',
+    top: -40,
+    right: -40,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(132, 204, 22, 0.14)',
   },
-  bannerTopRow: {
+  blobBottomRight: {
+    position: 'absolute',
+    bottom: -30,
+    right: -20,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(132, 204, 22, 0.16)',
+  },
+  safe: { flex: 1 },
+  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 32 },
+
+  heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    backgroundColor: '#486E24',
+    borderRadius: 24,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
+    marginBottom: 22,
+    elevation: 6,
+    shadowColor: '#365314',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
   },
-  sparkleIcon: {
-    marginTop: 2,
-  },
-  bannerTitle: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: '#fff',
-    letterSpacing: -0.5,
-    marginTop: 4,
-  },
-  bannerSub: {
-    fontSize: 15,
-    color: '#e0f2fe',
-    fontWeight: '700',
+  heroLeft: { flex: 1 },
+  brandWordmark: { fontSize: 28, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.6 },
+  brandDotAccent: { color: '#A3E635' },
+  heroTagline: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#ECFCCB',
+    lineHeight: 18,
     marginTop: 6,
-    maxWidth: '75%',
-    lineHeight: 22,
+    marginBottom: 12,
   },
-  bannerBadge: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+  heroPill: {
     alignSelf: 'flex-start',
-    marginTop: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
   },
-  bannerBadgeText: {
-    color: '#0369a1',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  content: {
-    paddingHorizontal: 24,
-  },
+  heroPillText: { fontSize: 10.5, fontWeight: '800', color: '#3F6212' },
+  heroRight: { width: 114, alignItems: 'center', justifyContent: 'center' },
+
+  formWrap: { flex: 1 },
   welcomeTitle: {
-    fontSize: 30,
+    fontSize: 25,
     fontWeight: '900',
-    color: lightTheme.text,
+    color: '#111827',
     textAlign: 'center',
-    marginBottom: 6,
   },
   welcomeSub: {
-    fontSize: 15,
-    color: lightTheme.textSecondary,
+    fontSize: 13.5,
+    color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 30,
-    fontWeight: '600',
+    marginTop: 4,
+    marginBottom: 22,
   },
-  inputGroup: {
+
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    padding: 11,
+    marginBottom: 14,
+  },
+  errorText: { color: '#DC2626', fontSize: 12.5, fontWeight: '700', textAlign: 'center' },
+
+  inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: lightTheme.glassBg,
-    borderRadius: 18,
+    gap: 10,
+    backgroundColor: '#F1F4EE',
     borderWidth: 1.5,
-    borderColor: lightTheme.glassBorder,
-    paddingHorizontal: 16,
-    marginBottom: 14,
-    height: 56,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    borderColor: '#E5EAD9',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    height: 52,
+    marginBottom: 12,
   },
-  inputIcon: {
-    marginRight: 12,
+  inputBoxFocused: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#558B2F',
   },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    color: lightTheme.text,
-    fontWeight: '600',
-  },
-  inputToggle: {
-    padding: 4,
-  },
+  input: { flex: 1, fontSize: 14.5, color: '#111827', fontWeight: '600' },
+
   optionsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 24,
-    paddingHorizontal: 4,
+    marginTop: 2,
+    marginBottom: 18,
   },
-  checkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: lightTheme.border,
-    marginRight: 10,
+    width: 19,
+    height: 19,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#9CA3AF',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
+    backgroundColor: '#FFFFFF',
   },
-  checkboxActive: {
-    backgroundColor: lightTheme.accent,
-    borderColor: lightTheme.accent,
-  },
-  optionText: {
-    fontSize: 14,
-    color: lightTheme.textSecondary,
-    fontWeight: '700',
-  },
-  forgotText: {
-    fontSize: 14,
-    color: lightTheme.accent,
-    fontWeight: '800',
-  },
-  forgotWrapper: {
-    paddingVertical: 4,
-  },
-  termsRow: {
-    marginBottom: 26,
-  },
-  termsCheckRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  termsLink: {
-    color: lightTheme.accentLight,
-    fontWeight: '800',
-    textDecorationLine: 'underline',
-  },
-  mainBtn: {
-    backgroundColor: lightTheme.accent,
-    height: 56,
-    borderRadius: 16,
+  checkboxChecked: { backgroundColor: '#558B2F', borderColor: '#558B2F' },
+  optionLabel: { fontSize: 13, color: '#374151', fontWeight: '600' },
+  forgotLink: { fontSize: 13, color: '#4D7C1F', fontWeight: '800' },
+  greenInline: { color: '#4D7C1F', fontWeight: '800' },
+
+  loginBtn: {
+    backgroundColor: '#528024',
+    borderRadius: 18,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: lightTheme.accent,
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-    marginBottom: 24,
+    elevation: 4,
+    shadowColor: '#3F6212',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
   },
-  btnContent: {
+  loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+
+  tempPill: {
+    marginTop: 12,
+    backgroundColor: '#ECFCCB',
+    borderWidth: 1,
+    borderColor: '#BEF264',
+    borderRadius: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  tempPillTitle: { fontSize: 12.5, fontWeight: '900', color: '#3F6212' },
+  tempPillSub: { fontSize: 11, fontWeight: '700', color: '#4D7C0F', marginTop: 1 },
+
+  dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    marginVertical: 20,
   },
-  spinner: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  spinnerText: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 14,
-  },
-  mainBtnText: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: '900',
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 30,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: lightTheme.border,
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    fontSize: 13,
-    color: lightTheme.textMuted,
-    fontWeight: '700',
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 30,
-  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#E5E7EB' },
+  dividerText: { marginHorizontal: 12, fontSize: 12.5, color: '#6B7280', fontWeight: '600' },
+
+  socialRow: { flexDirection: 'row', gap: 12, marginBottom: 22 },
   socialBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: lightTheme.glassBg,
-    borderWidth: 1.5,
-    borderColor: lightTheme.glassBorder,
-    gap: 10,
-  },
-  socialBtnText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: lightTheme.text,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  footerText: {
-    fontSize: 14,
-    color: lightTheme.textSecondary,
-    fontWeight: '600',
-  },
-  footerLinkWrapper: {
-    marginLeft: 4,
-  },
-  footerLink: {
-    fontSize: 14,
-    color: lightTheme.accent,
-    fontWeight: '900',
-  },
-  errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    padding: 14,
+    gap: 8,
+    height: 48,
     borderRadius: 14,
-    marginBottom: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
-  },
-  errorText: {
-    color: lightTheme.error,
-    fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  otpContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 10,
-    marginVertical: 24,
-  },
-  otpBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: lightTheme.glassBg,
-    borderWidth: 1.5,
-    borderColor: lightTheme.glassBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  otpInput: {
-    fontSize: 22,
-    color: lightTheme.text,
-    fontWeight: '800',
-    textAlign: 'center',
-    width: '100%',
-  },
-  otpHint: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  otpResend: {
-    color: lightTheme.accent,
-    fontWeight: '800',
-    fontSize: 14,
-  },
-  successIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#22C55E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 20,
-    shadowColor: '#22C55E',
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  tempCredBox: {
-    marginTop: 14,
-    backgroundColor: '#fff7ed',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#fed7aa',
+    borderColor: '#E5E7EB',
+  },
+  socialBtnText: { fontSize: 14.5, fontWeight: '700', color: '#111827' },
+
+  footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  footerMuted: { fontSize: 13.5, color: '#6B7280', fontWeight: '600' },
+  footerLink: { fontSize: 13.5, color: '#4D7C1F', fontWeight: '900' },
+
+  otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginVertical: 20 },
+  otpBox: {
+    width: 54,
+    height: 54,
     borderRadius: 14,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#558B2F',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  tempCredTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#c2410c',
-  },
-  tempCredSub: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#9a3412',
-    marginTop: 2,
-  },
+  otpInput: { fontSize: 22, fontWeight: '800', color: '#111827', textAlign: 'center', width: '100%' },
 });

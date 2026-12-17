@@ -34,7 +34,7 @@
           "android": {
             "enableProguardInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "useLegacyPackaging": false,
+            "useLegacyPackaging": true,
             "usesCleartextTraffic": true,
             "abiFilters": ["arm64-v8a"]
           }

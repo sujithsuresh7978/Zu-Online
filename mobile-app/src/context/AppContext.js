@@ -340,13 +340,34 @@ export function AppProvider({ children }) {
     })();
   }, [applyCatalogSnapshot, loadAll]);
 
+  const refreshOrdersOnly = useCallback(async () => {
+    if (loadInFlightRef.current) return;
+    try {
+      const remainingPending = await flushPendingOrders();
+      const token = await getToken();
+      if (token) {
+        const ordRes = await mobileApi.orders.list();
+        if (ordRes.data) {
+          const merged = [...remainingPending];
+          const seen = new Set(merged.map((o) => o.id));
+          ordRes.data.forEach((o) => {
+            if (!seen.has(o.id)) merged.push(o);
+          });
+          setOrders(merged);
+          AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
+        }
+      }
+    } catch {
+      // ignore offline poll failure
+    }
+  }, [flushPendingOrders]);
+
   useEffect(() => {
     const socket = getMobileSocket();
     const refresh = () => loadAll();
-    const events = [
-      'order:created',
-      'order:updated',
-      'order:chat',
+    const refreshOrders = () => refreshOrdersOnly();
+    const orderEvents = ['order:created', 'order:updated', 'order:chat'];
+    const catalogEvents = [
       'sync:shops',
       'sync:foodItems',
       'sync:banners',
@@ -356,19 +377,21 @@ export function AppProvider({ children }) {
       'sync:zones',
       'sync:appFeatures',
     ];
-    events.forEach((ev) => socket.on(ev, refresh));
+    orderEvents.forEach((ev) => socket.on(ev, refreshOrders));
+    catalogEvents.forEach((ev) => socket.on(ev, refresh));
     const timer = setInterval(() => setScheduleTick(Date.now()), 30000);
-    const pollTimer = setInterval(() => loadAll(), 20000);
+    const pollTimer = setInterval(() => refreshOrdersOnly(), 20000);
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') loadAll();
     });
     return () => {
-      events.forEach((ev) => socket.off(ev, refresh));
+      orderEvents.forEach((ev) => socket.off(ev, refreshOrders));
+      catalogEvents.forEach((ev) => socket.off(ev, refresh));
       clearInterval(timer);
       clearInterval(pollTimer);
       appStateSub?.remove?.();
     };
-  }, [loadAll, apiBaseUrl]);
+  }, [loadAll, refreshOrdersOnly, apiBaseUrl]);
 
   // Match Website: filter out pending shops/items & evaluate live Store Config + Mon-Sun weeklySchedule
   const shops = useMemo(
@@ -580,41 +603,49 @@ export function AppProvider({ children }) {
           ...(user.walletHistory || []),
         ],
       };
-      await updateUser(updatedUser);
+      setUserState(updatedUser);
+      setStoredUser(updatedUser).catch(() => {});
     }
 
-    let createdOrder = orderPayload;
-    let syncedToServer = false;
-    try {
-      await ensureCustomerToken();
-      const res = await mobileApi.orders.create(orderPayload);
-      if (res.data) {
-        createdOrder = res.data;
-        syncedToServer = true;
-      }
-    } catch {
-      // Queue order for automatic sync when backend connection recovers
-    }
-
-    if (!syncedToServer) {
-      try {
-        const rawPend = await AsyncStorage.getItem(PENDING_ORDERS_KEY);
-        const curPend = rawPend ? JSON.parse(rawPend) : [];
-        const nextPend = [orderPayload, ...curPend.filter((o) => o.id !== orderPayload.id)];
-        await AsyncStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(nextPend));
-      } catch {
-        // ignore storage error
-      }
-    }
-
+    // Optimistic instant local commit so Order Confirmed screen appears in <30ms
     setOrders((prev) => {
-      const next = [createdOrder, ...prev.filter((o) => o.id !== createdOrder.id)];
+      const next = [orderPayload, ...prev.filter((o) => o.id !== orderPayload.id)];
       AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });
-
     clearCart();
-    return createdOrder;
+
+    // Non-blocking background sync with auto-JWT + pending retry queue
+    (async () => {
+      let synced = false;
+      try {
+        await ensureCustomerToken();
+        const res = await mobileApi.orders.create(orderPayload);
+        if (res.data) {
+          synced = true;
+          setOrders((prev) => {
+            const next = prev.map((o) => (o.id === res.data.id ? res.data : o));
+            AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(next)).catch(() => {});
+            return next;
+          });
+        }
+      } catch {
+        // Queue for automatic retry on next sync
+      }
+
+      if (!synced) {
+        try {
+          const rawPend = await AsyncStorage.getItem(PENDING_ORDERS_KEY);
+          const curPend = rawPend ? JSON.parse(rawPend) : [];
+          const nextPend = [orderPayload, ...curPend.filter((o) => o.id !== orderPayload.id)];
+          await AsyncStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(nextPend));
+        } catch {
+          // ignore
+        }
+      }
+    })();
+
+    return orderPayload;
   };
 
   const cancelCustomerOrder = async (orderId) => {

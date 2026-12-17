@@ -10,6 +10,13 @@ import { requireAuth, signToken } from '../middleware/auth.js';
 const router = Router();
 const otpStore = new Map();
 
+function getSecondsUntilMidnight(now = new Date()) {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  const diffSec = Math.floor((next.getTime() - now.getTime()) / 1000);
+  return Math.min(Math.max(diffSec, 60), 86400);
+}
+
 function sanitizeCustomer(c) {
   if (!c) return null;
   const { password, ...rest } = c;
@@ -271,16 +278,20 @@ router.post('/staff/login', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Invalid staff credentials' });
     }
 
-    const token = signToken({
-      id: emp.id,
-      companyId: emp.companyId || emp.id,
-      name: emp.name,
-      role: 'staff',
-      isSuperAdmin: Boolean(emp.isSuperAdmin),
-      permissions: emp.permissions || [],
-      subPermissions: emp.subPermissions || {},
-      assignedShopIds: emp.assignedShopIds || [],
-    });
+    const expiresInSeconds = getSecondsUntilMidnight();
+    const token = signToken(
+      {
+        id: emp.id,
+        companyId: emp.companyId || emp.id,
+        name: emp.name,
+        role: 'staff',
+        isSuperAdmin: Boolean(emp.isSuperAdmin),
+        permissions: emp.permissions || [],
+        subPermissions: emp.subPermissions || {},
+        assignedShopIds: emp.assignedShopIds || [],
+      },
+      expiresInSeconds
+    );
 
     const { password: _pw, ...safeEmp } = emp;
     return res.json({ ok: true, token, employee: safeEmp });
@@ -308,12 +319,16 @@ router.post('/partner/login', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Invalid partner credentials' });
     }
 
-    const token = signToken({
-      id: shop.id,
-      shopId: shop.id,
-      name: shop.name,
-      role: 'partner',
-    });
+    const expiresInSeconds = getSecondsUntilMidnight();
+    const token = signToken(
+      {
+        id: shop.id,
+        shopId: shop.id,
+        name: shop.name,
+        role: 'partner',
+      },
+      expiresInSeconds
+    );
 
     const { partnerPassword: _pp, ...safeShop } = shop;
     return res.json({ ok: true, token, shop: safeShop });

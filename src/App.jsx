@@ -28,6 +28,7 @@ import {
   getSavedUser,
   getSavedZones,
   getStaffSession,
+  getTodayLocalDateKey,
   saveBanners,
   saveCoupons,
   saveCategories,
@@ -450,6 +451,43 @@ function AppCoordinator() {
     clearStaffSession();
     setStaffSession(null);
   };
+
+  // Security: Enforce automatic Admin / Staff / Shop Panel logout at 12:00 AM midnight
+  useEffect(() => {
+    if (!staffSession) return;
+
+    const enforceMidnightLogout = () => {
+      const now = Date.now();
+      const todayKey = getTodayLocalDateKey(new Date(now));
+      const expired =
+        (staffSession.expiresAtMidnight && now >= Number(staffSession.expiresAtMidnight)) ||
+        (staffSession.sessionDate && staffSession.sessionDate !== todayKey);
+      if (expired) {
+        clearStaffSession();
+        setStaffSession(null);
+      }
+    };
+
+    enforceMidnightLogout();
+
+    const targetMidnight =
+      Number(staffSession.expiresAtMidnight) ||
+      (() => {
+        const d = new Date();
+        d.setHours(24, 0, 0, 0);
+        return d.getTime();
+      })();
+    const msUntilMidnight = Math.max(1000, targetMidnight - Date.now() + 250);
+    const midnightTimer = setTimeout(enforceMidnightLogout, Math.min(msUntilMidnight, 2147483647));
+    const driftInterval = setInterval(enforceMidnightLogout, 60000);
+    window.addEventListener('focus', enforceMidnightLogout);
+
+    return () => {
+      clearTimeout(midnightTimer);
+      clearInterval(driftInterval);
+      window.removeEventListener('focus', enforceMidnightLogout);
+    };
+  }, [staffSession]);
 
   const handleAddEmployee = (emp) => {
     const updated = [...employees, emp];

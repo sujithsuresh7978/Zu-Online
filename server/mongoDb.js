@@ -312,22 +312,24 @@ export async function readAllSharedData() {
   }
 
   const out = {};
-  for (const [key, colName] of Object.entries(KEY_TO_COLLECTION)) {
-    const col = db.collection(colName);
-    if (key === 'zu_online_app_features') {
-      const doc = await col.findOne({ _id: 'app_features' });
-      if (doc) {
-        const { _id, _updatedAt, ...clean } = doc;
-        out[key] = clean;
+  const entries = Object.entries(KEY_TO_COLLECTION);
+  await Promise.all(
+    entries.map(async ([key, colName]) => {
+      const col = db.collection(colName);
+      if (key === 'zu_online_app_features') {
+        const doc = await col.findOne({ _id: 'app_features' });
+        if (doc) {
+          const { _id, _updatedAt, ...clean } = doc;
+          out[key] = clean;
+        }
+        return;
       }
-      continue;
-    }
-
-    const docs = await col.find({}).sort({ _orderIndex: 1 }).toArray();
-    if (docs.length > 0) {
-      out[key] = docs.map(({ _id, _orderIndex, ...rest }) => rest);
-    }
-  }
+      const docs = await col.find({}).sort({ _orderIndex: 1 }).toArray();
+      if (docs.length > 0) {
+        out[key] = docs.map(({ _id, _orderIndex, ...rest }) => rest);
+      }
+    })
+  );
   return out;
 }
 
@@ -342,8 +344,8 @@ export async function writeSharedPatch(patchObj = {}) {
   });
   if (changedKeys.length === 0) return changedKeys;
 
-  // Serialize writes safely so concurrent sync posts don't interleave
-  writeQueue = writeQueue.then(async () => {
+  // Serialize writes safely so concurrent sync posts don't interleave or stall on errors
+  const nextWrite = writeQueue.catch(() => {}).then(async () => {
     const fallback = readFallbackJson();
     Object.entries(cleanPatch).forEach(([k, v]) => {
       fallback[k] = v;
@@ -357,8 +359,9 @@ export async function writeSharedPatch(patchObj = {}) {
       }
     }
   });
+  writeQueue = nextWrite.catch(() => {});
 
-  await writeQueue;
+  await nextWrite;
   return changedKeys;
 }
 

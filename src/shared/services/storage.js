@@ -731,16 +731,53 @@ export function saveEmployees(employees) {
   safeWrite(KEYS.EMPLOYEES, (employees || []).map(sealEmployeeSecrets));
 }
 
+export function getTodayLocalDateKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getNextMidnightTimestamp(now = new Date()) {
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  return next.getTime();
+}
+
 export function getStaffSession() {
-  return safeRead(KEYS.STAFF_SESSION, null);
+  const session = safeRead(KEYS.STAFF_SESSION, null);
+  if (!session) return null;
+  const now = new Date();
+  const todayKey = getTodayLocalDateKey(now);
+  const expiredByMidnight =
+    (session.expiresAtMidnight && now.getTime() >= Number(session.expiresAtMidnight)) ||
+    (session.sessionDate && session.sessionDate !== todayKey);
+  if (expiredByMidnight) {
+    try {
+      localStorage.removeItem(KEYS.STAFF_SESSION);
+      setAuthToken('');
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+  return session;
 }
 
 export function saveStaffSession(emp) {
-  safeWrite(KEYS.STAFF_SESSION, emp);
+  if (!emp) return;
+  const now = new Date();
+  const stamped = {
+    ...emp,
+    sessionDate: emp.sessionDate || getTodayLocalDateKey(now),
+    expiresAtMidnight: emp.expiresAtMidnight || getNextMidnightTimestamp(now),
+  };
+  safeWrite(KEYS.STAFF_SESSION, stamped);
 }
 
 export function clearStaffSession() {
   localStorage.removeItem(KEYS.STAFF_SESSION);
+  setAuthToken('');
 }
 
 export function getSavedSupportTickets() {

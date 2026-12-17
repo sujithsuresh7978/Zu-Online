@@ -1,4 +1,5 @@
 import {
+  KEY_TO_COLLECTION,
   getMongoStatusSummary as getMongoDbStatus,
   readAllSharedData,
   readCollectionByName as getCollectionList,
@@ -74,12 +75,52 @@ export function sanitizePublicShop(shop) {
   };
 }
 
+const storeLocks = new Map();
+const storeCache = new Map();
+const CACHE_TTL_MS = 2500;
+
+export async function withStoreLock(lockKey, taskFn) {
+  const prev = storeLocks.get(lockKey) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.catch(() => {}).then(() => current);
+  storeLocks.set(lockKey, tail);
+
+  await prev.catch(() => {});
+  try {
+    return await taskFn();
+  } finally {
+    release();
+    if (storeLocks.get(lockKey) === tail) {
+      storeLocks.delete(lockKey);
+    }
+  }
+}
+
 export async function readStoreKey(key, fallback = []) {
-  const all = await readAllSharedData();
-  return all[key] !== undefined ? all[key] : fallback;
+  const cached = storeCache.get(key);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  const colName = KEY_TO_COLLECTION[key];
+  let result;
+  if (colName && key !== 'zu_online_app_features') {
+    const list = await getCollectionList(colName);
+    result = Array.isArray(list) && list.length > 0 ? list : fallback;
+  } else {
+    const all = await readAllSharedData();
+    result = all[key] !== undefined ? all[key] : fallback;
+  }
+
+  storeCache.set(key, { data: result, ts: Date.now() });
+  return result;
 }
 
 export async function writeStoreKey(key, value) {
+  storeCache.set(key, { data: value, ts: Date.now() });
   return writeSharedPatch({ [key]: value });
 }
 
