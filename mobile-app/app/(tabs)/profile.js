@@ -15,18 +15,21 @@ import {
   ArrowLeft,
   Bell,
   ChevronRight,
+  Clock,
   Copy,
   Gamepad2,
   Gift,
-  Globe,
-  Headphones,
+  Heart,
   LogOut,
   MapPin,
-  Package,
+  MessageCircle,
+  Moon,
+  RefreshCw,
   Star,
-  Trash2,
+  Sun,
   User,
   Wallet,
+  XCircle,
 } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
 
@@ -39,17 +42,21 @@ export default function ProfileScreen() {
     location,
     setEditingLocation,
     orders,
-    deleteCustomerOrder,
+    cancelCustomerOrder,
     shops,
+    favShopIds,
+    toggleFavShop,
     supportTickets,
     addSupportTicket,
     reviews,
     addReview,
-    language,
-    setLanguage,
+    refreshAll,
+    themeMode,
+    setThemeMode,
+    isDark,
   } = useApp();
 
-  const [view, setView] = useState('menu'); // 'menu' | 'edit' | 'orders' | 'wallet' | 'refer' | 'support' | 'reviews'
+  const [view, setView] = useState('menu'); // 'menu' | 'edit' | 'orders' | 'favorites' | 'refer' | 'support' | 'reviews'
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -63,6 +70,7 @@ export default function ProfileScreen() {
   const [reviewComment, setReviewComment] = useState('');
 
   const visibleOrders = orders.filter((o) => !o.customerHidden);
+  const favShops = shops.filter((s) => favShopIds.includes(s.id));
   const notificationsOn = user?.notificationsEnabled !== false;
   const referralCode = `ZU-${(user?.name || 'MALTA').replace(/\s+/g, '').slice(0, 5).toUpperCase()}25`;
 
@@ -81,7 +89,7 @@ export default function ProfileScreen() {
   const renderSubHeader = (title) => (
     <View style={styles.subHeader}>
       <TouchableOpacity style={styles.backBtn} onPress={() => setView('menu')}>
-        <ArrowLeft size={18} color="#fff" />
+        <ArrowLeft size={20} color="#FFFFFF" />
       </TouchableOpacity>
       <Text style={styles.subHeaderTitle}>{title}</Text>
     </View>
@@ -89,7 +97,7 @@ export default function ProfileScreen() {
 
   if (view === 'edit') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
         {renderSubHeader('Edit Personal Details')}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={styles.card}>
@@ -123,38 +131,53 @@ export default function ProfileScreen() {
 
   if (view === 'orders') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
         {renderSubHeader(`My Orders (${visibleOrders.length})`)}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {visibleOrders.length === 0 ? (
             <View style={styles.card}>
-              <Text style={{ textAlign: 'center', color: '#64748b', fontWeight: '700' }}>
-                No orders yet. Explore Food to place your first order!
-              </Text>
+              <Text style={styles.emptyText}>No orders yet. Explore Food to place your first order!</Text>
             </View>
           ) : (
             visibleOrders.map((ord) => (
               <TouchableOpacity
                 key={ord.id}
-                style={styles.orderCard}
+                style={styles.card}
                 onPress={() => router.push(`/order/${ord.id}`)}
               >
-                <View style={styles.orderTop}>
+                <View style={styles.rowBetween}>
                   <Text style={styles.orderId}>{ord.id}</Text>
                   <View style={styles.statusPill}>
                     <Text style={styles.statusPillText}>{ord.status}</Text>
                   </View>
                 </View>
                 <Text style={styles.orderShop}>{ord.shopName}</Text>
-                <View style={styles.orderBottom}>
+                <View style={[styles.rowBetween, { marginTop: 8 }]}>
                   <Text style={styles.orderTotal}>€{Number(ord.total || 0).toFixed(2)}</Text>
-                  <TouchableOpacity
-                    onPress={() => deleteCustomerOrder(ord.id)}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                  >
-                    <Trash2 size={14} color="#ef4444" />
-                    <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700' }}>Remove</Text>
-                  </TouchableOpacity>
+                  {ord.status !== 'Delivered' &&
+                    ord.status !== 'Cancelled' &&
+                    ord.status !== 'Rejected' && (
+                      <TouchableOpacity
+                        onPress={() =>
+                          Alert.alert(
+                            'Cancel Order?',
+                            `Are you sure you want to cancel order ${ord.id}? Any wallet amount used will be refunded.`,
+                            [
+                              { text: 'Keep Order', style: 'cancel' },
+                              {
+                                text: 'Yes, Cancel',
+                                style: 'destructive',
+                                onPress: () => cancelCustomerOrder(ord.id),
+                              },
+                            ]
+                          )
+                        }
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      >
+                        <XCircle size={14} color="#EF4444" />
+                        <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700' }}>Cancel Order</Text>
+                      </TouchableOpacity>
+                    )}
                 </View>
               </TouchableOpacity>
             ))
@@ -164,33 +187,32 @@ export default function ProfileScreen() {
     );
   }
 
-  if (view === 'wallet') {
-    const history = user?.walletHistory || [];
+  if (view === 'favorites') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        {renderSubHeader('zu Wallet')}
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
+        {renderSubHeader(`Favorite Shops (${favShops.length})`)}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.walletHero}>
-            <Text style={styles.walletHeroLabel}>Available Balance</Text>
-            <Text style={styles.walletHeroVal}>€{Number(user?.walletBalance || 0).toFixed(2)}</Text>
-            <Text style={styles.walletHeroSub}>Apply directly at Checkout or win more in Spin & Win!</Text>
-          </View>
-          <Text style={styles.secTitle}>Recent Transactions</Text>
-          {history.length === 0 ? (
+          {favShops.length === 0 ? (
             <View style={styles.card}>
-              <Text style={{ color: '#64748b' }}>No wallet transactions yet.</Text>
+              <Text style={styles.emptyText}>No favorite shops yet. Tap the heart on any restaurant!</Text>
             </View>
           ) : (
-            history.map((tx) => (
-              <View key={tx.id} style={styles.txRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.txTitle}>{tx.title}</Text>
-                  <Text style={styles.txDate}>{new Date(tx.date).toLocaleDateString()}</Text>
+            favShops.map((shop) => (
+              <TouchableOpacity
+                key={shop.id}
+                style={[styles.card, styles.rowBetween]}
+                onPress={() => router.push(`/shop/${shop.id}`)}
+              >
+                <View>
+                  <Text style={styles.orderId}>{shop.name}</Text>
+                  <Text style={styles.orderShop}>
+                    {shop.cuisine} • {shop.time}
+                  </Text>
                 </View>
-                <Text style={[styles.txAmt, tx.type === 'debit' && { color: '#dc2626' }]}>
-                  {tx.type === 'debit' ? '-' : '+'}€{Number(tx.amount).toFixed(2)}
-                </Text>
-              </View>
+                <TouchableOpacity onPress={() => toggleFavShop(shop.id)}>
+                  <Heart size={20} color="#EF4444" fill="#EF4444" />
+                </TouchableOpacity>
+              </TouchableOpacity>
             ))
           )}
         </ScrollView>
@@ -200,13 +222,13 @@ export default function ProfileScreen() {
 
   if (view === 'refer') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
         {renderSubHeader('Refer & Earn')}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={[styles.card, { alignItems: 'center' }]}>
             <Gift size={42} color="#0284c7" />
             <Text style={[styles.secTitle, { marginTop: 12 }]}>Invite Friends, Earn €5.00</Text>
-            <Text style={{ textAlign: 'center', color: '#64748b', fontSize: 13, marginBottom: 16 }}>
+            <Text style={styles.emptyText}>
               Share your referral code with friends in Malta. They get €5 off their first order and you earn €5 zu Wallet credit!
             </Text>
             <View style={styles.refBox}>
@@ -227,7 +249,7 @@ export default function ProfileScreen() {
 
   if (view === 'support') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
         {renderSubHeader('Help & Support')}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={styles.card}>
@@ -261,8 +283,10 @@ export default function ProfileScreen() {
 
           {supportTickets.map((t) => (
             <View key={t.id} style={styles.card}>
-              <View style={styles.orderTop}>
-                <Text style={styles.orderId}>{t.id} • {t.subject}</Text>
+              <View style={styles.rowBetween}>
+                <Text style={styles.orderId}>
+                  {t.id} • {t.subject}
+                </Text>
                 <Text style={{ color: '#0284c7', fontWeight: '800', fontSize: 12 }}>{t.status}</Text>
               </View>
               <Text style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>{t.message}</Text>
@@ -275,19 +299,21 @@ export default function ProfileScreen() {
 
   if (view === 'reviews') {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safeBlue} edges={['top']}>
         {renderSubHeader('Rate & Reviews')}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={styles.card}>
             <Text style={styles.secTitle}>Rate a Partner Shop</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-              {shops.slice(0, 6).map((s) => (
+              {shops.slice(0, 8).map((s) => (
                 <TouchableOpacity
                   key={s.id}
                   style={[styles.shopChip, reviewShopId === s.id && styles.shopChipActive]}
                   onPress={() => setReviewShopId(s.id)}
                 >
-                  <Text style={[styles.shopChipText, reviewShopId === s.id && { color: '#fff' }]}>{s.name}</Text>
+                  <Text style={[styles.shopChipText, reviewShopId === s.id && { color: '#fff' }]}>
+                    {s.name}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -325,7 +351,7 @@ export default function ProfileScreen() {
 
           {reviews.map((r) => (
             <View key={r.id} style={styles.card}>
-              <Text style={{ fontWeight: '800', color: '#0f172a' }}>
+              <Text style={styles.orderId}>
                 {r.shopName} • ⭐ {r.rating}/5
               </Text>
               <Text style={{ color: '#475569', fontSize: 13, marginTop: 4 }}>{r.comment}</Text>
@@ -336,93 +362,129 @@ export default function ProfileScreen() {
     );
   }
 
-  const menuRows = [
-    { icon: Package, label: 'My Orders', badge: `${visibleOrders.length}`, onPress: () => setView('orders') },
-    { icon: Wallet, label: 'zu Wallet', badge: `€${Number(user?.walletBalance || 0).toFixed(2)}`, onPress: () => setView('wallet') },
-    { icon: Gamepad2, label: 'zu Spin & Win', badge: 'Play', onPress: () => router.push('/games') },
-    { icon: Gift, label: 'Refer & Earn', badge: '€5', onPress: () => setView('refer') },
-    { icon: MapPin, label: 'Delivery Location', sub: location.label, onPress: () => setEditingLocation(true) },
-    { icon: Headphones, label: 'Help & Support', onPress: () => setView('support') },
-    { icon: Star, label: 'Rate & Reviews', onPress: () => setView('reviews') },
+  const menuItems = [
+    { icon: Clock, title: 'My Orders', badge: visibleOrders.length, onPress: () => setView('orders') },
+    { icon: Heart, title: 'Favorites', badge: favShops.length, onPress: () => setView('favorites') },
+    { icon: Wallet, title: 'zu Wallet', sub: `€${Number(user?.walletBalance || 0).toFixed(2)}`, onPress: () => router.push('/(tabs)/wallet') },
+    { icon: Gamepad2, title: 'zu Spin & Win', sub: 'Win coupons & wallet cash', onPress: () => router.push('/games') },
+    { icon: Gift, title: 'Refer & Earn', sub: 'Earn €5 per invite', onPress: () => setView('refer') },
+    { icon: MapPin, title: 'Delivery Location', sub: location.label, onPress: () => setEditingLocation(true) },
+    { icon: Star, title: 'Rate & Reviews', onPress: () => setView('reviews') },
+    { icon: MessageCircle, title: 'Help & Support', onPress: () => setView('support') },
   ];
 
+  const bgPage = isDark ? '#0D0F11' : '#F8FAFC';
+  const bgCard = isDark ? '#181B1F' : '#FFFFFF';
+  const borderCol = isDark ? '#2A3040' : '#E2E8F0';
+  const textCol = isDark ? '#F8FAFC' : '#0F172A';
+  const subCol = isDark ? '#9CA3AF' : '#64748B';
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safeBlue} edges={['top']}>
       <View style={styles.topHeader}>
         <Text style={styles.topHeaderTitle}>My Profile</Text>
+        <TouchableOpacity style={styles.refreshPill} onPress={refreshAll}>
+          <RefreshCw size={14} color="#fff" />
+          <Text style={styles.refreshText}>Sync</Text>
+        </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        {/* User Summary Card */}
-        <View style={styles.profileCard}>
+      <ScrollView style={[styles.scroll, { backgroundColor: bgPage }]} contentContainerStyle={{ paddingBottom: 36 }}>
+        <View style={[styles.profileCard, { backgroundColor: bgCard, borderColor: borderCol }]}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{(user?.name || 'Z')[0].toUpperCase()}</Text>
+            <Text style={styles.avatarText}>{(user?.name || 'Z').charAt(0).toUpperCase()}</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.userName}>{user?.name || 'Zu Customer'}</Text>
-            <Text style={styles.userSub}>{user?.phone || user?.email || user?.contact}</Text>
-          </View>
+          <Text style={[styles.userName, { color: textCol }]}>{user?.name || 'Zu Customer'}</Text>
+          <Text style={[styles.userPhone, { color: subCol }]}>{user?.phone || user?.email || user?.contact}</Text>
           <TouchableOpacity style={styles.editPill} onPress={() => setView('edit')}>
             <User size={13} color="#0284c7" />
-            <Text style={styles.editPillText}>Edit</Text>
+            <Text style={styles.editPillText}>Edit Profile</Text>
           </TouchableOpacity>
+          <View style={[styles.profileStats, { borderTopColor: borderCol }]}>
+            <View style={styles.stat}>
+              <Text style={[styles.statNum, { color: textCol }]}>{visibleOrders.length}</Text>
+              <Text style={[styles.statLabel, { color: subCol }]}>Orders</Text>
+            </View>
+            <View style={[styles.statDivider, { backgroundColor: borderCol }]} />
+            <View style={styles.stat}>
+              <Text style={[styles.statNum, { color: textCol }]}>€{Number(user?.walletBalance || 0).toFixed(2)}</Text>
+              <Text style={[styles.statLabel, { color: subCol }]}>Wallet</Text>
+            </View>
+            <View style={[styles.statDivider, { backgroundColor: borderCol }]} />
+            <View style={styles.stat}>
+              <Text style={[styles.statNum, { color: textCol }]}>{favShops.length}</Text>
+              <Text style={[styles.statLabel, { color: subCol }]}>Favorites</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Menu List */}
-        <View style={styles.menuCard}>
-          {menuRows.map((row, idx) => {
-            const Icon = row.icon;
+        <View style={[styles.menuCard, { backgroundColor: bgCard, borderColor: borderCol }]}>
+          {menuItems.map((item, idx) => {
+            const Icon = item.icon;
             return (
               <TouchableOpacity
-                key={row.label}
-                style={[styles.menuRow, idx < menuRows.length - 1 && styles.menuBorder]}
-                onPress={row.onPress}
+                key={item.title}
+                style={[styles.menuRow, idx < menuItems.length - 1 && { borderBottomWidth: 1, borderBottomColor: borderCol }]}
+                onPress={item.onPress}
               >
-                <View style={styles.menuIconBox}>
-                  <Icon size={18} color="#0284c7" />
+                <View style={[styles.menuIconBox, isDark && { backgroundColor: '#1E293B' }]}>
+                  <Icon size={18} color="#38bdf8" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.menuLabel}>{row.label}</Text>
-                  {!!row.sub && (
-                    <Text style={styles.menuSub} numberOfLines={1}>
-                      {row.sub}
+                  <Text style={[styles.menuLabel, { color: textCol }]}>{item.title}</Text>
+                  {!!item.sub && (
+                    <Text style={[styles.menuSub, { color: subCol }]} numberOfLines={1}>
+                      {item.sub}
                     </Text>
                   )}
                 </View>
-                {!!row.badge && (
+                {item.badge !== undefined && item.badge > 0 && (
                   <View style={styles.menuBadge}>
-                    <Text style={styles.menuBadgeText}>{row.badge}</Text>
+                    <Text style={styles.menuBadgeText}>{item.badge}</Text>
                   </View>
                 )}
-                <ChevronRight size={17} color="#94a3b8" />
+                <ChevronRight size={17} color={subCol} />
               </TouchableOpacity>
             );
           })}
 
-          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}>
-            <View style={styles.menuIconBox}>
-              <Globe size={18} color="#0284c7" />
+          {/* Theme / Dark Mode Switcher */}
+          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: borderCol }]}>
+            <View style={[styles.menuIconBox, isDark && { backgroundColor: '#1E293B' }]}>
+              {isDark ? <Moon size={18} color="#38bdf8" /> : <Sun size={18} color="#0284c7" />}
             </View>
-            <Text style={[styles.menuLabel, { flex: 1 }]}>App Language</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuLabel, { color: textCol }]}>Appearance</Text>
+              <Text style={[styles.menuSub, { color: subCol }]}>
+                {themeMode === 'system' ? 'Auto (Device)' : themeMode === 'dark' ? 'Dark Mode' : 'Light Mode'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
               {[
-                { id: 'en', label: 'EN' },
-                { id: 'ml', label: 'ML (മലയാളം)' },
-              ].map((lang) => {
-                const active = language === lang.id;
+                { id: 'light', label: 'Light' },
+                { id: 'dark', label: 'Dark' },
+                { id: 'system', label: 'Auto' },
+              ].map((opt) => {
+                const active = themeMode === opt.id;
                 return (
                   <TouchableOpacity
-                    key={lang.id}
-                    onPress={() => setLanguage(lang.id)}
+                    key={opt.id}
+                    onPress={() => setThemeMode(opt.id)}
                     style={{
-                      paddingHorizontal: 10,
+                      paddingHorizontal: 9,
                       paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor: active ? '#0284c7' : '#f1f5f9',
+                      borderRadius: 8,
+                      backgroundColor: active ? '#0284c7' : isDark ? '#272D3A' : '#F1F5F9',
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#fff' : '#475569' }}>
-                      {lang.label}
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: active ? '#FFFFFF' : subCol,
+                      }}
+                    >
+                      {opt.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -430,22 +492,22 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}>
-            <View style={styles.menuIconBox}>
+          <View style={[styles.menuRow, { borderTopWidth: 1, borderTopColor: borderCol }]}>
+            <View style={[styles.menuIconBox, isDark && { backgroundColor: '#1E293B' }]}>
               <Bell size={18} color="#0284c7" />
             </View>
-            <Text style={[styles.menuLabel, { flex: 1 }]}>Order Notifications</Text>
+            <Text style={[styles.menuLabel, { flex: 1, color: textCol }]}>Order Notifications</Text>
             <Switch
               value={notificationsOn}
               onValueChange={(val) => setUser({ ...user, notificationsEnabled: val })}
-              trackColor={{ false: '#cbd5e1', true: '#7dd3fc' }}
-              thumbColor={notificationsOn ? '#0284c7' : '#f8fafc'}
+              trackColor={{ false: '#CBD5E1', true: '#7DD3FC' }}
+              thumbColor={notificationsOn ? '#0284c7' : '#F8FAFC'}
             />
           </View>
         </View>
 
         <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <LogOut size={17} color="#dc2626" />
+          <LogOut size={17} color="#DC2626" />
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -454,147 +516,156 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0284c7' },
-  topHeader: { backgroundColor: '#0284c7', paddingHorizontal: 16, paddingVertical: 14 },
-  topHeaderTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
-  subHeader: {
+  safeBlue: { flex: 1, backgroundColor: '#0284c7' },
+  topHeader: {
     backgroundColor: '#0284c7',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
   },
-  backBtn: { padding: 4 },
-  subHeaderTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
-  scroll: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 16, paddingBottom: 40 },
-  profileCard: {
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
+  topHeaderTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
+  refreshPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#0284c7',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: '#fff', fontSize: 22, fontWeight: '900' },
-  userName: { fontSize: 17, fontWeight: '900', color: '#0f172a' },
-  userSub: { fontSize: 12, color: '#64748b', marginTop: 2 },
-  editPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#e0f2fe',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
   },
-  editPillText: { color: '#0284c7', fontWeight: '800', fontSize: 12 },
+  refreshText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#0284c7',
+  },
+  backBtn: { padding: 4 },
+  subHeaderTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  scroll: { flex: 1, backgroundColor: '#F8FAFC' },
+  content: { padding: 16, paddingBottom: 40 },
+  profileCard: {
+    backgroundColor: '#FFFFFF',
+    margin: 16,
+    borderRadius: 22,
+    padding: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  avatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#0284c7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  avatarText: { color: '#fff', fontSize: 28, fontWeight: '900' },
+  userName: { color: '#0F172A', fontSize: 20, fontWeight: '800' },
+  userPhone: { color: '#64748B', fontSize: 13, marginTop: 2 },
+  editPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 10,
+    backgroundColor: '#E0F2FE',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  editPillText: { color: '#0284c7', fontSize: 12, fontWeight: '800' },
+  profileStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    width: '100%',
+  },
+  stat: { flex: 1, alignItems: 'center' },
+  statNum: { color: '#0F172A', fontSize: 17, fontWeight: '800' },
+  statLabel: { color: '#64748B', fontSize: 11, marginTop: 2 },
+  statDivider: { width: 1, height: 26, backgroundColor: '#E2E8F0' },
   menuCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
     marginBottom: 16,
   },
   menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
-  menuBorder: { borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+  menuBorder: { borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   menuIconBox: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#f0f9ff',
+    backgroundColor: '#F0F9FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuLabel: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
-  menuSub: { fontSize: 11, color: '#64748b', marginTop: 1 },
-  menuBadge: { backgroundColor: '#e0f2fe', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  menuLabel: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  menuSub: { fontSize: 11, color: '#64748B', marginTop: 1 },
+  menuBadge: { backgroundColor: '#E0F2FE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   menuBadgeText: { color: '#0284c7', fontSize: 11, fontWeight: '800' },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#fef2f2',
+    marginHorizontal: 16,
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderColor: '#FECACA',
     paddingVertical: 14,
     borderRadius: 14,
   },
-  logoutText: { color: '#dc2626', fontWeight: '900', fontSize: 15 },
+  logoutText: { color: '#DC2626', fontWeight: '800', fontSize: 15 },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E8F0',
   },
   label: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 6 },
   input: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#CBD5E1',
     borderRadius: 10,
     padding: 11,
     marginBottom: 12,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#F8FAFC',
+    color: '#0F172A',
   },
+  hintText: { fontSize: 11, color: '#64748B', marginBottom: 12 },
   primaryBtn: { backgroundColor: '#0284c7', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
-  primaryBtnText: { color: '#fff', fontWeight: '900', fontSize: 14 },
-  secTitle: { fontSize: 16, fontWeight: '900', color: '#0f172a', marginBottom: 10 },
-  orderCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderId: { fontWeight: '900', color: '#0f172a', fontSize: 14 },
-  statusPill: { backgroundColor: '#e0f2fe', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  primaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  secTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
+  emptyText: { textAlign: 'center', color: '#64748B', fontSize: 13, marginBottom: 12 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderId: { fontWeight: '800', color: '#0F172A', fontSize: 14 },
+  statusPill: { backgroundColor: '#E0F2FE', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   statusPillText: { color: '#0284c7', fontWeight: '800', fontSize: 11 },
-  orderShop: { color: '#64748b', fontSize: 13, marginTop: 4 },
-  orderBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  orderTotal: { fontWeight: '900', color: '#0f172a', fontSize: 15 },
-  walletHero: { backgroundColor: '#0284c7', borderRadius: 18, padding: 20, marginBottom: 16 },
-  walletHeroLabel: { color: '#bae6fd', fontSize: 12, fontWeight: '700' },
-  walletHeroVal: { color: '#fff', fontSize: 32, fontWeight: '900', marginTop: 4 },
-  walletHeroSub: { color: '#e0f2fe', fontSize: 12, marginTop: 6 },
-  txRow: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 13,
-    marginBottom: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  txTitle: { fontWeight: '800', color: '#0f172a', fontSize: 13 },
-  txDate: { fontSize: 11, color: '#64748b', marginTop: 2 },
-  txAmt: { fontWeight: '900', fontSize: 15, color: '#16a34a' },
+  orderShop: { color: '#64748B', fontSize: 13, marginTop: 4 },
+  orderTotal: { fontWeight: '800', color: '#0F172A', fontSize: 15 },
   refBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    backgroundColor: '#f0f9ff',
+    backgroundColor: '#F0F9FF',
     borderWidth: 1,
-    borderColor: '#bae6fd',
+    borderColor: '#BAE6FD',
     borderRadius: 12,
     padding: 12,
   },
@@ -609,7 +680,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   shopChip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
@@ -617,4 +688,10 @@ const styles = StyleSheet.create({
   },
   shopChipActive: { backgroundColor: '#0284c7' },
   shopChipText: { fontWeight: '700', fontSize: 12, color: '#334155' },
+  syncBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  syncOk: { backgroundColor: '#DCFCE7' },
+  syncOff: { backgroundColor: '#FEE2E2' },
+  syncBadgeText: { fontSize: 11, fontWeight: '800' },
+  metaLine: { fontSize: 13, color: '#334155', marginTop: 4 },
+  errLine: { fontSize: 12, color: '#DC2626', marginTop: 6 },
 });

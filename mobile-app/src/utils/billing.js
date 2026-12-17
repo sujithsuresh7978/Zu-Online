@@ -1,6 +1,20 @@
 import { DEFAULT_COUPONS } from '../data/initialData';
 import { findMatchingZoneForLocation } from './geo';
 
+export function round2(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 0;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+export function sanitizeMoney(val) {
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? round2(val) : 0;
+  const trimmed = String(val ?? '').trim();
+  if (!trimmed || trimmed.startsWith('-')) return 0;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? round2(parsed) : 0;
+}
+
 export function calculateMobileBill(
   cartItems = [],
   shops = [],
@@ -12,12 +26,21 @@ export function calculateMobileBill(
   walletApplied = 0,
   couponContext = {}
 ) {
-  const itemSubtotal = cartItems.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
-  const itemPriceSavings = cartItems.reduce((sum, item) => {
-    const orig = Number(item.originalPrice || item.price);
-    const diff = Math.max(0, orig - Number(item.price));
-    return sum + diff * item.qty;
+  const rawSubtotal = cartItems.reduce((sum, item) => {
+    const p = Math.max(0, Number(item.price || 0));
+    const q = Math.max(0, Number(item.qty || 0));
+    return sum + p * q;
   }, 0);
+  const itemSubtotal = round2(rawSubtotal);
+
+  const itemPriceSavings = round2(
+    cartItems.reduce((sum, item) => {
+      const price = Math.max(0, Number(item.price || 0));
+      const orig = Math.max(price, Number(item.originalPrice || price));
+      const q = Math.max(0, Number(item.qty || 0));
+      return sum + (orig - price) * q;
+    }, 0)
+  );
 
   const primaryShopId = cartItems[0]?.shopId;
   const primaryShop = shops.find((s) => s.id === primaryShopId);
@@ -31,22 +54,24 @@ export function calculateMobileBill(
 
   const isTakeAway = couponContext.orderType === 'takeaway';
   const baseDeliveryFee =
-    isTakeAway || primaryShop?.freeDelivery
+    itemSubtotal <= 0 || isTakeAway || primaryShop?.freeDelivery
       ? 0
-      : Number(matchingZone?.deliveryCharge ?? 2.5);
-  const freeDeliverySaving = !isTakeAway && primaryShop?.freeDelivery ? 2.5 : 0;
+      : round2(Math.max(0, Number(matchingZone?.deliveryCharge ?? 2.5)));
+  const freeDeliverySaving =
+    itemSubtotal > 0 && !isTakeAway && primaryShop?.freeDelivery ? 2.5 : 0;
 
-  const pool = coupons?.length ? coupons : DEFAULT_COUPONS;
-  const coupon = pool.find(
-    (c) => (c.code || '').toUpperCase() === (appliedCouponCode || '').trim().toUpperCase()
-  );
+  const pool = Array.isArray(coupons) && coupons.length > 0 ? coupons : DEFAULT_COUPONS;
+  const cleanCode = String(appliedCouponCode || '').trim().toUpperCase();
+  const coupon = cleanCode
+    ? pool.find((c) => String(c.code || '').trim().toUpperCase() === cleanCode)
+    : null;
 
   let couponDiscount = 0;
   let deliveryFee = baseDeliveryFee;
   let couponError = '';
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  if (appliedCouponCode && !coupon) {
+  if (cleanCode && !coupon) {
     const sampleCodes = pool
       .filter((c) => c.isActive !== false)
       .slice(0, 3)
@@ -55,13 +80,13 @@ export function calculateMobileBill(
     couponError = sampleCodes
       ? `Invalid coupon code. Try ${sampleCodes}.`
       : 'Invalid coupon code.';
-  } else if (coupon) {
-    const minOrder = Number(coupon.minPurchase ?? coupon.minOrder ?? 0);
+  } else if (coupon && itemSubtotal > 0) {
+    const minOrder = Math.max(0, Number(coupon.minPurchase ?? coupon.minOrder ?? 0));
     const discTypeRaw = String(coupon.discountType || coupon.type || 'Amount').toLowerCase();
     const couponTypeRaw = String(coupon.couponType || coupon.type || 'Default').toLowerCase();
-    const discValue = Number(coupon.discount ?? coupon.value ?? 0);
-    const maxDisc = Number(coupon.maxDiscount ?? 0);
-    const limitPerUser = Number(coupon.limitForSameUser ?? 0);
+    const discValue = Math.max(0, Number(coupon.discount ?? coupon.value ?? 0));
+    const maxDisc = Math.max(0, Number(coupon.maxDiscount ?? 0));
+    const limitPerUser = Math.max(0, Number(coupon.limitForSameUser ?? 0));
 
     if (coupon.isActive === false) {
       couponError = `Coupon ${coupon.code} is currently inactive.`;
@@ -90,56 +115,73 @@ export function calculateMobileBill(
     } else if (itemSubtotal < minOrder) {
       couponError = `Minimum purchase €${minOrder.toFixed(2)} required for ${coupon.code}.`;
     } else if (couponTypeRaw === 'free delivery' || couponTypeRaw === 'free_delivery') {
-      couponDiscount = baseDeliveryFee;
+      couponDiscount = round2(baseDeliveryFee);
       deliveryFee = 0;
     } else if (discTypeRaw.includes('percent')) {
-      const rawPct = (itemSubtotal * discValue) / 100;
-      couponDiscount = maxDisc > 0 ? Math.min(rawPct, maxDisc) : Math.min(rawPct, itemSubtotal);
+      const pct = Math.min(100, discValue);
+      const rawPct = (itemSubtotal * pct) / 100;
+      const capped = maxDisc > 0 ? Math.min(rawPct, maxDisc) : rawPct;
+      couponDiscount = round2(Math.min(capped, itemSubtotal));
     } else {
       const capped = maxDisc > 0 ? Math.min(discValue, maxDisc) : discValue;
-      couponDiscount = Math.min(capped, itemSubtotal);
+      couponDiscount = round2(Math.min(capped, itemSubtotal));
     }
   }
 
   const isFreeDeliveryCoupon =
+    !couponError &&
     coupon &&
     (String(coupon.couponType || '').toLowerCase() === 'free delivery' ||
       coupon.type === 'free_delivery');
 
-  const discountedSubtotal = Math.max(
-    0,
-    itemSubtotal - (isFreeDeliveryCoupon ? 0 : couponDiscount)
+  const discountedSubtotal = round2(
+    Math.max(0, itemSubtotal - (isFreeDeliveryCoupon ? 0 : couponDiscount))
   );
   const gstEnabled = primaryShop?.gstEnabled !== false;
-  const gstPercent = gstEnabled ? Number(primaryShop?.gstPercent ?? 5) : 0;
+  const gstPercent = gstEnabled ? Math.max(0, Number(primaryShop?.gstPercent ?? 5)) : 0;
   const gstRate = gstPercent / 100;
-  const gst = +(discountedSubtotal * gstRate).toFixed(2);
+  const gst = round2(discountedSubtotal * gstRate);
   const platformFee = itemSubtotal > 0 ? 0.5 : 0;
-  const tip = Math.max(0, Number(tipAmount || 0));
-  const minOrderAmount = Number(primaryShop?.minOrderAmount ?? 0);
+  const tip = itemSubtotal > 0 ? sanitizeMoney(tipAmount) : 0;
+
+  const minOrderAmount = Math.max(0, Number(primaryShop?.minOrderAmount ?? 0));
   const belowMinOrder =
     itemSubtotal > 0 && minOrderAmount > 0 && itemSubtotal < minOrderAmount;
 
-  const beforeWalletTotal = +(discountedSubtotal + gst + deliveryFee + platformFee + tip).toFixed(2);
-  const walletUsed = Math.min(Math.max(0, Number(walletApplied || 0)), beforeWalletTotal);
-  const grandTotal = +(beforeWalletTotal - walletUsed).toFixed(2);
-  const totalSaved = +(itemPriceSavings + freeDeliverySaving + couponDiscount).toFixed(2);
+  const beforeWalletTotal = round2(
+    discountedSubtotal + gst + deliveryFee + platformFee + tip
+  );
+
+  // Never allow wallet deduction to exceed either total payable OR customer's available wallet balance
+  const hasWalletCap = couponContext.maxWalletBalance !== undefined;
+  const maxWalletBalance = hasWalletCap
+    ? Math.max(0, round2(Number(couponContext.maxWalletBalance || 0)))
+    : beforeWalletTotal;
+
+  const requestedWallet = sanitizeMoney(walletApplied);
+  const walletUsed = round2(
+    Math.min(requestedWallet, beforeWalletTotal, maxWalletBalance)
+  );
+
+  const grandTotal = round2(Math.max(0, beforeWalletTotal - walletUsed));
+  const totalSaved = round2(itemPriceSavings + freeDeliverySaving + couponDiscount);
 
   return {
     primaryShop,
-    itemSubtotal: +itemSubtotal.toFixed(2),
+    itemSubtotal,
+    discountedSubtotal,
     coupon: couponError ? null : coupon,
     couponError,
-    couponDiscount: +couponDiscount.toFixed(2),
+    couponDiscount,
     gst,
     gstPercent,
     gstEnabled,
     minOrderAmount,
     belowMinOrder,
-    deliveryFee: +deliveryFee.toFixed(2),
-    platformFee: +platformFee.toFixed(2),
-    tip: +tip.toFixed(2),
-    walletUsed: +walletUsed.toFixed(2),
+    deliveryFee,
+    platformFee,
+    tip,
+    walletUsed,
     beforeWalletTotal,
     grandTotal,
     totalSaved,

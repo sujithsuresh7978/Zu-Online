@@ -34,13 +34,13 @@ export default function CheckoutPage({
   onCompleteOrder,
 }) {
   const navigate = useNavigate();
-  const [paymentMethod, setPaymentMethod] = useState('COD'); // 'COD' | 'ONLINE'
+  const [paymentMethod, setPaymentMethod] = useState('COD'); // 'COD' | 'GPAY' | 'PHONEPE' | 'CARD' | 'NETBANKING'
   const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [walletInput, setWalletInput] = useState(walletApplied ? String(walletApplied) : '');
   const [walletError, setWalletError] = useState('');
+  const [isPlacing, setIsPlacing] = useState(false);
 
-  // Online Payment Simulation Modal
-  const [showGatewayModal, setShowGatewayModal] = useState(false);
+  // Online Payment Notice / Placeholder for future Razorpay hook
   const [paymentError, setPaymentError] = useState('');
 
   // Order Placed Celebration + Savings Popup
@@ -70,6 +70,8 @@ export default function CheckoutPage({
       ? 'delivery'
       : orderType;
 
+  const userWalletBal = Math.max(0, Number(user?.walletBalance || 0));
+
   const bill = calculateBill(
     cartItemsList,
     shops,
@@ -79,10 +81,13 @@ export default function CheckoutPage({
     tipAmount,
     walletApplied,
     coupons,
-    { userOrdersCount: userOrdersList.length, couponUseCount, orderType: resolvedOrderType }
+    {
+      userOrdersCount: userOrdersList.length,
+      couponUseCount,
+      orderType: resolvedOrderType,
+      maxWalletBalance: userWalletBal,
+    }
   );
-
-  const userWalletBal = Number(user?.walletBalance || 0);
 
   const handleApplyWallet = (e) => {
     e.preventDefault();
@@ -100,25 +105,31 @@ export default function CheckoutPage({
   };
 
   const finalizeOrder = (methodLabel, payStatus) => {
-    const orderRecord = onCompleteOrder({
-      items: cartItemsList,
-      shopName: bill.primaryShop?.name || 'zu Kitchen',
-      bill,
-      paymentMethod: methodLabel,
-      paymentStatus: payStatus,
-    });
-    setShowGatewayModal(false);
-    setPaymentError('');
-    setPlacedOrderInfo({
-      orderId: orderRecord.id,
-      total: bill.grandTotal,
-      savedAmount: bill.totalSaved,
-      paymentMethod: methodLabel,
-    });
+    if (isPlacing) return;
+    setIsPlacing(true);
+    try {
+      const orderRecord = onCompleteOrder({
+        items: cartItemsList,
+        shopName: bill.primaryShop?.name || 'zu Kitchen',
+        bill,
+        paymentMethod: methodLabel,
+        paymentStatus: payStatus,
+      });
+      setPaymentError('');
+      setPlacedOrderInfo({
+        orderId: orderRecord.id,
+        total: bill.grandTotal,
+        savedAmount: bill.totalSaved,
+        paymentMethod: methodLabel,
+      });
+    } finally {
+      setIsPlacing(false);
+    }
   };
 
   const handlePlaceOrderClick = () => {
     setPaymentError('');
+    if (isPlacing) return;
     if (bill.belowMinOrder) {
       setPaymentError(
         `Minimum order amount for ${bill.primaryShop?.name || 'this store'} is €${bill.minOrderAmount.toFixed(2)}.`
@@ -132,7 +143,9 @@ export default function CheckoutPage({
     if (paymentMethod === 'COD') {
       finalizeOrder('Cash On Delivery (COD)', 'Pending on Delivery');
     } else {
-      setShowGatewayModal(true);
+      setPaymentError(
+        'Online payments (GPay, PhonePe, Cards & Netbanking via Razorpay) will be activated soon. Please select Pay on Delivery (Cash/UPI) or apply zu Wallet.'
+      );
     }
   };
 
@@ -324,115 +337,105 @@ export default function CheckoutPage({
           )}
         </section>
 
-        {/* Payment Method Radio Cards (Screenshot 2) */}
+        {/* Payment Method Radio Cards (Razorpay-ready + Active COD) */}
         <section className="panel-card" style={{ marginTop: 16, padding: 16 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 12 }}>
-            Payment Method
-          </h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 800 }}>Payment Method</h2>
+            <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: '#fff7ed', color: '#c2410c' }}>
+              Razorpay UPI / Cards Soon
+            </span>
+          </div>
 
           <div style={{ display: 'grid', gap: 10 }}>
-            <label
-              className={`y-pay-radio-card ${paymentMethod === 'COD' ? 'selected' : ''}`}
-              onClick={() => setPaymentMethod('COD')}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <Banknote size={20} color={paymentMethod === 'COD' ? '#0284c7' : '#475569'} />
-                <span style={{ fontWeight: 600 }}>Cash On Delivery</span>
-              </div>
-              <span className={`y-radio-dot ${paymentMethod === 'COD' ? 'checked' : ''}`} />
-            </label>
+            {[
+              { id: 'GPAY', label: 'GPay (UPI App)', sub: 'Razorpay UPI — Coming Soon', disabledNotice: 'GPay via Razorpay will be enabled soon. Please use Pay on Delivery (Cash/UPI) for now.' },
+              { id: 'PHONEPE', label: 'PhonePe (UPI App)', sub: 'Razorpay UPI — Coming Soon', disabledNotice: 'PhonePe via Razorpay will be enabled soon. Please use Pay on Delivery (Cash/UPI) for now.' },
+              { id: 'CARD', label: 'Add New Card (Credit / Debit)', sub: 'Save & Pay via Cards — Coming Soon', disabledNotice: 'Card payments via Razorpay will be enabled soon. Please use Pay on Delivery (Cash/UPI) for now.' },
+              { id: 'NETBANKING', label: 'Netbanking', sub: 'Select from banks — Coming Soon', disabledNotice: 'Netbanking via Razorpay will be enabled soon. Please use Pay on Delivery (Cash/UPI) for now.' },
+            ].map((opt) => (
+              <label
+                key={opt.id}
+                className={`y-pay-radio-card ${paymentMethod === opt.id ? 'selected' : ''}`}
+                style={paymentMethod === opt.id ? { borderColor: '#fb923c', background: '#fff7ed' } : undefined}
+                onClick={() => {
+                  setPaymentMethod(opt.id);
+                  setPaymentError(opt.disabledNotice);
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <CreditCard size={19} color={paymentMethod === opt.id ? '#ea580c' : '#64748b'} />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{opt.label}</div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>{opt.sub}</div>
+                  </div>
+                </div>
+                <span className={`y-radio-dot ${paymentMethod === opt.id ? 'checked' : ''}`} />
+              </label>
+            ))}
 
             <label
-              className={`y-pay-radio-card ${paymentMethod === 'ONLINE' ? 'selected' : ''}`}
-              onClick={() => setPaymentMethod('ONLINE')}
+              className={`y-pay-radio-card ${paymentMethod === 'COD' ? 'selected' : ''}`}
+              onClick={() => {
+                setPaymentMethod('COD');
+                setPaymentError('');
+              }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <CreditCard size={20} color={paymentMethod === 'ONLINE' ? '#0284c7' : '#475569'} />
-                <span style={{ fontWeight: 600 }}>Digital Payment</span>
+                <Banknote size={20} color={paymentMethod === 'COD' ? '#16a34a' : '#475569'} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Pay on Delivery (Cash/UPI)</div>
+                  <div style={{ fontSize: 11.5, color: '#16a34a', fontWeight: 600 }}>Active now</div>
+                </div>
               </div>
-              <span className={`y-radio-dot ${paymentMethod === 'ONLINE' ? 'checked' : ''}`} />
+              <span className={`y-radio-dot ${paymentMethod === 'COD' ? 'checked' : ''}`} />
             </label>
           </div>
 
           {paymentError && (
-            <div className="error-text" style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <XCircle size={16} />
-              {paymentError}
+            <div
+              className="error-text"
+              style={{
+                marginTop: 12,
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                color: '#92400e',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <XCircle size={16} style={{ flexShrink: 0 }} />
+              <span>{paymentError}</span>
             </div>
           )}
         </section>
       </main>
 
-      {/* Bottom Sticky Full-Width Green Place Order CTA (Screenshot 2) */}
+      {/* Bottom Sticky Full-Width Green Place Order CTA */}
       <div className="y-sticky-paybar" style={{ justifyContent: 'center' }}>
         <button
           type="button"
           className="y-green-cta"
-          disabled={bill.belowMinOrder}
+          disabled={bill.belowMinOrder || isPlacing}
           style={{
             width: '100%',
             maxWidth: 640,
             justifyContent: 'center',
             padding: '14px 20px',
             fontSize: 16,
-            ...(bill.belowMinOrder ? { opacity: 0.5, cursor: 'not-allowed' } : {}),
+            ...(bill.belowMinOrder || isPlacing ? { opacity: 0.5, cursor: 'not-allowed' } : {}),
           }}
           onClick={handlePlaceOrderClick}
         >
           {bill.belowMinOrder
             ? `Min €${bill.minOrderAmount.toFixed(2)} Required`
-            : `Place Order • €${bill.grandTotal.toFixed(2)}`}
+            : isPlacing
+            ? 'Placing Order...'
+            : `Pay Now • €${bill.grandTotal.toFixed(2)}`}
         </button>
       </div>
-
-      {/* Simulated Digital Payment Gateway Modal */}
-      {showGatewayModal && (
-        <div className="modal-backdrop">
-          <div className="auth-card" style={{ maxWidth: 420 }}>
-            <div className="auth-header" style={{ marginBottom: 16 }}>
-              <div className="auth-logo-big">
-                <CreditCard size={24} />
-              </div>
-              <h2 className="auth-title">Digital Payment Gateway</h2>
-              <p className="auth-subtitle">
-                Pay <b>€{bill.grandTotal.toFixed(2)}</b> safely (Free Test Mode)
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gap: 10 }}>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => finalizeOrder('Digital Payment (Card/UPI)', 'Paid')}
-              >
-                <CheckCircle2 size={17} />
-                Simulate Payment Success
-              </button>
-
-              <button
-                type="button"
-                className="danger-btn"
-                style={{ padding: '11px', fontSize: 14 }}
-                onClick={() => {
-                  setShowGatewayModal(false);
-                  setPaymentError('Digital payment failed! Order was NOT placed. Please try again or choose Cash On Delivery.');
-                }}
-              >
-                <XCircle size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />
-                Simulate Payment Failed
-              </button>
-
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setShowGatewayModal(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

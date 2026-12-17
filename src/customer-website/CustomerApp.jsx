@@ -295,6 +295,7 @@ export default function CustomerApp({
               onLogout={onLogout}
               orders={orders}
               shops={shops}
+              onCancelOrder={onCustomerDeleteOrder}
               supportTickets={supportTickets}
               onAddSupportTicket={onAddSupportTicket}
               reviews={reviews}

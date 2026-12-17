@@ -5,8 +5,8 @@
     "version": "2.15.0",
     "orientation": "portrait",
     "scheme": "zuonline",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": false,
     "android": {
       "package": "com.zuonline.app",
       "versionCode": 3,

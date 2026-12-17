@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -9,39 +8,45 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Image,
+  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Bike,
   Check,
   Eye,
   EyeOff,
-  FileText,
   Lock,
   Mail,
-  Phone,
-  ShieldCheck,
-  Sparkles,
   User,
-  X,
+  Chrome,
+  Apple,
 } from 'lucide-react-native';
+import { useApp } from '../context/AppContext';
 import { mobileApi } from '../services/api';
+import { resolveImageSource } from '../utils/images';
 
 export default function OtpAuth({ onLoginSuccess, terms = [] }) {
+  const { banners = [] } = useApp();
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
-  const [contact, setContact] = useState('+356 9956 2130');
+  const [contact, setContact] = useState('shivam890@gmail.com');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [agreedTerms, setAgreedTerms] = useState(true);
-  const [showTermsModal, setShowTermsModal] = useState(false);
-  const [showForgotHelp, setShowForgotHelp] = useState(false);
 
   const [step, setStep] = useState('input'); // 'input' | 'verify'
   const [enteredOtp, setEnteredOtp] = useState('1234');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Take the first active banner or use a default one
+  const activeBanner = banners.find(b => b.isActive !== false) || {
+    image: '/images/cat-food-cutout.jpg',
+    title: 'zu online.',
+    subtitle: 'Hot meals, right at your door.'
+  };
 
   const completeSession = async (resolvedUser, overrideName) => {
     const trimmed = contact.trim();
@@ -59,15 +64,7 @@ export default function OtpAuth({ onLoginSuccess, terms = [] }) {
       email: isEmail ? trimmed : resolvedUser?.email || '',
       keepSignedIn,
       walletBalance: resolvedUser?.walletBalance ?? 25.0,
-      walletHistory: resolvedUser?.walletHistory || [
-        {
-          id: 'w-init',
-          title: 'Welcome Bonus Credit',
-          amount: 25.0,
-          type: 'credit',
-          date: new Date().toISOString(),
-        },
-      ],
+      walletHistory: resolvedUser?.walletHistory || [],
       loggedInAt: new Date().toISOString(),
     };
     await onLoginSuccess(finalUser);
@@ -81,29 +78,21 @@ export default function OtpAuth({ onLoginSuccess, terms = [] }) {
       return;
     }
     if (authMode === 'signup' && !fullName.trim()) {
-      setError('Please enter your full name to create an account.');
-      return;
-    }
-    if (!agreedTerms) {
-      setError('Please accept the Terms & Conditions to continue.');
+      setError('Please enter your full name.');
       return;
     }
 
-    // If user typed a password, attempt direct MongoDB password auth / signup first
     if (password.trim()) {
       setLoading(true);
       try {
-        const res =
-          authMode === 'signup'
-            ? await mobileApi.auth.signup(trimmed, password, fullName.trim())
-            : await mobileApi.auth.loginPassword(trimmed, password);
+        const res = authMode === 'signup' 
+          ? await mobileApi.auth.signup(trimmed, password, fullName.trim())
+          : await mobileApi.auth.loginPassword(trimmed, password);
         await completeSession(res.user);
-        setLoading(false);
         return;
       } catch (err) {
         if (authMode === 'login') {
-          // If backend offline or password not found, offer OTP fallback notice
-          setError(err.message || 'Password login failed — or clear password to use Demo OTP (1234).');
+          setError(err.message || 'Check your password or use Demo OTP (1234).');
           setLoading(false);
           return;
         }
@@ -111,477 +100,257 @@ export default function OtpAuth({ onLoginSuccess, terms = [] }) {
         setLoading(false);
       }
     }
-
-    setLoading(true);
-    try {
-      await mobileApi.auth.sendOtp(trimmed);
-    } catch {
-      // Allow demo OTP offline
-    } finally {
-      setLoading(false);
-    }
     setStep('verify');
   };
 
-  const handleVerifyOtp = async () => {
-    setError('');
-    if (enteredOtp.trim() !== '1234') {
-      setError('Invalid OTP. Please enter demo OTP: 1234');
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await mobileApi.auth.verifyOtp(
-        contact.trim(),
-        enteredOtp.trim(),
-        fullName.trim() || 'Zu Customer'
-      );
-      await completeSession(res.user);
-    } catch {
-      await completeSession(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSocialQuick = async (provider) => {
-    setError('');
-    const emailGuess = `${provider.toLowerCase()}@zuonline.com`;
-    setContact(emailGuess);
-    await completeSession(
-      {
-        id: `cust-${provider.toLowerCase()}-${Date.now()}`,
-        name: `${provider} Customer`,
-        contact: emailGuess,
-        email: emailGuess,
-      },
-      `${provider} Customer`
-    );
+    await completeSession({ id: `soc-${Date.now()}`, name: `${provider} User` });
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {/* Rounded Sky-Blue Hero Showcase Card matching Website OtpAuth v2.8.0 */}
-          <View style={styles.heroCardWrap}>
-            <View style={styles.heroCard}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.heroBrand}>
-                  zu <Text style={{ color: '#bae6fd' }}>online.</Text>
-                </Text>
-                <Text style={styles.heroHeadline}>
-                  Hot meals, fresh groceries &amp; everything right at your door.
-                </Text>
-                <View style={styles.etaPill}>
-                  <Text style={styles.etaPillText}>Avg. 18 min • live kitchens</Text>
-                </View>
-              </View>
-              <View style={styles.riderCircle}>
-                <Bike size={34} color="#0284c7" />
-              </View>
-            </View>
-          </View>
-
-          {/* Main Centered Auth Card matching Website Mobile Card */}
-          <View style={styles.card}>
-            <Text style={styles.welcomeTitle}>
-              {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
-            </Text>
-            <Text style={styles.welcomeSub}>
-              {authMode === 'login'
-                ? 'Sign in for hot meals & instant fresh delivery.'
-                : 'Register now to unlock €25 welcome bonus & live tracking.'}
-            </Text>
-
-            {!!error && (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
-
-            {step === 'input' ? (
-              <>
-                {authMode === 'signup' && (
-                  <View style={styles.pillInputWrap}>
-                    <User size={16} color="#0284c7" />
-                    <TextInput
-                      style={styles.pillInput}
-                      placeholder="Full Name"
-                      placeholderTextColor="#94a3b8"
-                      value={fullName}
-                      onChangeText={setFullName}
-                    />
-                  </View>
-                )}
-
-                <View style={styles.pillInputWrap}>
-                  {contact.includes('@') ? (
-                    <Mail size={16} color="#0284c7" />
-                  ) : (
-                    <Phone size={16} color="#0284c7" />
-                  )}
-                  <TextInput
-                    style={styles.pillInput}
-                    placeholder="+356 9956 2130 or email@example.com"
-                    placeholderTextColor="#94a3b8"
-                    value={contact}
-                    onChangeText={setContact}
-                    autoCapitalize="none"
-                  />
-                </View>
-
-                <View style={styles.pillInputWrap}>
-                  <Lock size={16} color="#94a3b8" />
-                  <TextInput
-                    style={styles.pillInput}
-                    placeholder="Password (leave blank for Demo OTP)"
-                    placeholderTextColor="#94a3b8"
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry={!showPassword}
-                  />
-                  <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
-                    {showPassword ? (
-                      <EyeOff size={16} color="#64748b" />
-                    ) : (
-                      <Eye size={16} color="#64748b" />
-                    )}
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.keepRow}>
-                  <TouchableOpacity
-                    style={styles.checkRow}
-                    onPress={() => setKeepSignedIn((p) => !p)}
-                  >
-                    <View style={[styles.checkbox, keepSignedIn && styles.checkboxChecked]}>
-                      {keepSignedIn && <Check size={12} color="#fff" />}
-                    </View>
-                    <Text style={styles.checkText}>Keep me signed in</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity onPress={() => setShowForgotHelp((v) => !v)}>
-                    <Text style={styles.linkText}>Forgot Password?</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {showForgotHelp && (
-                  <View style={styles.demoNote}>
-                    <Text style={styles.demoNoteText}>
-                      Leave password empty and tap Log In to receive Demo OTP (1234).
-                    </Text>
-                  </View>
-                )}
-
-                <View style={styles.termsRow}>
-                  <TouchableOpacity
-                    style={[styles.checkbox, agreedTerms && styles.checkboxChecked]}
-                    onPress={() => setAgreedTerms((p) => !p)}
-                  >
-                    {agreedTerms && <Check size={12} color="#fff" />}
-                  </TouchableOpacity>
-                  <Text style={styles.checkText}>I agree to </Text>
-                  <TouchableOpacity onPress={() => setShowTermsModal(true)}>
-                    <Text style={styles.linkText}>Terms &amp; Conditions</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.primaryPillBtn}
-                  onPress={handlePrimarySubmit}
-                  disabled={loading}
-                >
-                  <Sparkles size={16} color="#fff" />
-                  <Text style={styles.primaryBtnText}>
-                    {loading
-                      ? 'Please wait...'
-                      : authMode === 'signup'
-                      ? 'Sign Up'
-                      : 'Log In'}
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={styles.orDivider}>
-                  <View style={styles.orLine} />
-                  <Text style={styles.orText}>Or continue with</Text>
-                  <View style={styles.orLine} />
-                </View>
-
-                <View style={styles.socialRow}>
-                  <TouchableOpacity
-                    style={styles.socialBtn}
-                    onPress={() => handleSocialQuick('Google')}
-                  >
-                    <Text style={styles.socialText}>G  Google</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.socialBtn}
-                    onPress={() => handleSocialQuick('Apple')}
-                  >
-                    <Text style={styles.socialText}>  Apple</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.switchFooter}>
-                  <Text style={styles.switchHint}>
-                    {authMode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setAuthMode(authMode === 'login' ? 'signup' : 'login');
-                      setError('');
-                    }}
-                  >
-                    <Text style={styles.linkText}>
-                      {authMode === 'login' ? 'Sign Up' : 'Log In'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <>
-                <View style={styles.otpInfo}>
-                  <ShieldCheck size={20} color="#0284c7" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.otpInfoTitle}>Enter 4-digit OTP</Text>
-                    <Text style={styles.otpInfoSub}>Sent to {contact} (Demo OTP: 1234)</Text>
-                  </View>
-                </View>
-
-                <TextInput
-                  style={styles.otpInput}
-                  placeholder="1234"
-                  value={enteredOtp}
-                  onChangeText={setEnteredOtp}
-                  keyboardType="number-pad"
-                  maxLength={4}
+    <View style={styles.mainContainer}>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            
+            {/* Top Banner - Responsive to Admin Banners */}
+            <View style={styles.heroWrapper}>
+              <View style={styles.bannerCard}>
+                <Image 
+                  source={resolveImageSource(activeBanner.image)} 
+                  style={styles.bannerImg}
+                  resizeMode="cover"
                 />
+                <View style={styles.bannerOverlay}>
+                  <Text style={styles.bannerTitle}>{activeBanner.title || 'zu online.'}</Text>
+                  <Text style={styles.bannerSub}>{activeBanner.subtitle || 'Hot meals, right at your door.'}</Text>
+                  <View style={styles.bannerBadge}>
+                    <Text style={styles.bannerBadgeText}>Avg. 18 min • live kitchens</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
 
-                <TouchableOpacity
-                  style={styles.primaryPillBtn}
-                  onPress={handleVerifyOtp}
-                  disabled={loading}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {loading ? 'Verifying...' : 'Verify & Enter zu online'}
+            <View style={styles.content}>
+              <Text style={styles.welcomeTitle}>
+                {authMode === 'login' ? 'Welcome Back' : 'Create Account'}
+              </Text>
+              <Text style={styles.welcomeSub}>
+                {authMode === 'login' ? 'Sign in for hot meals at your door.' : 'Join us for the best food experience.'}
+              </Text>
+
+              {!!error && (
+                <View style={styles.errorBox}>
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              )}
+
+              {authMode === 'signup' && (
+                <View style={styles.inputGroup}>
+                  <User size={20} color="#0284c7" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Full Name"
+                    placeholderTextColor="#94a3b8"
+                    value={fullName}
+                    onChangeText={setFullName}
+                  />
+                </View>
+              )}
+
+              <View style={styles.inputGroup}>
+                <Mail size={20} color="#0284c7" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="shivam890@gmail.com"
+                  placeholderTextColor="#94a3b8"
+                  value={contact}
+                  onChangeText={setContact}
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Lock size={20} color="#0284c7" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password"
+                  placeholderTextColor="#94a3b8"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  {showPassword ? <EyeOff size={20} color="#94a3b8" /> : <Eye size={20} color="#94a3b8" />}
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.optionsRow}>
+                <TouchableOpacity style={styles.checkRow} onPress={() => setKeepSignedIn(!keepSignedIn)}>
+                  <View style={[styles.checkbox, keepSignedIn && styles.checkboxActive]}>
+                    {keepSignedIn && <Check size={12} color="#fff" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.optionText}>Keep me signed in</Text>
+                </TouchableOpacity>
+                <TouchableOpacity>
+                  <Text style={styles.forgotText}>Forgot Password?</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity style={styles.mainBtn} onPress={handlePrimarySubmit} activeOpacity={0.9}>
+                <Text style={styles.mainBtnText}>
+                  {loading ? 'Wait...' : authMode === 'login' ? 'Log In' : 'Sign Up'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <Text style={styles.dividerText}>Or continue with</Text>
+                <View style={styles.line} />
+              </View>
+
+              <View style={styles.socialRow}>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialQuick('Google')}>
+                  <Chrome size={20} color="#0f172a" />
+                  <Text style={styles.socialBtnText}>Google</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.socialBtn} onPress={() => handleSocialQuick('Apple')}>
+                  <Apple size={20} color="#0f172a" />
+                  <Text style={styles.socialBtnText}>Apple</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.footer}>
+                <Text style={styles.footerText}>
+                  {authMode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+                </Text>
+                <TouchableOpacity onPress={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')}>
+                  <Text style={styles.footerLink}>
+                    {authMode === 'login' ? 'Sign Up' : 'Log In'}
                   </Text>
                 </TouchableOpacity>
-
-                <TouchableOpacity style={styles.backLink} onPress={() => setStep('input')}>
-                  <Text style={styles.linkText}>← Change phone / email</Text>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      <Modal visible={showTermsModal} transparent animationType="slide" onRequestClose={() => setShowTermsModal(false)}>
-        <View style={styles.modalBg}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <FileText size={18} color="#0284c7" />
-                <Text style={styles.modalTitle}>Terms &amp; Conditions</Text>
               </View>
-              <TouchableOpacity onPress={() => setShowTermsModal(false)}>
-                <X size={20} color="#64748b" />
-              </TouchableOpacity>
             </View>
-            <ScrollView style={{ maxHeight: 280 }}>
-              {terms.length > 0 ? (
-                terms.map((t) => (
-                  <View key={t.id} style={{ marginBottom: 12 }}>
-                    <Text style={{ fontWeight: '800', color: '#0f172a', marginBottom: 3 }}>
-                      {t.title}
-                    </Text>
-                    <Text style={styles.termsText}>{t.content}</Text>
-                  </View>
-                ))
-              ) : (
-                <Text style={styles.termsText}>
-                  1. Orders are fulfilled by local partner restaurants and riders in Malta.{'\n\n'}
-                  2. Delivery fees and estimated times depend on your selected delivery zone.{'\n\n'}
-                  3. Wallet credits &amp; promotional coupons apply only to eligible orders.{'\n\n'}
-                  4. By continuing, you agree to receive live order status updates.
-                </Text>
-              )}
-            </ScrollView>
-            <TouchableOpacity
-              style={[styles.primaryPillBtn, { marginTop: 14 }]}
-              onPress={() => {
-                setAgreedTerms(true);
-                setShowTermsModal(false);
-              }}
-            >
-              <Text style={styles.primaryBtnText}>Accept &amp; Continue</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f8fafc' },
-  scroll: { flexGrow: 1, paddingBottom: 32, paddingHorizontal: 16, paddingTop: 12 },
-  heroCardWrap: { marginBottom: 18 },
-  heroCard: {
+  mainContainer: { flex: 1, backgroundColor: '#fcfcfc' },
+  safe: { flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: 40 },
+  heroWrapper: { paddingHorizontal: 20, paddingTop: 10, marginBottom: 30 },
+  bannerCard: {
+    height: 220,
+    borderRadius: 32,
+    overflow: 'hidden',
     backgroundColor: '#0284c7',
-    borderRadius: 24,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    elevation: 12,
     shadowColor: '#0284c7',
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 6,
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
   },
-  heroBrand: { color: '#fff', fontSize: 26, fontWeight: '900', marginBottom: 6 },
-  heroHeadline: { color: '#e0f2fe', fontSize: 13.5, lineHeight: 19, fontWeight: '600', marginBottom: 12 },
-  etaPill: {
+  bannerImg: { width: '100%', height: '100%', opacity: 0.8 },
+  bannerOverlay: {
+    position: 'absolute',
+    inset: 0,
+    padding: 24,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(2, 132, 199, 0.4)',
+  },
+  bannerTitle: { fontSize: 36, fontWeight: '900', color: '#fff', letterSpacing: -1 },
+  bannerSub: { fontSize: 16, color: '#f0f9ff', fontWeight: '700', marginTop: 4, maxWidth: '70%', lineHeight: 22 },
+  bannerBadge: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
     alignSelf: 'flex-start',
-    backgroundColor: '#fff',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    marginTop: 18,
   },
-  etaPillText: { color: '#0369a1', fontWeight: '800', fontSize: 11.5 },
-  riderCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#e0f2fe',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  welcomeTitle: { fontSize: 24, fontWeight: '900', color: '#0f172a', textAlign: 'center' },
-  welcomeSub: {
-    fontSize: 13,
-    color: '#64748b',
-    textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 18,
-  },
-  errorBox: {
-    backgroundColor: '#fef2f2',
-    borderColor: '#fecaca',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  errorText: { color: '#dc2626', fontSize: 12, fontWeight: '700' },
-  pillInputWrap: {
+  bannerBadgeText: { color: '#0369a1', fontSize: 12, fontWeight: '800' },
+
+  content: { paddingHorizontal: 25 },
+  welcomeTitle: { fontSize: 32, fontWeight: '900', color: '#0f172a', textAlign: 'center' },
+  welcomeSub: { fontSize: 15, color: '#64748b', textAlign: 'center', marginTop: 8, marginBottom: 35, fontWeight: '600' },
+
+  inputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    backgroundColor: '#fff',
+    borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: '#bae6fd',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    backgroundColor: '#f8fafc',
-    marginBottom: 12,
+    borderColor: '#f1f5f9',
+    paddingHorizontal: 20,
+    marginBottom: 16,
+    height: 64,
+    shadowColor: '#000',
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    elevation: 2,
   },
-  pillInput: { flex: 1, paddingVertical: 12, fontSize: 14, color: '#0f172a', fontWeight: '600' },
-  keepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-    marginTop: 2,
-  },
-  termsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inputIcon: { marginRight: 14 },
+  input: { flex: 1, fontSize: 16, color: '#0f172a', fontWeight: '600' },
+
+  optionsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30, paddingHorizontal: 4 },
+  checkRow: { flexDirection: 'row', alignItems: 'center' },
   checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: '#94a3b8',
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#e2e8f0',
+    marginRight: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
+    backgroundColor: '#fff',
   },
-  checkboxChecked: { backgroundColor: '#10b981', borderColor: '#10b981' },
-  checkText: { fontSize: 13, color: '#475569' },
-  linkText: { fontSize: 13, fontWeight: '800', color: '#0284c7' },
-  demoNote: {
-    backgroundColor: '#f0f9ff',
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-  },
-  demoNoteText: { color: '#0369a1', fontSize: 12, fontWeight: '600' },
-  primaryPillBtn: {
+  checkboxActive: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
+  optionText: { fontSize: 14, color: '#64748b', fontWeight: '700' },
+  forgotText: { fontSize: 14, color: '#0284c7', fontWeight: '800' },
+
+  mainBtn: {
     backgroundColor: '#0284c7',
-    borderRadius: 999,
-    paddingVertical: 14,
-    flexDirection: 'row',
+    height: 64,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    shadowColor: '#0284c7',
+    shadowOpacity: 0.35,
+    shadowRadius: 15,
+    elevation: 8,
   },
-  primaryBtnText: { color: '#fff', fontWeight: '900', fontSize: 15 },
-  orDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 16 },
-  orLine: { flex: 1, height: 1, backgroundColor: '#e2e8f0' },
-  orText: { fontSize: 12, color: '#94a3b8', fontWeight: '600' },
-  socialRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  mainBtnText: { color: '#fff', fontSize: 18, fontWeight: '900' },
+
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 35 },
+  line: { flex: 1, height: 1.5, backgroundColor: '#f1f5f9' },
+  dividerText: { marginHorizontal: 15, fontSize: 14, color: '#94a3b8', fontWeight: '700' },
+
+  socialRow: { flexDirection: 'row', gap: 16 },
   socialBtn: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 999,
-    paddingVertical: 11,
-    alignItems: 'center',
-    backgroundColor: '#fff',
-  },
-  socialText: { fontWeight: '800', fontSize: 13.5, color: '#0f172a' },
-  switchFooter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  switchHint: { fontSize: 13, color: '#64748b' },
-  otpInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#f0f9ff',
-    padding: 12,
-    borderRadius: 14,
-    marginBottom: 14,
-  },
-  otpInfoTitle: { fontWeight: '800', color: '#0f172a', fontSize: 14 },
-  otpInfoSub: { fontSize: 12, color: '#0369a1', marginTop: 2 },
-  otpInput: {
+    justifyContent: 'center',
+    height: 60,
+    borderRadius: 22,
+    backgroundColor: '#fff',
     borderWidth: 1.5,
-    borderColor: '#0284c7',
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-    letterSpacing: 8,
-    marginBottom: 14,
-    color: '#0f172a',
+    borderColor: '#f1f5f9',
+    gap: 10,
   },
-  backLink: { alignItems: 'center', marginTop: 14 },
-  modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
-  modalCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  modalTitle: { fontSize: 17, fontWeight: '800', color: '#0f172a' },
-  termsText: { fontSize: 13, color: '#475569', lineHeight: 20 },
+  socialBtnText: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 35 },
+  footerText: { fontSize: 15, color: '#64748b', fontWeight: '600' },
+  footerLink: { fontSize: 15, color: '#0284c7', fontWeight: '800' },
+
+  errorBox: { backgroundColor: '#fef2f2', padding: 16, borderRadius: 18, marginBottom: 20, borderWidth: 1.5, borderColor: '#fee2e2' },
+  errorText: { color: '#dc2626', fontSize: 14, fontWeight: '700', textAlign: 'center' },
 });
+
+

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, ChevronDown, ChevronUp, Trash2, X, AlertTriangle } from 'lucide-react';
+import { Bell, ChevronDown, ChevronUp, XCircle, X, AlertTriangle } from 'lucide-react';
 
 const TRACK_STEPS = [
   { id: 'preparing', label: 'Preparing', pct: 8 },
@@ -214,16 +214,19 @@ export default function BottomOrderTracker({
               >
                 Details
               </Link>
-              {onDeleteOrder && (
+              {onDeleteOrder &&
+                trackedOrder.status !== 'Delivered' &&
+                trackedOrder.status !== 'Cancelled' &&
+                trackedOrder.status !== 'Rejected' && (
                 <button
                   type="button"
                   className="bot-tracker-icon-btn"
                   style={{ borderColor: '#fecaca', background: '#fef2f2', color: '#dc2626' }}
                   onClick={() => setConfirmDelete(true)}
-                  title="Delete / Cancel Order"
-                  aria-label="Delete booked order"
+                  title="Cancel Order"
+                  aria-label="Cancel booked order"
                 >
-                  <Trash2 size={14} />
+                  <XCircle size={14} />
                 </button>
               )}
               <button
@@ -291,10 +294,11 @@ export default function BottomOrderTracker({
           <div className="auth-card" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <AlertTriangle size={22} color="#dc2626" />
-              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Delete Booked Order?</h3>
+              <h3 style={{ fontSize: 18, fontWeight: 800 }}>Cancel Order?</h3>
             </div>
             <p className="section-subtitle" style={{ marginBottom: 16 }}>
-              Are you sure you want to delete order <b>{trackedOrder.id}</b> ({trackedOrder.shopName}) from your live popup?
+              Are you sure you want to cancel order <b>{trackedOrder.id}</b> ({trackedOrder.shopName})?
+              Any wallet amount used will be refunded automatically.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <button type="button" className="btn-secondary" onClick={() => setConfirmDelete(false)}>
@@ -309,7 +313,7 @@ export default function BottomOrderTracker({
                   setConfirmDelete(false);
                 }}
               >
-                Yes, Delete
+                Yes, Cancel
               </button>
             </div>
           </div>

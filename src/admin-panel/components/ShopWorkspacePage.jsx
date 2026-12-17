@@ -86,6 +86,8 @@ export default function ShopWorkspacePage({
   const [prodOfferType, setProdOfferType] = useState('none');
   const [prodOfferValue, setProdOfferValue] = useState('');
   const [prodSignature, setProdSignature] = useState(false);
+  const [prodRecommended, setProdRecommended] = useState(false);
+  const [prodSpecialOffer, setProdSpecialOffer] = useState(false);
   const [prodEmoji, setProdEmoji] = useState('🍽️');
   const [prodTwoEuro, setProdTwoEuro] = useState(false);
   const [prodAvailable, setProdAvailable] = useState(true);
@@ -344,6 +346,8 @@ export default function ShopWorkspacePage({
     setProdOfferType('none');
     setProdOfferValue('');
     setProdSignature(false);
+    setProdRecommended(false);
+    setProdSpecialOffer(false);
     setProdEmoji('🍽️');
     setProdTwoEuro(false);
     setProdAvailable(true);
@@ -369,6 +373,8 @@ export default function ShopWorkspacePage({
     setProdOfferType(prod.offerType || 'none');
     setProdOfferValue(prod.offerValue ? String(prod.offerValue) : '');
     setProdSignature(Boolean(prod.isSignature));
+    setProdRecommended(Boolean(prod.isRecommended));
+    setProdSpecialOffer(Boolean(prod.isSpecialOffer || prod.isTopOffer));
     setProdEmoji(prod.emoji || '🍽️');
     setProdTwoEuro(Boolean(prod.isTwoEuro));
     setProdAvailable(prod.isAvailable !== false);
@@ -377,7 +383,7 @@ export default function ShopWorkspacePage({
     setProdAvailStart(prod.availableStart || '09:00');
     setProdAvailEnd(prod.availableEnd || '23:00');
     setProdImage(prod.image || '');
-    const q = prod.variants?.find((v) => v.label.toLowerCase() === 'quarter');
+    const q = prod.variants?.find((v) => v.label.toLowerCase() === 'quarter' || v.label.toLowerCase() === 'qtr');
     const h = prod.variants?.find((v) => v.label.toLowerCase() === 'half');
     const f = prod.variants?.find((v) => v.label.toLowerCase() === 'full');
     setProdQuarter(q ? String(q.price) : '');
@@ -435,6 +441,9 @@ export default function ShopWorkspacePage({
       offerType: prodOfferType !== 'none' && ov > 0 ? prodOfferType : 'none',
       offerValue: prodOfferType !== 'none' && ov > 0 ? ov : 0,
       isSignature: prodSignature,
+      isRecommended: prodRecommended,
+      isSpecialOffer: prodSpecialOffer,
+      isTopOffer: prodSpecialOffer || (prodOfferType !== 'none' && ov > 0),
       emoji: prodEmoji || '🍽️',
       isTwoEuro: prodTwoEuro || finalPrice === 2,
       isAvailable: prodAvailable,
@@ -969,6 +978,22 @@ export default function ShopWorkspacePage({
                   />
                   ★ Signature Product (Top of Menu)
                 </label>
+                <label className="perm-check" style={{ fontWeight: 700, color: prodRecommended ? '#0284c7' : undefined }}>
+                  <input
+                    type="checkbox"
+                    checked={prodRecommended}
+                    onChange={(e) => setProdRecommended(e.target.checked)}
+                  />
+                  Recommended for you
+                </label>
+                <label className="perm-check" style={{ fontWeight: 700, color: prodSpecialOffer ? '#ea580c' : undefined }}>
+                  <input
+                    type="checkbox"
+                    checked={prodSpecialOffer}
+                    onChange={(e) => setProdSpecialOffer(e.target.checked)}
+                  />
+                  Special Offer
+                </label>
                 <label className="perm-check">
                   <input
                     type="checkbox"
@@ -1133,6 +1158,51 @@ export default function ShopWorkspacePage({
                     </div>
 
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {onUpdateFoodItem && (
+                        <>
+                          <button
+                            type="button"
+                            className="nav-btn"
+                            style={{
+                              padding: '4px 9px',
+                              fontSize: 11,
+                              background: item.isRecommended ? '#0284c7' : '#f1f5f9',
+                              color: item.isRecommended ? '#fff' : '#475569',
+                              borderColor: item.isRecommended ? '#0284c7' : '#cbd5e1',
+                            }}
+                            onClick={() =>
+                              onUpdateFoodItem(item.id, { isRecommended: !item.isRecommended })
+                            }
+                            title="Toggle Recommended for you"
+                          >
+                            {item.isRecommended ? '✓ Rec' : '+ Rec'}
+                          </button>
+                          <button
+                            type="button"
+                            className="nav-btn"
+                            style={{
+                              padding: '4px 9px',
+                              fontSize: 11,
+                              background:
+                                item.isSpecialOffer || item.isTopOffer ? '#ea580c' : '#f1f5f9',
+                              color:
+                                item.isSpecialOffer || item.isTopOffer ? '#fff' : '#475569',
+                              borderColor:
+                                item.isSpecialOffer || item.isTopOffer ? '#ea580c' : '#cbd5e1',
+                            }}
+                            onClick={() => {
+                              const next = !(item.isSpecialOffer || item.isTopOffer);
+                              onUpdateFoodItem(item.id, {
+                                isSpecialOffer: next,
+                                isTopOffer: next,
+                              });
+                            }}
+                            title="Toggle Special Offer"
+                          >
+                            {item.isSpecialOffer || item.isTopOffer ? '✓ Offer' : '+ Offer'}
+                          </button>
+                        </>
+                      )}
                       {onToggleFoodAvailable && (
                         <button
                           type="button"

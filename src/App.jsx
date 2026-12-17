@@ -163,16 +163,62 @@ function AppCoordinator() {
     saveLanguage(langCode);
   };
 
+  // Customers can ONLY cancel active (non-Delivered) orders — never delete or revert status
   const handleCustomerDeleteOrder = (orderId) => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return;
-    // Delivered orders stay in Admin Settlements/Accounts while being deleted from customer view
-    const updated =
-      target.status === 'Delivered'
-        ? orders.map((o) => (o.id === orderId ? { ...o, customerHidden: true } : o))
-        : orders.filter((o) => o.id !== orderId);
+    if (
+      target.status === 'Delivered' ||
+      target.status === 'Cancelled' ||
+      target.status === 'Rejected'
+    ) {
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const cancelMsg = {
+      id: `STAT-${Date.now()}`,
+      text: `❌ Order ${orderId} was cancelled by customer.`,
+      sentAt: nowIso,
+    };
+    const refundAmt = Number(target.walletUsed || 0);
+    const shouldRefundLocal = refundAmt > 0 && !target.walletRefunded;
+
+    const updated = orders.map((o) =>
+      o.id === orderId
+        ? {
+            ...o,
+            status: 'Cancelled',
+            cancelledBy: 'customer',
+            cancelledAt: nowIso,
+            statusUpdatedAt: nowIso,
+            walletRefunded: shouldRefundLocal ? true : Boolean(o.walletRefunded),
+            adminMessages: [cancelMsg, ...(o.adminMessages || [])],
+          }
+        : o
+    );
     setOrders(updated);
     saveOrders(updated);
+
+    if (shouldRefundLocal && user) {
+      const nextBal = Math.round((Number(user.walletBalance || 0) + refundAmt + Number.EPSILON) * 100) / 100;
+      handleUpdateUser({
+        ...user,
+        walletBalance: nextBal,
+        walletHistory: [
+          {
+            id: `w-ref-${Date.now()}`,
+            title: `Refund for cancelled order ${orderId}`,
+            amount: refundAmt,
+            type: 'credit',
+            date: nowIso,
+          },
+          ...(user.walletHistory || []),
+        ],
+      });
+    }
+
+    api.orders.cancel(orderId).catch(() => {});
   };
 
   const handleRefreshOrdersOnly = async () => {

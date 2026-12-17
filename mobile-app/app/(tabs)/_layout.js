@@ -1,22 +1,24 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Bot, Leaf, User, UtensilsCrossed } from 'lucide-react-native';
+import { Leaf, User, UtensilsCrossed, Wallet } from 'lucide-react-native';
+import { useApp } from '../../src/context/AppContext';
 
 export default function TabsLayout() {
+  const { isDark } = useApp();
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: '#EA580C',
-        tabBarInactiveTintColor: '#6B7280',
+        tabBarInactiveTintColor: isDark ? '#9CA3AF' : '#6B7280',
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#E5E7EB',
+          backgroundColor: isDark ? '#0F1117' : '#FFFFFF',
+          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
           borderTopWidth: 1,
           height: 62,
           paddingBottom: 7,
-          paddingTop: 6,
-          elevation: 8,
+          paddingTop: 5,
+          elevation: 10,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -30,8 +32,8 @@ export default function TabsLayout() {
         options={{
           title: 'zu online',
           tabBarIcon: ({ focused }) => (
-            <View style={[styles.brandBadge, focused && styles.brandBadgeActive]}>
-              <Text style={styles.brandBadgeText}>zu</Text>
+            <View style={[styles.logoCircle, focused && styles.logoCircleActive]}>
+              <Text style={styles.logoText}>zu</Text>
             </View>
           ),
         }}
@@ -51,10 +53,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="super-zu"
+        name="wallet"
         options={{
-          title: 'Super Zu',
-          tabBarIcon: ({ color, size }) => <Bot color={color} size={size - 1} />,
+          title: 'Wallet',
+          tabBarIcon: ({ color, size }) => <Wallet color={color} size={size - 1} />,
         }}
       />
       <Tabs.Screen
@@ -64,26 +66,32 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <User color={color} size={size - 1} />,
         }}
       />
+      <Tabs.Screen
+        name="super-zu"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  brandBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+  logoCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#374151',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#D1D5DB',
+    borderColor: '#4B5563',
   },
-  brandBadgeActive: {
-    backgroundColor: '#1F2937',
-    borderColor: '#EA580C',
+  logoCircleActive: {
+    backgroundColor: '#EA580C',
+    borderColor: '#F97316',
   },
-  brandBadgeText: {
+  logoText: {
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '900',

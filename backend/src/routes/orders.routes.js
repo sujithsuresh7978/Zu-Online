@@ -36,12 +36,82 @@ router.get('/orders/:id', requireAuth, async (req, res) => {
   res.json({ ok: true, data: order });
 });
 
+function round2(n) {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function sanitizeMoney(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return round2(num);
+}
+
 router.post('/orders', requireAuth, async (req, res) => {
   try {
     const o = req.body || {};
     const existing = await readStoreKey('zu_online_orders', []);
+    if (o.id) {
+      const duplicate = existing.find((x) => x.id === o.id);
+      if (duplicate) {
+        return res.status(200).json({ ok: true, data: duplicate });
+      }
+    }
+
+    const orderId = o.id || `ORD-${Date.now().toString().slice(-6)}`;
+    const subtotal = sanitizeMoney(o.subtotal);
+    const gst = sanitizeMoney(o.gst);
+    const deliveryFee = sanitizeMoney(o.deliveryFee);
+    const platformFee = sanitizeMoney(o.platformFee ?? 0.5);
+    const tip = sanitizeMoney(o.tip);
+    const discount = round2(Math.min(sanitizeMoney(o.discount), subtotal + deliveryFee));
+    const requestedWallet = sanitizeMoney(o.walletUsed);
+    const requestedTotal = sanitizeMoney(o.total);
+    const savedAmount = sanitizeMoney(o.savedAmount);
+
+    let safeWalletUsed = requestedWallet;
+    let safeTotal = requestedTotal;
+
+    if (requestedWallet > 0) {
+      const customers = await readStoreKey('zu_online_customers', []);
+      const idx = customers.findIndex(
+        (c) =>
+          c.id === req.user.id ||
+          c.id === o.customerId ||
+          (req.user.phone && c.phone === req.user.phone) ||
+          (o.customerPhone && c.phone === o.customerPhone) ||
+          (req.user.email && c.email && c.email.toLowerCase() === req.user.email.toLowerCase()) ||
+          (o.customer && c.contact === o.customer)
+      );
+      if (idx !== -1) {
+        const cust = customers[idx];
+        const currentBal = sanitizeMoney(cust.walletBalance);
+        safeWalletUsed = round2(Math.min(requestedWallet, currentBal));
+        const shortfall = round2(Math.max(0, requestedWallet - safeWalletUsed));
+        safeTotal = round2(requestedTotal + shortfall);
+        if (safeWalletUsed > 0) {
+          const newBal = round2(Math.max(0, currentBal - safeWalletUsed));
+          const history = Array.isArray(cust.walletHistory) ? cust.walletHistory : [];
+          customers[idx] = {
+            ...cust,
+            walletBalance: newBal,
+            walletHistory: [
+              {
+                id: `w-ord-${Date.now()}`,
+                title: `Order ${orderId} payment`,
+                amount: safeWalletUsed,
+                type: 'debit',
+                date: new Date().toISOString(),
+              },
+              ...history,
+            ],
+          };
+          await writeStoreKey('zu_online_customers', customers);
+        }
+      }
+    }
+
     const created = {
-      id: o.id || `ORD-${Date.now().toString().slice(-6)}`,
+      id: orderId,
       vertical: o.vertical || 'food',
       customerId: req.user.role === 'customer' ? req.user.id : o.customerId || null,
       customerName: o.customerName || 'Guest',
@@ -52,21 +122,21 @@ router.post('/orders', requireAuth, async (req, res) => {
       shopId: o.shopId || '',
       shopName: o.shopName || '',
       items: Array.isArray(o.items) ? o.items : [],
-      subtotal: Number(o.subtotal || 0),
+      subtotal,
       couponCode: o.couponCode || '',
-      discount: Number(o.discount || 0),
-      gst: Number(o.gst || 0),
-      deliveryFee: Number(o.deliveryFee || 0),
-      platformFee: Number(o.platformFee ?? 0.5),
-      tip: Number(o.tip || 0),
-      walletUsed: Number(o.walletUsed || 0),
+      discount,
+      gst,
+      deliveryFee,
+      platformFee,
+      tip,
+      walletUsed: safeWalletUsed,
       restaurantNote: o.restaurantNote || '',
       deliveryNote: o.deliveryNote || '',
       orderType: o.orderType || 'delivery',
       scheduledFor: o.scheduledFor || '',
       needCutlery: Boolean(o.needCutlery),
-      total: Number(o.total || 0),
-      savedAmount: Number(o.savedAmount || 0),
+      total: safeTotal,
+      savedAmount,
       paymentMethod: o.paymentMethod || 'Cash On Delivery (COD)',
       paymentStatus: o.paymentStatus || 'Unpaid',
       status: o.status || 'Pending',
@@ -103,6 +173,97 @@ router.patch('/orders/:id/status', requirePermission('orders', 'edit_status'), a
   await writeStoreKey('zu_online_orders', updated);
   emitSync('order:updated', target, ['admin', `order:${target.id}`, `shop:${target.shopId}`]);
   res.json({ ok: true, data: target });
+});
+
+// Customer-safe cancel-only endpoint (cannot delete orders or set any status other than Cancelled)
+router.post('/orders/:id/cancel', requireAuth, async (req, res) => {
+  try {
+    const existing = await readStoreKey('zu_online_orders', []);
+    const order = existing.find((o) => o.id === req.params.id);
+    if (!order) return res.status(404).json({ ok: false, error: 'Order not found' });
+
+    if (req.user.role === 'customer') {
+      const ownsOrder =
+        order.customerId === req.user.id ||
+        (req.user.phone && order.customerPhone === req.user.phone) ||
+        (req.user.email && order.customerEmail === req.user.email) ||
+        order.customer === req.user.id;
+      if (!ownsOrder) {
+        return res.status(403).json({ ok: false, error: 'You can only cancel your own orders.' });
+      }
+    }
+
+    if (order.status === 'Delivered') {
+      return res.status(400).json({ ok: false, error: 'Delivered orders cannot be cancelled.' });
+    }
+    if (order.status === 'Cancelled' || order.status === 'Rejected') {
+      return res.json({ ok: true, data: order });
+    }
+
+    const nowIso = new Date().toISOString();
+    let walletRefunded = Boolean(order.walletRefunded);
+    const refundAmt = sanitizeMoney(order.walletUsed);
+
+    if (refundAmt > 0 && !walletRefunded) {
+      const customers = await readStoreKey('zu_online_customers', []);
+      const idx = customers.findIndex(
+        (c) =>
+          c.id === order.customerId ||
+          c.id === req.user.id ||
+          (order.customerPhone && c.phone === order.customerPhone) ||
+          (req.user.phone && c.phone === req.user.phone) ||
+          (order.customer && c.contact === order.customer)
+      );
+      if (idx !== -1) {
+        const cust = customers[idx];
+        const nextBal = round2(sanitizeMoney(cust.walletBalance) + refundAmt);
+        const history = Array.isArray(cust.walletHistory) ? cust.walletHistory : [];
+        customers[idx] = {
+          ...cust,
+          walletBalance: nextBal,
+          walletHistory: [
+            {
+              id: `w-ref-${Date.now()}`,
+              title: `Refund for cancelled order ${order.id}`,
+              amount: refundAmt,
+              type: 'credit',
+              date: nowIso,
+            },
+            ...history,
+          ],
+        };
+        await writeStoreKey('zu_online_customers', customers);
+        walletRefunded = true;
+      }
+    }
+
+    const cancelMsg = {
+      id: `STAT-${Date.now()}`,
+      text: `❌ Order ${order.id} was cancelled by customer.`,
+      sentAt: nowIso,
+    };
+
+    let target = null;
+    const updated = existing.map((o) => {
+      if (o.id !== order.id) return o;
+      target = {
+        ...o,
+        status: 'Cancelled',
+        cancelledBy: req.user.role || 'customer',
+        cancelledAt: nowIso,
+        statusUpdatedAt: nowIso,
+        walletRefunded,
+        adminMessages: [cancelMsg, ...(Array.isArray(o.adminMessages) ? o.adminMessages : [])],
+      };
+      return target;
+    });
+
+    await writeStoreKey('zu_online_orders', updated);
+    emitSync('order:updated', target, ['admin', `order:${target.id}`, `shop:${target.shopId}`]);
+    return res.json({ ok: true, data: target });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 router.patch('/orders/:id/assign-rider', requirePermission('orders', 'assign_rider'), async (req, res) => {

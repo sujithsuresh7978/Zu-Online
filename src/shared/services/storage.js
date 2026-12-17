@@ -20,7 +20,7 @@ import {
   unsealRiderSecrets,
   unsealShopSecrets,
 } from './security';
-import { api, getAuthToken, getSocket } from './api';
+import { API_BASE_URL, api, getAuthToken, getSocket } from './api';
 
 const KEYS = {
   USER: 'zu_online_user',
@@ -312,16 +312,28 @@ function safeRead(key, fallback) {
   }
 }
 
+function postSharedDbSync(payload) {
+  if (typeof fetch !== 'function') return;
+  const body = JSON.stringify(payload);
+  const headers = { 'Content-Type': 'application/json' };
+  const sameOriginUrl = '/api/zu-db';
+  fetch(sameOriginUrl, { method: 'POST', headers, body }).catch(() => {});
+
+  if (
+    typeof window !== 'undefined' &&
+    API_BASE_URL &&
+    !API_BASE_URL.startsWith(window.location.origin)
+  ) {
+    fetch(`${API_BASE_URL}/api/zu-db`, { method: 'POST', headers, body }).catch(() => {});
+  }
+}
+
 function safeWrite(key, value) {
   try {
     const serialized = JSON.stringify(value);
     localStorage.setItem(key, serialized);
-    if (!isApplyingRemoteSync && SHARED_SYNC_KEYS.includes(key) && typeof fetch === 'function') {
-      fetch('/api/zu-db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, value }),
-      }).catch(() => {});
+    if (!isApplyingRemoteSync && SHARED_SYNC_KEYS.includes(key)) {
+      postSharedDbSync({ key, value });
     }
   } catch (err) {
     console.error('Failed to save to localStorage:', err);
@@ -451,11 +463,7 @@ export async function syncWithSharedServer(onSynced) {
     }
 
     if (Object.keys(bootstrapPatch).length > 0) {
-      fetch('/api/zu-db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patch: bootstrapPatch }),
-      }).catch(() => {});
+      postSharedDbSync({ patch: bootstrapPatch });
     }
 
     if (changedLocal && typeof onSynced === 'function') {

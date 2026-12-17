@@ -3,6 +3,24 @@ import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } fr
 import { Minus, Plus, Sparkles, X } from 'lucide-react-native';
 import { resolveImageSource } from '../utils/images';
 
+function extractVariants(item) {
+  if (!item) return [];
+  if (Array.isArray(item.variants) && item.variants.length > 0) return item.variants;
+  if (typeof item.variants === 'string' && item.variants.trim().startsWith('[')) {
+    try {
+      const p = JSON.parse(item.variants);
+      if (Array.isArray(p) && p.length > 0) return p;
+    } catch {
+      // ignore
+    }
+  }
+  if (Array.isArray(item.variationGroups) && item.variationGroups.length > 0) {
+    const firstSingle = item.variationGroups.find((g) => !g.multiSelect && Array.isArray(g.options) && g.options.length > 0);
+    if (firstSingle) return firstSingle.options;
+  }
+  return [];
+}
+
 export default function ProductCustomizeModal({
   visible,
   item,
@@ -15,9 +33,12 @@ export default function ProductCustomizeModal({
   const [qty, setQty] = useState(1);
   const [validationError, setValidationError] = useState('');
 
+  const variantsList = extractVariants(item);
+
   useEffect(() => {
     if (item) {
-      setSelectedVariant(item.variants?.[0] || null);
+      const list = extractVariants(item);
+      setSelectedVariant(list[0] || null);
       const defaults = [];
       (item.addonGroups || []).forEach((grp) => {
         if (grp.required && !grp.multiSelect && grp.options?.[0]) {
@@ -152,13 +173,13 @@ export default function ProductCustomizeModal({
               </View>
             )}
 
-            {item.variants?.length > 0 && (
+            {variantsList.length > 0 && (
               <View style={styles.section}>
                 <View style={styles.secHead}>
-                  <Text style={styles.secTitle}>Choose Portion Size</Text>
+                  <Text style={styles.secTitle}>Choose Portion Size (Qtr / Half / Full)</Text>
                   <Text style={styles.reqBadge}>Required</Text>
                 </View>
-                {item.variants.map((v) => {
+                {variantsList.map((v) => {
                   const active = selectedVariant?.label === v.label;
                   return (
                     <TouchableOpacity
@@ -283,9 +304,9 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     marginBottom: 6,
   },
-  optionActive: { borderColor: '#0284c7', backgroundColor: '#f0f9ff' },
+  optionActive: { borderColor: '#16A34A', backgroundColor: '#F0FDF4' },
   optLabel: { fontWeight: '700', color: '#0F172A' },
-  optPrice: { fontWeight: '800', color: '#0284c7' },
+  optPrice: { fontWeight: '800', color: '#16A34A' },
   errText: { color: '#dc2626', fontSize: 12, fontWeight: '700', marginTop: 8 },
   footer: {
     flexDirection: 'row',
@@ -308,6 +329,6 @@ const styles = StyleSheet.create({
   stepBtn: { padding: 10 },
   qtyVal: { fontWeight: '900', fontSize: 15, minWidth: 22, textAlign: 'center', color: '#0f172a' },
   maxHint: { fontSize: 11, fontWeight: '700', color: '#64748b' },
-  confirmBtn: { flex: 1, backgroundColor: '#0284c7', paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  confirmBtn: { flex: 1, backgroundColor: '#16A34A', paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
   confirmText: { color: '#FFF', fontWeight: '900', fontSize: 15 },
 });

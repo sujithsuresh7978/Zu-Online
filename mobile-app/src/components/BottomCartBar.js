@@ -34,7 +34,7 @@ export default function BottomCartBar({ bottomOffset = 8 }) {
               <Trash2 size={15} color="#fff" />
             </TouchableOpacity>
             <TouchableOpacity style={styles.viewCartBtn} onPress={() => router.push('/cart')}>
-              <ShoppingBag size={14} color="#0284c7" />
+              <ShoppingBag size={14} color="#16A34A" />
               <Text style={styles.viewCartText}>View Cart →</Text>
             </TouchableOpacity>
           </View>
@@ -121,26 +121,26 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   pillBar: {
-    backgroundColor: '#0284c7',
+    backgroundColor: '#16A34A',
     borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#0284c7',
-    shadowOpacity: 0.3,
+    shadowColor: '#15803D',
+    shadowOpacity: 0.35,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 10,
   },
   summaryBtn: { flex: 1 },
-  summarySub: { color: '#e0f2fe', fontSize: 11, fontWeight: '700' },
+  summarySub: { color: '#DCFCE7', fontSize: 11, fontWeight: '700' },
   summaryPrice: { color: '#fff', fontSize: 16, fontWeight: '900' },
   rightActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   clearIconBtn: {
     padding: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
   viewCartBtn: {
     flexDirection: 'row',
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 11,
   },
-  viewCartText: { color: '#0284c7', fontWeight: '900', fontSize: 13 },
+  viewCartText: { color: '#15803D', fontWeight: '900', fontSize: 13 },
   modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18 },
   sheetHead: {

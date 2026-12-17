@@ -77,6 +77,7 @@ export const api = {
   orders: {
     list: () => request('/api/orders'),
     create: (order) => request('/api/orders', { method: 'POST', body: JSON.stringify(order) }),
+    cancel: (id) => request(`/api/orders/${id}/cancel`, { method: 'POST' }),
     updateStatus: (id, status, paymentStatus) =>
       request(`/api/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, paymentStatus }) }),
     assignRider: (id, deliveryBoyId) =>

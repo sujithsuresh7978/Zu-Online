@@ -1,12 +1,43 @@
 import React from 'react';
-import { Modal } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import SplashScreen from '../src/components/SplashScreen';
-import OtpAuth from '../src/components/OtpAuth';
+import LoginScreen from '../src/components/LoginScreen';
 import LocationGate from '../src/components/LocationGate';
 import ShopSwitchModal from '../src/components/ShopSwitchModal';
+
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: String(error?.message || 'Unexpected error') };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={errStyles.wrap}>
+          <Text style={errStyles.title}>Something went wrong</Text>
+          <Text style={errStyles.sub} numberOfLines={3}>
+            {this.state.errorMessage}
+          </Text>
+          <TouchableOpacity
+            style={errStyles.btn}
+            onPress={() => this.setState({ hasError: false, errorMessage: '' })}
+          >
+            <Text style={errStyles.btnText}>Reload Screen</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function AppShell() {
   const {
@@ -20,7 +51,7 @@ function AppShell() {
     editingLocation,
     setEditingLocation,
     zones,
-    terms,
+    isDark,
   } = useApp();
 
   if (!hydrated) return null;
@@ -30,7 +61,7 @@ function AppShell() {
   }
 
   if (!user) {
-    return <OtpAuth onLoginSuccess={setUser} terms={terms} />;
+    return <LoginScreen onLoginSuccess={setUser} />;
   }
 
   if (!savedLocation) {
@@ -39,12 +70,11 @@ function AppShell() {
 
   return (
     <>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={isDark ? '#0B1120' : '#FFFFFF'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          headerStyle: { backgroundColor: '#0284c7' },
-          headerTintColor: '#ffffff',
-          headerTitleStyle: { fontWeight: '800' },
+          contentStyle: { backgroundColor: isDark ? '#0D0F11' : '#F8FAFC' },
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -52,8 +82,17 @@ function AppShell() {
         <Stack.Screen name="shop/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="cart" options={{ headerShown: false }} />
         <Stack.Screen name="checkout" options={{ headerShown: false }} />
-        <Stack.Screen name="order/[id]" options={{ headerShown: true, title: 'Live Order Tracker' }} />
-        <Stack.Screen name="games" options={{ headerShown: true, title: 'zu Spin & Win' }} />
+        <Stack.Screen name="order/[id]" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="games"
+          options={{
+            headerShown: true,
+            title: 'zu Spin & Win',
+            headerStyle: { backgroundColor: isDark ? '#0E0E0E' : '#0284c7' },
+            headerTintColor: '#ffffff',
+            headerTitleStyle: { fontWeight: '800' },
+          }}
+        />
       </Stack>
 
       <ShopSwitchModal />
@@ -77,9 +116,29 @@ function AppShell() {
 
 export default function RootLayout() {
   return (
-    <AppProvider>
-      <StatusBar style="light" backgroundColor="#0284c7" />
-      <AppShell />
-    </AppProvider>
+    <AppErrorBoundary>
+      <AppProvider>
+        <AppShell />
+      </AppProvider>
+    </AppErrorBoundary>
   );
 }
+
+const errStyles = StyleSheet.create({
+  wrap: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', marginBottom: 8 },
+  sub: { color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 20 },
+  btn: {
+    backgroundColor: '#EA580C',
+    borderRadius: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  btnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+});

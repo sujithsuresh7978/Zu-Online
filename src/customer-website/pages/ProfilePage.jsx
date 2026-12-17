@@ -39,6 +39,7 @@ export default function ProfilePage({
   onLogout,
   orders,
   shops,
+  onCancelOrder,
   supportTickets,
   onAddSupportTicket,
   reviews,
@@ -436,7 +437,41 @@ export default function ProfilePage({
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 800, fontSize: 16 }}>€{Number(ord.total).toFixed(2)}</div>
-                    <span className="status-badge open">{ord.status || 'Placed'}</span>
+                    <span
+                      className="status-badge open"
+                      style={
+                        ord.status === 'Cancelled' || ord.status === 'Rejected'
+                          ? { background: '#fef2f2', color: '#dc2626', borderColor: '#fecaca' }
+                          : ord.status === 'Delivered'
+                          ? { background: '#ecfdf5', color: '#047857', borderColor: '#a7f3d0' }
+                          : undefined
+                      }
+                    >
+                      {ord.status || 'Placed'}
+                    </span>
+                    {onCancelOrder &&
+                      ord.status !== 'Delivered' &&
+                      ord.status !== 'Cancelled' &&
+                      ord.status !== 'Rejected' && (
+                        <div style={{ marginTop: 8 }}>
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            style={{ padding: '5px 10px', fontSize: 11.5, fontWeight: 700 }}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Cancel order ${ord.id}? This will mark the order as Cancelled and refund any wallet used.`
+                                )
+                              ) {
+                                onCancelOrder(ord.id);
+                              }
+                            }}
+                          >
+                            Cancel Order
+                          </button>
+                        </div>
+                      )}
                   </div>
                 </div>
               ))

@@ -99,6 +99,29 @@ export default function ShopDetailPage({
   // Group dishes into structured sections for Left Sidebar Menu & Center Feed
   const menuSections = useMemo(() => {
     const sections = [];
+    const recommendedItems = visibleMenu.filter((i) => i.isRecommended);
+    if (recommendedItems.length > 0) {
+      sections.push({
+        id: 'sec-recommended',
+        label: 'Recommended for you',
+        items: recommendedItems,
+      });
+    }
+
+    const specialOfferItems = visibleMenu.filter(
+      (i) =>
+        i.isSpecialOffer ||
+        i.isTopOffer ||
+        (i.originalPrice && Number(i.originalPrice) > Number(i.price))
+    );
+    if (specialOfferItems.length > 0) {
+      sections.push({
+        id: 'sec-special-offers',
+        label: 'Special Offers',
+        items: specialOfferItems,
+      });
+    }
+
     const signatureItems = visibleMenu.filter((i) => i.isSignature);
     if (signatureItems.length > 0) {
       sections.push({

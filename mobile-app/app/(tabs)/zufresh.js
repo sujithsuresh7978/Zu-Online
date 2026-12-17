@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Leaf } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
 import { resolveImageSource } from '../../src/utils/images';
@@ -44,7 +45,9 @@ const FRESH_ITEMS = [
 ];
 
 export default function ZuFreshScreen() {
-  const { cart, addToCart, updateCartQty, getItemQty, foodItems, shops } = useApp();
+  const router = useRouter();
+  const { shops, foodItems, cart, addToCart, updateCartQty, getItemQty } = useApp();
+  const freshShops = shops.filter((s) => s.vertical === 'fresh' || s.vertical === 'grocery');
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -61,11 +64,7 @@ export default function ZuFreshScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: cart.length > 0 ? 150 : 90 }}
       >
         <View style={styles.heroBanner}>
-          <Image
-            source={resolveImageSource('/images/cat-fresh.jpg')}
-            style={styles.heroBg}
-            resizeMode="cover"
-          />
+          <Image source={resolveImageSource('/images/cat-fresh.jpg')} style={styles.heroBg} resizeMode="cover" />
           <View style={styles.heroOverlay}>
             <View style={styles.tagPill}>
               <Leaf size={12} color="#fff" />
@@ -76,6 +75,7 @@ export default function ZuFreshScreen() {
           </View>
         </View>
 
+        <Text style={styles.sectionTitle}>Daily Fresh Picks</Text>
         {FRESH_ITEMS.map((item) => {
           const liveItem = foodItems.find((f) => f.id === item.id) || item;
           const shop = shops.find((s) => s.id === liveItem.shopId) || { id: item.shopId, name: item.restaurant };
@@ -83,15 +83,15 @@ export default function ZuFreshScreen() {
           const img = resolveImageSource(item.image);
 
           return (
-            <View key={item.id} style={styles.card}>
+            <View key={item.id} style={styles.itemCard}>
               {img ? (
-                <Image source={img} style={styles.cardImg} resizeMode="cover" />
+                <Image source={img} style={styles.itemImg} resizeMode="cover" />
               ) : (
                 <View style={styles.emojiBox}>
-                  <Text style={{ fontSize: 30 }}>{item.emoji}</Text>
+                  <Text style={{ fontSize: 28 }}>{item.emoji}</Text>
                 </View>
               )}
-              <View style={styles.cardBody}>
+              <View style={styles.itemBody}>
                 <View style={styles.itemTag}>
                   <Text style={styles.itemTagText}>{item.tag}</Text>
                 </View>
@@ -99,7 +99,7 @@ export default function ZuFreshScreen() {
                 <Text style={styles.itemDesc} numberOfLines={2}>
                   {item.desc}
                 </Text>
-                <View style={styles.cardFooter}>
+                <View style={styles.itemFooter}>
                   <Text style={styles.price}>€{Number(liveItem.price).toFixed(2)}</Text>
                   {qty === 0 ? (
                     <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(liveItem, shop)}>
@@ -124,6 +124,25 @@ export default function ZuFreshScreen() {
             </View>
           );
         })}
+
+        {freshShops.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Available Fresh Stores</Text>
+            {freshShops.map((shop) => (
+              <TouchableOpacity
+                key={shop.id}
+                style={styles.storeRow}
+                onPress={() => router.push(`/shop/${shop.id}`)}
+              >
+                <Text style={{ fontSize: 24 }}>{shop.emoji || '🥬'}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.storeRowName}>{shop.name}</Text>
+                  <Text style={styles.storeRowDist}>{shop.time || '20-30 min'}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
       </ScrollView>
 
       <BottomOrderTracker bottomOffset={10} />
@@ -138,15 +157,15 @@ const styles = StyleSheet.create({
   headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
   headerSub: { color: '#e0f2fe', fontSize: 12, marginTop: 2 },
-  scroll: { flex: 1, backgroundColor: '#f8fafc' },
+  scroll: { flex: 1, backgroundColor: '#F8FAFC' },
   heroBanner: {
-    height: 175,
+    height: 165,
     borderRadius: 20,
     overflow: 'hidden',
     marginBottom: 18,
     backgroundColor: '#0369a1',
   },
-  heroBg: { ...StyleSheet.absoluteFillObject, opacity: 0.38 },
+  heroBg: { ...StyleSheet.absoluteFillObject, opacity: 0.4 },
   heroOverlay: { flex: 1, padding: 18, justifyContent: 'center' },
   tagPill: {
     alignSelf: 'flex-start',
@@ -160,36 +179,63 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tagText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  heroTitle: { color: '#fff', fontSize: 19, fontWeight: '900', lineHeight: 24 },
+  heroTitle: { color: '#fff', fontSize: 18, fontWeight: '900', lineHeight: 23 },
   heroSub: { color: '#e0f2fe', fontSize: 12, marginTop: 6 },
-  card: {
-    backgroundColor: '#fff',
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 12 },
+  itemCard: {
+    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     overflow: 'hidden',
-    marginBottom: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: '#E2E8F0',
     flexDirection: 'row',
   },
-  cardImg: { width: 112, height: '100%', minHeight: 124 },
-  emojiBox: { width: 112, minHeight: 124, backgroundColor: '#f0f9ff', alignItems: 'center', justifyContent: 'center' },
-  cardBody: { flex: 1, padding: 12, justifyContent: 'space-between' },
+  itemImg: { width: 108, height: '100%', minHeight: 120 },
+  emojiBox: {
+    width: 108,
+    minHeight: 120,
+    backgroundColor: '#F0F9FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemBody: { flex: 1, padding: 12, justifyContent: 'space-between' },
   itemTag: {
     alignSelf: 'flex-start',
-    backgroundColor: '#dcfce7',
+    backgroundColor: '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  itemTagText: { color: '#15803d', fontSize: 10, fontWeight: '800' },
-  itemName: { fontSize: 15, fontWeight: '800', color: '#0f172a', marginTop: 4 },
-  itemDesc: { fontSize: 12, color: '#64748b', marginTop: 2 },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  itemTagText: { color: '#15803D', fontSize: 10, fontWeight: '800' },
+  itemName: { fontSize: 15, fontWeight: '800', color: '#0F172A', marginTop: 4 },
+  itemDesc: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  itemFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
   price: { fontSize: 16, fontWeight: '900', color: '#0284c7' },
   addBtn: { backgroundColor: '#0284c7', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10 },
   addBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   qtyControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qtyBtn: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  qtyBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#E0F2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   qtyBtnText: { color: '#0284c7', fontWeight: '900', fontSize: 16 },
-  qtyVal: { fontWeight: '800', fontSize: 14, color: '#0f172a' },
+  qtyVal: { fontWeight: '800', fontSize: 14, color: '#0F172A' },
+  storeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  storeRowName: { color: '#0F172A', fontWeight: '800', fontSize: 14 },
+  storeRowDist: { color: '#64748B', fontSize: 12, marginTop: 2 },
 });

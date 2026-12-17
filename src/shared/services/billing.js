@@ -79,6 +79,16 @@ export function getItemTotalQty(cart = {}, baseId) {
   }, 0);
 }
 
+function round2(n) {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function sanitizeMoney(n) {
+  const num = Number(n);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return round2(num);
+}
+
 export function calculateBill(
   cartItems,
   shops,
@@ -90,9 +100,8 @@ export function calculateBill(
   couponsList = DEFAULT_COUPONS,
   couponContext = {}
 ) {
-  const itemSubtotal = cartItems.reduce(
-    (sum, item) => sum + Number(item.price) * item.qty,
-    0
+  const itemSubtotal = round2(
+    cartItems.reduce((sum, item) => sum + sanitizeMoney(item.price) * Math.max(0, Number(item.qty || 0)), 0)
   );
 
   const itemPriceSavings = cartItems.reduce((sum, item) => {
@@ -113,11 +122,12 @@ export function calculateBill(
 
   const isTakeAway = couponContext.orderType === 'takeaway';
   const baseDeliveryFee =
-    isTakeAway || primaryShop?.freeDelivery
+    itemSubtotal <= 0 || isTakeAway || primaryShop?.freeDelivery
       ? 0
-      : Number(matchingZone?.deliveryCharge ?? 2.5);
+      : round2(Math.max(0, Number(matchingZone?.deliveryCharge ?? 2.5)));
 
-  const freeDeliverySaving = !isTakeAway && primaryShop?.freeDelivery ? 2.5 : 0;
+  const freeDeliverySaving =
+    itemSubtotal > 0 && !isTakeAway && primaryShop?.freeDelivery ? 2.5 : 0;
 
   const activeCatalog =
     Array.isArray(couponsList) && couponsList.length > 0 ? couponsList : DEFAULT_COUPONS;
@@ -178,14 +188,17 @@ export function calculateBill(
     } else if (itemSubtotal < minOrder) {
       couponError = `Minimum purchase €${minOrder.toFixed(2)} required for ${coupon.code}.`;
     } else if (couponTypeRaw === 'free delivery' || couponTypeRaw === 'free_delivery') {
-      couponDiscount = baseDeliveryFee;
+      couponDiscount = round2(baseDeliveryFee);
       deliveryFee = 0;
     } else if (discTypeRaw.includes('percent')) {
-      const rawPct = (itemSubtotal * discValue) / 100;
-      couponDiscount = maxDisc > 0 ? Math.min(rawPct, maxDisc) : Math.min(rawPct, itemSubtotal);
+      const clampedPct = Math.min(Math.max(0, discValue), 100);
+      const rawPct = round2((itemSubtotal * clampedPct) / 100);
+      const cap = maxDisc > 0 ? Math.min(rawPct, maxDisc) : rawPct;
+      couponDiscount = round2(Math.min(cap, itemSubtotal));
     } else {
-      const capped = maxDisc > 0 ? Math.min(discValue, maxDisc) : discValue;
-      couponDiscount = Math.min(capped, itemSubtotal);
+      const safeVal = Math.max(0, discValue);
+      const capped = maxDisc > 0 ? Math.min(safeVal, maxDisc) : safeVal;
+      couponDiscount = round2(Math.min(capped, itemSubtotal));
     }
   }
 
@@ -194,60 +207,62 @@ export function calculateBill(
     (String(coupon.couponType || '').toLowerCase() === 'free delivery' ||
       coupon.type === 'free_delivery');
 
-  const discountedSubtotal = Math.max(
-    0,
-    itemSubtotal - (isFreeDeliveryCoupon ? 0 : couponDiscount)
+  const discountedSubtotal = round2(
+    Math.max(0, itemSubtotal - (isFreeDeliveryCoupon ? 0 : couponDiscount))
   );
   const gstEnabled = primaryShop?.gstEnabled !== false;
-  const gstPercentValue = gstEnabled ? Number(primaryShop?.gstPercent ?? 5) : 0;
+  const gstPercentValue = gstEnabled ? Math.max(0, Number(primaryShop?.gstPercent ?? 5)) : 0;
   const gstRate = gstPercentValue / 100;
-  const gst = +(discountedSubtotal * gstRate).toFixed(2);
+  const gst = round2(discountedSubtotal * gstRate);
+  const roundedDeliveryFee = round2(Math.max(0, deliveryFee));
   const platformFee = itemSubtotal > 0 ? 0.5 : 0;
-  const tip = Math.max(0, Number(tipAmount || 0));
-  const minOrderAmount = Number(primaryShop?.minOrderAmount ?? 0);
+  const tip = itemSubtotal > 0 ? sanitizeMoney(tipAmount) : 0;
+  const minOrderAmount = Math.max(0, Number(primaryShop?.minOrderAmount ?? 0));
   const belowMinOrder =
     itemSubtotal > 0 && minOrderAmount > 0 && itemSubtotal < minOrderAmount;
 
-  const originalTotalBeforeSavings = +(
+  const originalTotalBeforeSavings = round2(
     itemSubtotal +
-    itemPriceSavings +
-    gst +
-    (baseDeliveryFee || freeDeliverySaving) +
-    platformFee +
-    tip
-  ).toFixed(2);
+      itemPriceSavings +
+      gst +
+      (baseDeliveryFee || freeDeliverySaving) +
+      platformFee +
+      tip
+  );
 
-  const beforeWalletTotal = +(
-    discountedSubtotal +
-    gst +
-    deliveryFee +
-    platformFee +
-    tip
-  ).toFixed(2);
+  const beforeWalletTotal = round2(
+    discountedSubtotal + gst + roundedDeliveryFee + platformFee + tip
+  );
 
-  const walletUsed = Math.min(Math.max(0, Number(walletApplied || 0)), beforeWalletTotal);
-  const grandTotal = +(beforeWalletTotal - walletUsed).toFixed(2);
-  const totalSaved = +(itemPriceSavings + freeDeliverySaving + couponDiscount).toFixed(2);
+  const requestedWallet = sanitizeMoney(walletApplied);
+  const maxBalance =
+    couponContext.maxWalletBalance !== undefined
+      ? sanitizeMoney(couponContext.maxWalletBalance)
+      : beforeWalletTotal;
+  const walletUsed = round2(Math.min(requestedWallet, beforeWalletTotal, maxBalance));
+  const grandTotal = round2(Math.max(0, beforeWalletTotal - walletUsed));
+  const totalSaved = round2(itemPriceSavings + freeDeliverySaving + couponDiscount);
 
   return {
     primaryShop,
-    itemSubtotal: +itemSubtotal.toFixed(2),
+    itemSubtotal,
+    discountedSubtotal,
     coupon: couponError ? null : coupon,
     couponError,
-    couponDiscount: +couponDiscount.toFixed(2),
+    couponDiscount,
     gst,
     gstPercent: gstPercentValue,
     gstEnabled,
     minOrderAmount,
     belowMinOrder,
-    deliveryFee: +deliveryFee.toFixed(2),
-    platformFee: +platformFee.toFixed(2),
-    tip: +tip.toFixed(2),
-    walletUsed: +walletUsed.toFixed(2),
+    deliveryFee: roundedDeliveryFee,
+    platformFee: round2(platformFee),
+    tip,
+    walletUsed,
     beforeWalletTotal,
     originalTotalBeforeSavings,
     grandTotal,
     totalSaved,
-    unlockedFreeDelivery: deliveryFee === 0 && itemSubtotal > 0,
+    unlockedFreeDelivery: roundedDeliveryFee === 0 && itemSubtotal > 0,
   };
 }

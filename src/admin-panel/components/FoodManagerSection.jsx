@@ -126,6 +126,7 @@ export default function FoodManagerSection({
   const [maxPurchaseLimit, setMaxPurchaseLimit] = useState('');
   const [isSignature, setIsSignature] = useState(false);
   const [isRecommended, setIsRecommended] = useState(false);
+  const [isSpecialOffer, setIsSpecialOffer] = useState(false);
   const [isPopular, setIsPopular] = useState(false);
   const [isTwoEuro, setIsTwoEuro] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
@@ -183,6 +184,7 @@ export default function FoodManagerSection({
       if (filterCatId !== 'all' && item.foodCategoryId !== filterCatId) return false;
       if (filterSubCat !== 'all' && (item.subCategory || '') !== filterSubCat) return false;
       if (filterTypeFlag === 'recommended' && !item.isRecommended) return false;
+      if (filterTypeFlag === 'special_offer' && !item.isSpecialOffer && !item.isTopOffer) return false;
       if (filterTypeFlag === 'signature' && !item.isSignature) return false;
       if (filterTypeFlag === 'veg' && item.itemType !== 'Veg' && item.itemType !== 'Vegan') return false;
       if (filterTypeFlag === 'nonveg' && item.itemType === 'Veg') return false;
@@ -261,6 +263,7 @@ export default function FoodManagerSection({
     setMaxPurchaseLimit('');
     setIsSignature(false);
     setIsRecommended(false);
+    setIsSpecialOffer(false);
     setIsPopular(false);
     setIsTwoEuro(false);
     setIsAvailable(true);
@@ -297,6 +300,7 @@ export default function FoodManagerSection({
     setMaxPurchaseLimit(item.maxPurchaseLimit ? String(item.maxPurchaseLimit) : '');
     setIsSignature(Boolean(item.isSignature));
     setIsRecommended(Boolean(item.isRecommended));
+    setIsSpecialOffer(Boolean(item.isSpecialOffer || item.isTopOffer));
     setIsPopular(Boolean(item.isPopular));
     setIsTwoEuro(Boolean(item.isTwoEuro));
     setIsAvailable(item.isAvailable !== false);
@@ -418,6 +422,8 @@ export default function FoodManagerSection({
       maxPurchaseLimit: Number(maxPurchaseLimit) > 0 ? Number(maxPurchaseLimit) : undefined,
       isSignature,
       isRecommended,
+      isSpecialOffer,
+      isTopOffer: isSpecialOffer || (offerType !== 'none' && Number(offerValue || 0) > 0),
       isPopular,
       emoji: emoji || '🍽️',
       isTwoEuro: isTwoEuro || computedPricing.final === 2,
@@ -771,6 +777,7 @@ export default function FoodManagerSection({
                     <th onClick={() => toggleSort('recommended')} style={{ cursor: 'pointer' }}>
                       Recommended {sortBy === 'recommended' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
                     </th>
+                    <th>Special Offer</th>
                     <th onClick={() => toggleSort('status')} style={{ cursor: 'pointer' }}>
                       Status {sortBy === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
                     </th>
@@ -857,6 +864,20 @@ export default function FoodManagerSection({
                                 isRecommended: !item.isRecommended,
                               })
                             }
+                          />
+                        </td>
+                        <td>
+                          <ItemSwitch
+                            checked={Boolean(item.isSpecialOffer || item.isTopOffer)}
+                            label={`Toggle Special Offer for ${item.name}`}
+                            color="#ea580c"
+                            onChange={() => {
+                              const next = !(item.isSpecialOffer || item.isTopOffer);
+                              onUpdateFoodItem?.(item.id, {
+                                isSpecialOffer: next,
+                                isTopOffer: next,
+                              });
+                            }}
                           />
                         </td>
                         <td>
@@ -1318,6 +1339,24 @@ export default function FoodManagerSection({
                   onChange={(e) => setIsRecommended(e.target.checked)}
                 />
                 Recommended
+              </label>
+
+              <label
+                className="perm-check"
+                style={{
+                  background: isSpecialOffer ? '#ffedd5' : '#f8fafc',
+                  border: `1px solid ${isSpecialOffer ? '#f97316' : '#e2e8f0'}`,
+                  padding: '6px 12px',
+                  borderRadius: 10,
+                  fontWeight: 800,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isSpecialOffer}
+                  onChange={(e) => setIsSpecialOffer(e.target.checked)}
+                />
+                Special Offer
               </label>
 
               <label className="perm-check">

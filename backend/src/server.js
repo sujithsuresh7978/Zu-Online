@@ -9,6 +9,7 @@ const server = http.createServer(app);
 
 initSocket(server);
 
-server.listen(PORT, () => {
-  console.log(`🚀 Zu Online Backend running on http://localhost:${PORT}`);
+const HOST = process.env.HOST || '0.0.0.0';
+server.listen(PORT, HOST, () => {
+  console.log(`🚀 Zu Online Backend running on http://${HOST}:${PORT}`);
 });
