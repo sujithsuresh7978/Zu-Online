@@ -141,12 +141,12 @@ export default function ProductCustomizeModal({
                   </Text>
                 </View>
               )}
-              {(item.isPopular || item.isTopOffer) && (
+              {(Boolean(item.isPopular) || Boolean(item.isTopOffer)) && (
                 <View style={styles.popPill}>
                   <Text style={styles.popText}>Popular</Text>
                 </View>
               )}
-              {item.isSignature && (
+              {Boolean(item.isSignature) && (
                 <View style={styles.sigPill}>
                   <Sparkles size={10} color="#b45309" />
                   <Text style={styles.sigText}>Signature</Text>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -54,6 +53,7 @@ export default function ProfileScreen() {
     themeMode,
     setThemeMode,
     isDark,
+    showDialog,
   } = useApp();
 
   const [view, setView] = useState('menu'); // 'menu' | 'edit' | 'orders' | 'favorites' | 'refer' | 'support' | 'reviews'
@@ -82,7 +82,12 @@ export default function ProfileScreen() {
       phone: phone.trim(),
       idPassportNumber: idPassport.trim(),
     });
-    Alert.alert('Saved', 'Your profile details have been updated.');
+    showDialog({
+      title: 'Profile Updated',
+      message: 'Your personal details have been saved successfully.',
+      tone: 'success',
+      confirmText: 'Done',
+    });
     setView('menu');
   };
 
@@ -159,18 +164,15 @@ export default function ProfileScreen() {
                     ord.status !== 'Rejected' && (
                       <TouchableOpacity
                         onPress={() =>
-                          Alert.alert(
-                            'Cancel Order?',
-                            `Are you sure you want to cancel order ${ord.id}? Any wallet amount used will be refunded.`,
-                            [
-                              { text: 'Keep Order', style: 'cancel' },
-                              {
-                                text: 'Yes, Cancel',
-                                style: 'destructive',
-                                onPress: () => cancelCustomerOrder(ord.id),
-                              },
-                            ]
-                          )
+                          showDialog({
+                            title: 'Cancel Order?',
+                            message: `Are you sure you want to cancel order ${ord.id} from ${ord.shopName || 'this store'}?`,
+                            highlightNote: 'Any zu Wallet amount used will be refunded automatically.',
+                            tone: 'danger',
+                            cancelText: 'Keep Order',
+                            confirmText: 'Yes, Cancel',
+                            onConfirm: () => cancelCustomerOrder(ord.id),
+                          })
                         }
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                       >
@@ -235,7 +237,14 @@ export default function ProfileScreen() {
               <Text style={styles.refCode}>{referralCode}</Text>
               <TouchableOpacity
                 style={styles.copyBtn}
-                onPress={() => Alert.alert('Copied', `Referral code ${referralCode} ready to share!`)}
+                onPress={() =>
+                  showDialog({
+                    title: 'Referral Code Ready',
+                    message: `Share your code ${referralCode} with friends in Malta to earn €5.00 zu Wallet credit.`,
+                    tone: 'success',
+                    confirmText: 'Got It',
+                  })
+                }
               >
                 <Copy size={15} color="#fff" />
                 <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>Share</Text>
@@ -274,7 +283,12 @@ export default function ProfileScreen() {
                 addSupportTicket({ subject: supportSubject.trim(), message: supportMsg.trim() });
                 setSupportSubject('');
                 setSupportMsg('');
-                Alert.alert('Submitted', 'Our Malta support team will reply shortly.');
+                showDialog({
+                  title: 'Ticket Submitted',
+                  message: 'Our Malta support team has received your request and will reply shortly.',
+                  tone: 'success',
+                  confirmText: 'OK',
+                });
               }}
             >
               <Text style={styles.primaryBtnText}>Send Ticket</Text>
@@ -342,7 +356,12 @@ export default function ProfileScreen() {
                   comment: reviewComment.trim(),
                 });
                 setReviewComment('');
-                Alert.alert('Thank you!', 'Your review has been posted.');
+                showDialog({
+                  title: 'Thank You!',
+                  message: 'Your review has been published for this store.',
+                  tone: 'success',
+                  confirmText: 'Great',
+                });
               }}
             >
               <Text style={styles.primaryBtnText}>Submit Review</Text>
@@ -622,11 +641,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginHorizontal: 16,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
+    backgroundColor: 'rgba(254, 226, 226, 0.72)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(248, 113, 113, 0.45)',
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 999,
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
   logoutText: { color: '#DC2626', fontWeight: '800', fontSize: 15 },
   card: {
@@ -648,8 +673,21 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   hintText: { fontSize: 11, color: '#64748B', marginBottom: 12 },
-  primaryBtn: { backgroundColor: '#0284c7', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
-  primaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  primaryBtn: {
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  primaryBtnText: { color: '#fff', fontWeight: '900', fontSize: 14.5 },
   secTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
   emptyText: { textAlign: 'center', color: '#64748B', fontSize: 13, marginBottom: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -674,10 +712,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#0284c7',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderWidth: 1.1,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 9,
+    borderRadius: 999,
   },
   shopChip: {
     backgroundColor: '#F1F5F9',

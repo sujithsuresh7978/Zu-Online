@@ -62,10 +62,18 @@ const DEFAULT_SAVED_SPOTS = [
   },
 ];
 
+function parseCoord(val, fallback) {
+  if (val === '' || val === null || val === undefined) return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) && Math.abs(n) <= 180 ? n : fallback;
+}
+
 function latLngToWorldPx(lat, lng, zoom) {
-  const siny = Math.min(Math.max(Math.sin((lat * Math.PI) / 180), -0.9999), 0.9999);
+  const safeLat = parseCoord(lat, 35.9122);
+  const safeLng = parseCoord(lng, 14.5041);
+  const siny = Math.min(Math.max(Math.sin((safeLat * Math.PI) / 180), -0.9999), 0.9999);
   const scale = TILE_SIZE * Math.pow(2, zoom);
-  const x = ((lng + 180) / 360) * scale;
+  const x = ((safeLng + 180) / 360) * scale;
   const y = (0.5 - Math.log((1 + siny) / (1 - siny)) / (4 * Math.PI)) * scale;
   return { x, y };
 }
@@ -174,8 +182,12 @@ export default function LocationGate({
   const [permGranted, setPermGranted] = useState(true);
   const [detecting, setDetecting] = useState(false);
 
-  const [pinLat, setPinLat] = useState(Number(savedLocation?.lat ?? activeZones[0]?.lat ?? 35.9122));
-  const [pinLng, setPinLng] = useState(Number(savedLocation?.lng ?? activeZones[0]?.lng ?? 14.5041));
+  const [pinLat, setPinLat] = useState(() =>
+    parseCoord(savedLocation?.lat, parseCoord(activeZones[0]?.lat, 35.9122))
+  );
+  const [pinLng, setPinLng] = useState(() =>
+    parseCoord(savedLocation?.lng, parseCoord(activeZones[0]?.lng, 14.5041))
+  );
   const [shortTitle, setShortTitle] = useState(savedLocation?.shortTitle || savedLocation?.zone || 'Sliema');
   const [addressLabel, setAddressLabel] = useState(savedLocation?.label || 'Sliema, Malta');
 
@@ -822,9 +834,12 @@ const styles = StyleSheet.create({
   enableTitle: { fontSize: 14, fontWeight: '800', color: '#B45309' },
   enableSub: { fontSize: 11.5, color: '#92400E', marginTop: 1 },
   enablePillBtn: {
-    backgroundColor: '#F59E0B',
+    backgroundColor: 'rgba(245, 158, 11, 0.90)',
+    borderWidth: 1.1,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(251, 191, 36, 0.5)',
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 7,
   },
   enablePillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
@@ -932,7 +947,10 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 1.2,
+    borderTopColor: '#FFFFFF',
+    borderColor: 'rgba(203, 213, 225, 0.65)',
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 5,
@@ -978,7 +996,10 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 1.2,
+    borderTopColor: '#FFFFFF',
+    borderColor: 'rgba(203, 213, 225, 0.65)',
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
@@ -1043,10 +1064,18 @@ const styles = StyleSheet.create({
   addingTitle: { fontSize: 16, fontWeight: '800', marginTop: 1 },
   addingFull: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   useLocBtn: {
-    backgroundColor: '#F97316',
-    borderRadius: 14,
+    backgroundColor: 'rgba(249, 115, 22, 0.90)',
+    borderWidth: 1.3,
+    borderTopColor: 'rgba(255, 255, 255, 0.68)',
+    borderColor: 'rgba(251, 146, 60, 0.50)',
+    borderRadius: 999,
     paddingVertical: 15,
     alignItems: 'center',
+    shadowColor: '#F97316',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 5,
   },
   useLocText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '800' },
 });

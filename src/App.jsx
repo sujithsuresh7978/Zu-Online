@@ -28,7 +28,7 @@ import {
   getSavedUser,
   getSavedZones,
   getStaffSession,
-  getTodayLocalDateKey,
+  isStaffSessionExpired,
   saveBanners,
   saveCoupons,
   saveCategories,
@@ -416,8 +416,8 @@ function AppCoordinator() {
   };
 
   const handleStaffLogin = (emp) => {
-    saveStaffSession(emp);
-    setStaffSession(emp);
+    const stampedSession = saveStaffSession(emp);
+    setStaffSession(stampedSession);
     const newLog = {
       id: `WLOG-${Date.now()}`,
       employeeId: emp.id,
@@ -452,17 +452,12 @@ function AppCoordinator() {
     setStaffSession(null);
   };
 
-  // Security: Enforce automatic Admin / Staff / Shop Panel logout at 12:00 AM midnight
+  // Security: Enforce automatic Admin / Staff / Shop Panel logout at 12:00 AM midnight (local laptop time)
   useEffect(() => {
     if (!staffSession) return;
 
     const enforceMidnightLogout = () => {
-      const now = Date.now();
-      const todayKey = getTodayLocalDateKey(new Date(now));
-      const expired =
-        (staffSession.expiresAtMidnight && now >= Number(staffSession.expiresAtMidnight)) ||
-        (staffSession.sessionDate && staffSession.sessionDate !== todayKey);
-      if (expired) {
+      if (isStaffSessionExpired(staffSession, new Date())) {
         clearStaffSession();
         setStaffSession(null);
       }
@@ -470,22 +465,21 @@ function AppCoordinator() {
 
     enforceMidnightLogout();
 
-    const targetMidnight =
-      Number(staffSession.expiresAtMidnight) ||
-      (() => {
-        const d = new Date();
-        d.setHours(24, 0, 0, 0);
-        return d.getTime();
-      })();
-    const msUntilMidnight = Math.max(1000, targetMidnight - Date.now() + 250);
+    const targetMidnight = Number(staffSession.expiresAtMidnight) || Date.now();
+    const msUntilMidnight = Math.max(500, targetMidnight - Date.now() + 200);
     const midnightTimer = setTimeout(enforceMidnightLogout, Math.min(msUntilMidnight, 2147483647));
-    const driftInterval = setInterval(enforceMidnightLogout, 60000);
+    const driftInterval = setInterval(enforceMidnightLogout, 15000);
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') enforceMidnightLogout();
+    };
     window.addEventListener('focus', enforceMidnightLogout);
+    document.addEventListener('visibilitychange', onVisChange);
 
     return () => {
       clearTimeout(midnightTimer);
       clearInterval(driftInterval);
       window.removeEventListener('focus', enforceMidnightLogout);
+      document.removeEventListener('visibilitychange', onVisChange);
     };
   }, [staffSession]);
 
@@ -501,8 +495,8 @@ function AppCoordinator() {
     saveEmployees(updated);
     if (staffSession && staffSession.id === empId) {
       const updatedSession = { ...staffSession, ...patch };
-      setStaffSession(updatedSession);
-      saveStaffSession(updatedSession);
+      const stamped = saveStaffSession(updatedSession);
+      setStaffSession(stamped);
     }
   };
 
@@ -587,6 +581,55 @@ function AppCoordinator() {
     const updated = orders.map((o) => (o.id === orderId ? { ...o, ...nextPatch } : o));
     setOrders(updated);
     saveOrders(updated);
+  };
+
+  const handleAdminCreateOrder = (orderData) => {
+    const nowIso = new Date().toISOString();
+    const newOrder = {
+      id: orderData.id || `ORD-${Date.now().toString().slice(-6)}`,
+      vertical: orderData.vertical || 'food',
+      customerName: orderData.customerName || 'Walk-in Customer',
+      customerPhone: orderData.customerPhone || '',
+      customerEmail: orderData.customerEmail || '',
+      customer: orderData.customerPhone || orderData.customerEmail || orderData.customerName || 'Admin Order',
+      location: orderData.location || 'Phone / Manual Order',
+      shopId: orderData.shopId || '',
+      shopName: orderData.shopName || '',
+      items: Array.isArray(orderData.items) ? orderData.items : [],
+      subtotal: Number(orderData.subtotal || 0),
+      couponCode: orderData.couponCode || '',
+      discount: Number(orderData.discount || 0),
+      gst: Number(orderData.gst || 0),
+      deliveryFee: Number(orderData.deliveryFee || 0),
+      platformFee: Number(orderData.platformFee ?? 0.5),
+      tip: Number(orderData.tip || 0),
+      walletUsed: 0,
+      restaurantNote: orderData.restaurantNote || 'Placed by Admin',
+      deliveryNote: orderData.deliveryNote || '',
+      orderType: orderData.orderType || 'delivery',
+      scheduledFor: '',
+      needCutlery: false,
+      total: Number(orderData.total || 0),
+      savedAmount: 0,
+      paymentMethod: orderData.paymentMethod || 'Cash on Delivery (COD)',
+      paymentStatus: orderData.paymentStatus || 'Unpaid',
+      status: orderData.status || 'Preparing',
+      deliveryBoyId: orderData.deliveryBoyId || '',
+      chatThreads: { customer: [], shop: [], boy: [] },
+      adminMessages: [
+        {
+          id: `STAT-${Date.now()}`,
+          text: `Order placed by Admin (${orderData.status || 'Preparing'}).`,
+          sentAt: nowIso,
+        },
+      ],
+      placedByAdmin: true,
+      createdAt: nowIso,
+    };
+    const updated = [newOrder, ...orders];
+    setOrders(updated);
+    saveOrders(updated);
+    return newOrder;
   };
 
   const handleMarkCodReceived = (orderId, receivedBy) => {
@@ -1003,6 +1046,7 @@ function AppCoordinator() {
         orders={orders}
         onRefreshOrders={handleRefreshOrdersOnly}
         onUpdateOrder={handleUpdateOrder}
+        onCreateOrder={handleAdminCreateOrder}
         onMarkCodReceived={handleMarkCodReceived}
         onSendCustomerMessage={handleSendCustomerMessage}
         onSendOrderChat={handleSendOrderChat}

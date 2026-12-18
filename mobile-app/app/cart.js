@@ -625,8 +625,8 @@ export default function CartScreen() {
                 style={styles.autoTipRow}
                 onPress={() => setAutoTipEnabled((prev) => !prev)}
               >
-                <View style={[styles.checkbox, autoTipEnabled && styles.checkboxChecked]}>
-                  {autoTipEnabled && <Check size={12} color="#fff" />}
+                <View style={[styles.checkbox, Boolean(autoTipEnabled) && styles.checkboxChecked]}>
+                  {Boolean(autoTipEnabled) && <Check size={12} color="#fff" />}
                 </View>
                 <Text style={styles.autoTipText}>Add this tip automatically to future orders</Text>
               </TouchableOpacity>
@@ -999,20 +999,23 @@ const styles = StyleSheet.create({
   offerTitle: { fontSize: 14.5, fontWeight: '800', color: '#111827' },
   offerSub: { fontSize: 12, color: '#6B7280', marginTop: 2 },
   applySmallBtn: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingHorizontal: 14,
+    backgroundColor: 'rgba(255, 247, 237, 0.85)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(251, 146, 60, 0.45)',
+    paddingHorizontal: 15,
     paddingVertical: 7,
-    borderRadius: 9,
+    borderRadius: 999,
   },
   applySmallText: { color: '#EA580C', fontWeight: '800', fontSize: 13 },
   removeSmallBtn: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(254, 226, 226, 0.78)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(248, 113, 113, 0.45)',
+    paddingHorizontal: 13,
     paddingVertical: 7,
-    borderRadius: 9,
+    borderRadius: 999,
   },
   removeSmallText: { color: '#DC2626', fontWeight: '800', fontSize: 12 },
   couponErrBox: {
@@ -1027,16 +1030,22 @@ const styles = StyleSheet.create({
   couponErrText: { flex: 1, color: '#DC2626', fontSize: 12, fontWeight: '700' },
   walletHeadRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   walletApplyBtn: {
-    backgroundColor: '#0284c7',
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    backgroundColor: 'rgba(2, 132, 199, 0.88)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    paddingHorizontal: 16,
+    borderRadius: 999,
     justifyContent: 'center',
   },
   walletApplyText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   walletMaxBtn: {
-    backgroundColor: '#E0F2FE',
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(125, 211, 252, 0.5)',
+    paddingHorizontal: 13,
+    borderRadius: 999,
     justifyContent: 'center',
   },
   walletMaxText: { color: '#0284c7', fontWeight: '800', fontSize: 12 },
@@ -1141,10 +1150,18 @@ const styles = StyleSheet.create({
   bottomTotalLabel: { fontSize: 12, color: '#6B7280', fontWeight: '600' },
   bottomTotalVal: { fontSize: 21, fontWeight: '900', color: '#111827' },
   proceedBtn: {
-    backgroundColor: '#16A34A',
+    backgroundColor: 'rgba(22, 163, 74, 0.90)',
+    borderWidth: 1.3,
+    borderTopColor: 'rgba(255, 255, 255, 0.68)',
+    borderColor: 'rgba(74, 222, 128, 0.50)',
     paddingHorizontal: 26,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 999,
+    shadowColor: '#16A34A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
   proceedBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15 },
   emptyWrap: {
@@ -1156,7 +1173,15 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 20, fontWeight: '900', color: '#111827', marginBottom: 6 },
   emptySub: { textAlign: 'center', color: '#6B7280', marginBottom: 18 },
-  primaryBtn: { backgroundColor: '#16A34A', paddingHorizontal: 22, paddingVertical: 13, borderRadius: 12 },
+  primaryBtn: {
+    backgroundColor: 'rgba(22, 163, 74, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(74, 222, 128, 0.48)',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 999,
+  },
   primaryBtnText: { color: '#fff', fontWeight: '900' },
   modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
   modalCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18 },
@@ -1168,9 +1193,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: { fontSize: 17, fontWeight: '900', color: '#111827' },
   modalApplyBtn: {
-    backgroundColor: '#16A34A',
-    borderRadius: 10,
-    paddingHorizontal: 16,
+    backgroundColor: 'rgba(22, 163, 74, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(74, 222, 128, 0.48)',
+    borderRadius: 999,
+    paddingHorizontal: 18,
     justifyContent: 'center',
   },
   modalApplyText: { color: '#fff', fontWeight: '800' },

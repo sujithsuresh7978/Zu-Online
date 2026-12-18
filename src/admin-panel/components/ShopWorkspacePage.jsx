@@ -120,6 +120,9 @@ export default function ShopWorkspacePage({
   const [approvalStatus, setApprovalStatus] = useState(shop.approvalStatus || 'approved');
   const [specialMention, setSpecialMention] = useState(shop.specialMention || '');
   const [offerBadge, setOfferBadge] = useState(shop.offerBadge || '');
+  const [imageOfferText, setImageOfferText] = useState(shop.imageOfferText || '');
+  const [distanceKm, setDistanceKm] = useState(String(shop.distanceKm ?? 1.5));
+  const [sortOrder, setSortOrder] = useState(String(shop.sortOrder ?? 99));
   const [freeDelivery, setFreeDelivery] = useState(Boolean(shop.freeDelivery));
   const [hasTopOffer, setHasTopOffer] = useState(Boolean(shop.hasTopOffer));
   const [isBranded, setIsBranded] = useState(Boolean(shop.isBranded));
@@ -487,7 +490,10 @@ export default function ShopWorkspacePage({
       coverBannerImage,
       approvalStatus,
       specialMention: specialMention.trim(),
+      imageOfferText: imageOfferText.trim(),
       offerBadge: offerBadge.trim(),
+      distanceKm: Math.max(0.1, Number(distanceKm || 1.5)),
+      sortOrder: Number(sortOrder || 99),
       freeDelivery,
       hasTopOffer,
       isBranded,
@@ -1453,7 +1459,7 @@ export default function ShopWorkspacePage({
                 <input
                   type="file"
                   accept="image/*"
-                  style={{ fontSize: 12 }}
+                  style={{ fontSize: 12, marginBottom: 6 }}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
@@ -1461,8 +1467,21 @@ export default function ShopWorkspacePage({
                     setMainImage(cropped);
                   }}
                 />
+                <input
+                  type="url"
+                  className="form-input"
+                  placeholder="Or paste Image URL (https://...)"
+                  value={mainImage.startsWith('data:') ? '' : mainImage}
+                  onChange={(e) => setMainImage(e.target.value)}
+                  style={{ fontSize: 12, padding: '6px 10px' }}
+                />
                 {mainImage && (
-                  <img src={mainImage} alt="Outside cover" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                    <img src={mainImage} alt="Outside cover" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10 }} />
+                    <button type="button" className="danger-btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => setMainImage('')}>
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="detail-subcard">
@@ -1470,7 +1489,7 @@ export default function ShopWorkspacePage({
                 <input
                   type="file"
                   accept="image/*"
-                  style={{ fontSize: 12 }}
+                  style={{ fontSize: 12, marginBottom: 6 }}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
@@ -1478,8 +1497,21 @@ export default function ShopWorkspacePage({
                     setCoverBannerImage(banner);
                   }}
                 />
+                <input
+                  type="url"
+                  className="form-input"
+                  placeholder="Or paste Banner Image URL (https://...)"
+                  value={coverBannerImage.startsWith('data:') ? '' : coverBannerImage}
+                  onChange={(e) => setCoverBannerImage(e.target.value)}
+                  style={{ fontSize: 12, padding: '6px 10px' }}
+                />
                 {coverBannerImage && (
-                  <img src={coverBannerImage} alt="Top banner" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                    <img src={coverBannerImage} alt="Top banner" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10 }} />
+                    <button type="button" className="danger-btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => setCoverBannerImage('')}>
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1509,17 +1541,50 @@ export default function ShopWorkspacePage({
             </div>
 
             <div className="detail-subcard">
-              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers & Customer-Facing Visibility</b>
+              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers, Card Overlays & Customer-Facing Visibility</b>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label className="form-label">Offer Badge Text (shown on shop card)</label>
+                <div>
+                  <label className="form-label">Photo Overlay Promo Text (bottom-left of image)</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="e.g. 50% OFF up to €5"
+                    placeholder="e.g. FREE ITEM or 40% OFF UPTO €70"
+                    value={imageOfferText}
+                    onChange={(e) => setImageOfferText(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Cashback / Offer Pill Text</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 20% cashback upto €30"
                     value={offerBadge}
                     onChange={(e) => setOfferBadge(e.target.value)}
                   />
+                </div>
+                <div>
+                  <label className="form-label">Distance (km) & Sort Priority (1 = Top)</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      className="form-input"
+                      placeholder="km"
+                      value={distanceKm}
+                      onChange={(e) => setDistanceKm(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      className="form-input"
+                      placeholder="Priority"
+                      value={sortOrder}
+                      onChange={(e) => setSortOrder(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <label className="perm-check">
                   <input type="checkbox" checked={hasTopOffer} onChange={(e) => setHasTopOffer(e.target.checked)} />

@@ -23,7 +23,9 @@ import {
   AlertTriangle,
   Lock,
   ArrowLeft,
+  X,
 } from 'lucide-react';
+import { calculateBill } from '../../shared/services/billing';
 
 const ORDER_STATUSES = [
   'Preparing',
@@ -70,8 +72,12 @@ export default function OrdersSection({
   shops,
   foodItems = [],
   deliveryBoys,
+  zones = [],
+  coupons = [],
+  customersDirectory = [],
   selectedVertical,
   onUpdateOrder,
+  onCreateOrder,
   onRefreshOrders,
   onSendOrderChat,
   onSelectCustomerFromOrder,
@@ -109,6 +115,23 @@ export default function OrdersSection({
   // Order Item Edit / Replacement state
   const [replacingItemId, setReplacingItemId] = useState(null);
   const [codAddProductId, setCodAddProductId] = useState(foodItems[0]?.id || '');
+
+  // Admin Manual Order Creation state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createdOrderNotice, setCreatedOrderNotice] = useState('');
+  const [newOrdShopId, setNewOrdShopId] = useState(() => shops[0]?.id || '');
+  const [newOrdCustId, setNewOrdCustId] = useState('');
+  const [newOrdCustName, setNewOrdCustName] = useState('');
+  const [newOrdCustPhone, setNewOrdCustPhone] = useState('');
+  const [newOrdLocation, setNewOrdLocation] = useState('');
+  const [newOrdType, setNewOrdType] = useState('delivery');
+  const [newOrdPayMethod, setNewOrdPayMethod] = useState('Cash on Delivery (COD)');
+  const [newOrdPayStatus, setNewOrdPayStatus] = useState('Unpaid');
+  const [newOrdStatus, setNewOrdStatus] = useState('Preparing');
+  const [newOrdRiderId, setNewOrdRiderId] = useState('');
+  const [newOrdNote, setNewOrdNote] = useState('');
+  const [newOrdCoupon, setNewOrdCoupon] = useState('');
+  const [newOrdItemsMap, setNewOrdItemsMap] = useState({});
 
   const filteredOrders = orders.filter((o) => {
     if (selectedVertical && selectedVertical !== 'all' && (o.vertical || 'food') !== selectedVertical) {
@@ -766,6 +789,15 @@ export default function OrdersSection({
         <span className="ym-count-pill">{filteredOrders.length}</span>
       </div>
 
+      {createdOrderNotice && (
+        <div
+          className="otp-demo-box"
+          style={{ background: '#ecfdf5', borderColor: '#10b981', color: '#065f46', marginBottom: 10 }}
+        >
+          ✓ {createdOrderNotice}
+        </div>
+      )}
+
       <OrdersAutoRefreshBar
         orders={orders}
         onRefreshOrders={onRefreshOrders}
@@ -789,6 +821,20 @@ export default function OrdersSection({
           </div>
 
           <div className="ym-toolbar-actions">
+            {onCreateOrder && canEditStatus && (
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: 'auto', padding: '7px 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                onClick={() => {
+                  const firstShopId = newOrdShopId || shops[0]?.id || '';
+                  setNewOrdShopId(firstShopId);
+                  setShowCreateModal(true);
+                }}
+              >
+                <Plus size={14} /> Create Order
+              </button>
+            )}
             <button type="button" className="ym-tool-btn" onClick={handleExportCsv}>
               <Download size={14} /> Export
             </button>
@@ -971,6 +1017,356 @@ export default function OrdersSection({
           </table>
         </div>
       </div>
+
+      {/* Admin Create Manual Order Modal */}
+      {showCreateModal && (() => {
+        const selectedShop = shops.find((s) => s.id === newOrdShopId) || shops[0] || null;
+        const shopMenu = foodItems.filter(
+          (f) => f.shopId === (selectedShop?.id || '') && f.isAvailable !== false
+        );
+        const pickedCartItems = shopMenu
+          .filter((item) => Number(newOrdItemsMap[item.id] || 0) > 0)
+          .map((item) => ({
+            ...item,
+            qty: Number(newOrdItemsMap[item.id] || 0),
+          }));
+        const previewBill = calculateBill(
+          pickedCartItems,
+          shops,
+          zones,
+          newOrdLocation || selectedShop?.zone || '',
+          newOrdCoupon,
+          0,
+          0,
+          coupons,
+          { orderType: newOrdType }
+        );
+
+        const handlePickCustomer = (custId) => {
+          setNewOrdCustId(custId);
+          const found = customersDirectory.find((c) => (c.id || c.contact) === custId);
+          if (found) {
+            setNewOrdCustName(found.name || '');
+            setNewOrdCustPhone(found.phone || found.contact || '');
+            setNewOrdLocation(found.locationLabel || found.address || selectedShop?.zone || '');
+          }
+        };
+
+        const handleCreateOrderSubmit = (e) => {
+          e.preventDefault();
+          if (!selectedShop || pickedCartItems.length === 0) return;
+          const created = onCreateOrder({
+            vertical: selectedShop.vertical || 'food',
+            customerName: newOrdCustName.trim() || 'Walk-in Customer',
+            customerPhone: newOrdCustPhone.trim(),
+            location: newOrdLocation.trim() || selectedShop.zone || 'Admin Manual Order',
+            shopId: selectedShop.id,
+            shopName: selectedShop.name,
+            items: pickedCartItems.map((i) => ({
+              id: i.id,
+              name: i.name,
+              qty: i.qty,
+              price: Number(i.price),
+            })),
+            subtotal: previewBill.itemSubtotal,
+            couponCode: previewBill.coupon?.code || '',
+            discount: previewBill.couponDiscount,
+            gst: previewBill.gst,
+            deliveryFee: previewBill.deliveryFee,
+            platformFee: previewBill.platformFee,
+            total: previewBill.grandTotal,
+            paymentMethod: newOrdPayMethod,
+            paymentStatus: newOrdPayStatus,
+            status: newOrdStatus,
+            deliveryBoyId: newOrdRiderId,
+            orderType: newOrdType,
+            restaurantNote: newOrdNote.trim() || 'Placed by Admin',
+          });
+          setShowCreateModal(false);
+          setNewOrdItemsMap({});
+          setNewOrdNote('');
+          setNewOrdCoupon('');
+          setCreatedOrderNotice(
+            `Order ${created?.id || ''} placed for ${selectedShop.name} (€${previewBill.grandTotal.toFixed(2)})!`
+          );
+          setTimeout(() => setCreatedOrderNotice(''), 4000);
+        };
+
+        return (
+          <div
+            className="modal-backdrop"
+            style={{ zIndex: 120 }}
+            onClick={() => setShowCreateModal(false)}
+          >
+            <div
+              className="auth-card"
+              style={{ maxWidth: 680, width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
+                  Create Manual Order (Admin)
+                </h3>
+                <button
+                  type="button"
+                  className="nav-btn"
+                  style={{ padding: '4px 8px' }}
+                  onClick={() => setShowCreateModal(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateOrderSubmit} style={{ display: 'grid', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div>
+                    <label className="form-label">Select Existing Customer (Optional)</label>
+                    <select
+                      className="form-input"
+                      value={newOrdCustId}
+                      onChange={(e) => handlePickCustomer(e.target.value)}
+                    >
+                      <option value="">-- Enter New / Walk-in Details --</option>
+                      {customersDirectory.map((c) => (
+                        <option key={c.id || c.contact} value={c.id || c.contact}>
+                          {c.name || 'Customer'} ({c.phone || c.contact || c.email || 'No contact'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Select Restaurant / Shop *</label>
+                    <select
+                      className="form-input"
+                      value={selectedShop?.id || ''}
+                      onChange={(e) => {
+                        setNewOrdShopId(e.target.value);
+                        setNewOrdItemsMap({});
+                      }}
+                      required
+                    >
+                      {shops.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.zone || 'Default'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr', gap: 10 }}>
+                  <div>
+                    <label className="form-label">Customer Name *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Customer Name"
+                      value={newOrdCustName}
+                      onChange={(e) => setNewOrdCustName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Phone Number</label>
+                    <input
+                      type="tel"
+                      className="form-input"
+                      placeholder="+356 / Phone"
+                      value={newOrdCustPhone}
+                      onChange={(e) => setNewOrdCustPhone(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Delivery Location / Address</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Street, Area or Zone"
+                      value={newOrdLocation}
+                      onChange={(e) => setNewOrdLocation(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Shop Menu Picker */}
+                <div className="detail-subcard">
+                  <b style={{ display: 'block', marginBottom: 8 }}>
+                    Select Menu Items ({pickedCartItems.reduce((s, i) => s + i.qty, 0)} selected)
+                  </b>
+                  {shopMenu.length === 0 ? (
+                    <p className="section-subtitle" style={{ margin: 0 }}>
+                      No available menu items in this shop yet. Add items in Vendor / Food section first.
+                    </p>
+                  ) : (
+                    <div style={{ display: 'grid', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+                      {shopMenu.map((item) => {
+                        const qty = Number(newOrdItemsMap[item.id] || 0);
+                        return (
+                          <div
+                            key={item.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: qty > 0 ? '#f0fdf4' : '#f8fafc',
+                              border: `1px solid ${qty > 0 ? '#86efac' : '#e2e8f0'}`,
+                            }}
+                          >
+                            <div style={{ fontSize: 13 }}>
+                              <b>{item.name}</b>{' '}
+                              <span style={{ color: '#64748b' }}>• €{Number(item.price).toFixed(2)}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <button
+                                type="button"
+                                className="nav-btn"
+                                style={{ padding: '2px 9px', fontWeight: 800 }}
+                                onClick={() =>
+                                  setNewOrdItemsMap((prev) => ({
+                                    ...prev,
+                                    [item.id]: Math.max(0, Number(prev[item.id] || 0) - 1),
+                                  }))
+                                }
+                              >
+                                −
+                              </button>
+                              <span style={{ minWidth: 18, textAlign: 'center', fontWeight: 800 }}>{qty}</span>
+                              <button
+                                type="button"
+                                className="nav-btn"
+                                style={{ padding: '2px 9px', fontWeight: 800 }}
+                                onClick={() =>
+                                  setNewOrdItemsMap((prev) => ({
+                                    ...prev,
+                                    [item.id]: Number(prev[item.id] || 0) + 1,
+                                  }))
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                  <div>
+                    <label className="form-label">Order Type</label>
+                    <select className="form-input" value={newOrdType} onChange={(e) => setNewOrdType(e.target.value)}>
+                      <option value="delivery">Delivery</option>
+                      <option value="takeaway">Takeaway / Pickup</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Payment Method</label>
+                    <select
+                      className="form-input"
+                      value={newOrdPayMethod}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setNewOrdPayMethod(val);
+                        setNewOrdPayStatus(val.includes('Paid') ? 'Paid' : 'Unpaid');
+                      }}
+                    >
+                      <option value="Cash on Delivery (COD)">Cash on Delivery (COD)</option>
+                      <option value="Paid (Admin / Cash Received)">Paid (Admin / Cash)</option>
+                      <option value="UPI / Online Paid">UPI / Online Paid</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Initial Order Status</label>
+                    <select className="form-input" value={newOrdStatus} onChange={(e) => setNewOrdStatus(e.target.value)}>
+                      <option value="Pending">Pending</option>
+                      <option value="Preparing">Preparing</option>
+                      <option value="Ready">Ready</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Assign Rider (Optional)</label>
+                    <select className="form-input" value={newOrdRiderId} onChange={(e) => setNewOrdRiderId(e.target.value)}>
+                      <option value="">-- Assign Later --</option>
+                      {deliveryBoys.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.zone})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div>
+                    <label className="form-label">Coupon Code (Optional)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. ZU50"
+                      value={newOrdCoupon}
+                      onChange={(e) => setNewOrdCoupon(e.target.value.toUpperCase())}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Order / Kitchen Note</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. Call on arrival"
+                      value={newOrdNote}
+                      onChange={(e) => setNewOrdNote(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Bill Summary Box */}
+                <div className="otp-demo-box" style={{ marginBottom: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span>Items Subtotal:</span>
+                    <b>€{previewBill.itemSubtotal.toFixed(2)}</b>
+                  </div>
+                  {previewBill.couponDiscount > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#16a34a' }}>
+                      <span>Coupon Discount:</span>
+                      <b>-€{previewBill.couponDiscount.toFixed(2)}</b>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span>Delivery Fee + Platform Fee + GST:</span>
+                    <b>€{(previewBill.deliveryFee + previewBill.platformFee + previewBill.gst).toFixed(2)}</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 900, marginTop: 6, borderTop: '1px dashed #cbd5e1', paddingTop: 6 }}>
+                    <span>Grand Total:</span>
+                    <span style={{ color: '#0284c7' }}>€{previewBill.grandTotal.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ width: 'auto' }}
+                    onClick={() => setShowCreateModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    style={{ width: 'auto', opacity: pickedCartItems.length === 0 ? 0.5 : 1 }}
+                    disabled={pickedCartItems.length === 0}
+                  >
+                    Place Admin Order (€{previewBill.grandTotal.toFixed(2)})
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -143,17 +143,16 @@ export default function LoginScreen({ onLoginSuccess }) {
     try {
       setContact('test@zuonline.com');
       setPassword('test1234');
+      let resolvedUser = null;
       try {
         const res = await mobileApi.auth.loginPassword('test@zuonline.com', 'test1234');
-        if (res?.user) {
-          await onLoginSuccess({ ...res.user, keepSignedIn: true });
-          return;
-        }
+        if (res?.user) resolvedUser = { ...res.user, keepSignedIn: true };
       } catch {
         // Offline/unreachable backend fallback
       }
-      await onLoginSuccess(buildTempDemoUser('test@zuonline.com'));
-    } finally {
+      setLoading(false);
+      await onLoginSuccess(resolvedUser || buildTempDemoUser('test@zuonline.com'));
+    } catch {
       setLoading(false);
     }
   };
@@ -358,8 +357,8 @@ export default function LoginScreen({ onLoginSuccess }) {
                     style={styles.checkRow}
                     onPress={() => setKeepSignedIn((v) => !v)}
                   >
-                    <View style={[styles.checkbox, keepSignedIn && styles.checkboxChecked]}>
-                      {keepSignedIn && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                    <View style={[styles.checkbox, Boolean(keepSignedIn) && styles.checkboxChecked]}>
+                      {Boolean(keepSignedIn) && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
                     </View>
                     <Text style={styles.optionLabel}>Keep me signed in</Text>
                   </TouchableOpacity>
@@ -374,8 +373,8 @@ export default function LoginScreen({ onLoginSuccess }) {
                     style={[styles.checkRow, { marginBottom: 14 }]}
                     onPress={() => setAgreedTerms((v) => !v)}
                   >
-                    <View style={[styles.checkbox, agreedTerms && styles.checkboxChecked]}>
-                      {agreedTerms && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                    <View style={[styles.checkbox, Boolean(agreedTerms) && styles.checkboxChecked]}>
+                      {Boolean(agreedTerms) && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
                     </View>
                     <Text style={styles.optionLabel}>
                       I agree to the <Text style={styles.greenInline}>Terms & Conditions</Text>
@@ -634,15 +633,19 @@ const styles = StyleSheet.create({
   greenInline: { color: '#4D7C1F', fontWeight: '800' },
 
   loginBtn: {
-    backgroundColor: '#528024',
-    borderRadius: 18,
-    height: 52,
+    backgroundColor: 'rgba(82, 128, 36, 0.90)',
+    borderRadius: 999,
+    height: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    borderWidth: 1.3,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(163, 230, 53, 0.42)',
+    elevation: 6,
     shadowColor: '#3F6212',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.26,
+    shadowRadius: 12,
   },
   loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
 
@@ -675,10 +678,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     height: 48,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.84)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.98)',
+    borderColor: 'rgba(203, 213, 225, 0.65)',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   socialBtnText: { fontSize: 14.5, fontWeight: '700', color: '#111827' },
 

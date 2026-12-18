@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import SplashScreen from '../src/components/SplashScreen';
 import LoginScreen from '../src/components/LoginScreen';
 import LocationGate from '../src/components/LocationGate';
 import ShopSwitchModal from '../src/components/ShopSwitchModal';
+import GlassDialogModal from '../src/components/GlassDialogModal';
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
@@ -40,6 +41,7 @@ class AppErrorBoundary extends React.Component {
 }
 
 function AppShell() {
+  const router = useRouter();
   const {
     hydrated,
     showSplash,
@@ -54,10 +56,37 @@ function AppShell() {
     isDark,
   } = useApp();
 
-  if (!hydrated) return null;
+  const isMainShellReady = Boolean(hydrated && !showSplash && user && savedLocation);
+  const prevMainReadyRef = useRef(false);
 
-  if (showSplash) {
-    return <SplashScreen isLoggedIn={Boolean(user)} onFinish={finishSplash} />;
+  useEffect(() => {
+    if (isMainShellReady && !prevMainReadyRef.current) {
+      prevMainReadyRef.current = true;
+      // Guarantee fresh login/location completion always lands on Category Hub (index), never Food Home
+      const timer = setTimeout(() => {
+        try {
+          router.replace('/(tabs)');
+        } catch {
+          // ignore if navigator is still mounting
+        }
+      }, 60);
+      return () => clearTimeout(timer);
+    } else if (!isMainShellReady) {
+      prevMainReadyRef.current = false;
+    }
+  }, [isMainShellReady, router]);
+
+  // Show brand SplashScreen immediately on frame 0 (even while AsyncStorage hydrates) so user never sees a blank loading flash
+  if (!hydrated || showSplash) {
+    return (
+      <SplashScreen
+        isLoggedIn={Boolean(user)}
+        ready={hydrated}
+        onFinish={() => {
+          if (hydrated) finishSplash();
+        }}
+      />
+    );
   }
 
   if (!user) {
@@ -72,6 +101,7 @@ function AppShell() {
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={isDark ? '#0B1120' : '#FFFFFF'} />
       <Stack
+        initialRouteName="(tabs)"
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: isDark ? '#0D0F11' : '#F8FAFC' },
@@ -96,6 +126,7 @@ function AppShell() {
       </Stack>
 
       <ShopSwitchModal />
+      <GlassDialogModal />
 
       <Modal
         visible={editingLocation}

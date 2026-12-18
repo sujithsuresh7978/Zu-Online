@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Easing,
   ScrollView,
@@ -25,7 +24,7 @@ import {
 export default function OrderTrackerScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const { orders, setOrders, user, cancelCustomerOrder } = useApp();
+  const { orders, setOrders, user, cancelCustomerOrder, showDialog } = useApp();
   const [thread, setThread] = useState('customer');
   const [message, setMessage] = useState('');
   const [trackWidth, setTrackWidth] = useState(0);
@@ -73,18 +72,18 @@ export default function OrderTrackerScreen() {
   const messages = order.chatThreads?.[thread] || [];
 
   const handleCancelOrder = () => {
-    Alert.alert(
-      'Cancel Order?',
-      `Are you sure you want to cancel order ${order.id}? Any wallet amount used will be refunded automatically.`,
-      [
-        { text: 'Keep Order', style: 'cancel' },
-        {
-          text: 'Yes, Cancel Order',
-          style: 'destructive',
-          onPress: () => cancelCustomerOrder(order.id),
-        },
-      ]
-    );
+    showDialog({
+      title: 'Cancel Order?',
+      message: `Are you sure you want to cancel order ${order.id} from ${order.shopName || 'this store'}?`,
+      highlightNote:
+        Number(order.walletUsed || 0) > 0
+          ? `€${Number(order.walletUsed).toFixed(2)} paid from zu Wallet will be refunded automatically.`
+          : 'Any wallet balance used for this order is refunded automatically.',
+      tone: 'danger',
+      cancelText: 'Keep Order',
+      confirmText: 'Yes, Cancel',
+      onConfirm: () => cancelCustomerOrder(order.id),
+    });
   };
 
   const sendMessage = async () => {
@@ -426,13 +425,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: 'rgba(254, 226, 226, 0.72)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: 'rgba(248, 113, 113, 0.45)',
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  cancelBtnText: { color: '#dc2626', fontWeight: '800', fontSize: 13.5 },
+  cancelBtnText: { color: '#dc2626', fontWeight: '900', fontSize: 13.5 },
 
   secTitle: { fontSize: 15.5, fontWeight: '900', color: '#0f172a', marginBottom: 10 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 },
@@ -444,8 +449,21 @@ const styles = StyleSheet.create({
   totalVal: { fontSize: 16, fontWeight: '900', color: '#16a34a' },
 
   threadTabs: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  threadTab: { flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: '#f1f5f9', alignItems: 'center' },
-  threadTabActive: { backgroundColor: '#0284c7' },
+  threadTab: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: 'rgba(241, 245, 249, 0.85)',
+    borderWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(203, 213, 225, 0.65)',
+    alignItems: 'center',
+  },
+  threadTabActive: {
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+  },
   threadText: { fontWeight: '800', fontSize: 12.5, color: '#334155' },
   chatBox: { backgroundColor: '#f8fafc', borderRadius: 12, padding: 10, minHeight: 90, marginBottom: 10 },
   noMsg: { textAlign: 'center', color: '#94a3b8', paddingVertical: 20, fontSize: 12.5 },
@@ -453,6 +471,16 @@ const styles = StyleSheet.create({
   msgSender: { fontSize: 11, fontWeight: '800', color: '#0284c7' },
   msgText: { fontSize: 13.5, color: '#0f172a', marginTop: 2 },
   inputRow: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13.5 },
-  sendBtn: { backgroundColor: '#0284c7', borderRadius: 10, width: 42, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, fontSize: 13.5 },
+  sendBtn: {
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    borderRadius: 999,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

@@ -8,6 +8,7 @@ export default function TabsLayout() {
   const { isDark } = useApp();
   return (
     <Tabs
+      initialRouteName="index"
       screenOptions={{
         tabBarActiveTintColor: '#EA580C',
         tabBarInactiveTintColor: isDark ? '#9CA3AF' : '#6B7280',

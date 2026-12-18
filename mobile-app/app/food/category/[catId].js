@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   ScrollView,
@@ -53,6 +52,7 @@ export default function CategoryProductsScreen() {
     updateCartQty,
     cart,
     language,
+    showDialog,
     isDark,
   } = useApp();
 
@@ -243,7 +243,7 @@ export default function CategoryProductsScreen() {
 
           {/* Top-left overlaid badges (Yellow Popular + Red -% OFF) */}
           <View style={styles.badgeStack}>
-            {isPopular && (
+            {Boolean(isPopular) && (
               <View style={styles.popularBadge}>
                 <Text style={styles.popularText}>Popular</Text>
               </View>
@@ -322,7 +322,9 @@ export default function CategoryProductsScreen() {
             </View>
 
             <View style={styles.storeMetaRow}>
-              {shop.isBranded && <Text style={[styles.metaMuted, { color: muted }]}>Sponsored • </Text>}
+              {Boolean(shop.isBranded) && (
+                <Text style={[styles.metaMuted, { color: muted }]}>Sponsored • </Text>
+              )}
               <Bike size={12} color="#F87171" />
               <Text style={styles.metaFee}> €{deliveryFee.toFixed(2)}</Text>
               <Text style={[styles.metaMuted, { color: muted }]}> • </Text>
@@ -498,7 +500,6 @@ export default function CategoryProductsScreen() {
         initialNumToRender={5}
         maxToRenderPerBatch={6}
         windowSize={5}
-        removeClippedSubviews
         contentContainerStyle={{ paddingBottom: cart.length > 0 ? 110 : 34 }}
         ListHeaderComponent={
           <View style={styles.resultsBar}>
@@ -509,10 +510,13 @@ export default function CategoryProductsScreen() {
               <TouchableOpacity
                 style={styles.howRow}
                 onPress={() =>
-                  Alert.alert(
-                    'Search & Ranking',
-                    'Open restaurants matching your category and filters are ranked by popularity, offers, and delivery speed.'
-                  )
+                  showDialog({
+                    title: 'Search & Ranking',
+                    message:
+                      'Open stores matching your category and filters are ranked by popularity, active offers, and delivery speed.',
+                    tone: 'info',
+                    confirmText: 'Got It',
+                  })
                 }
               >
                 <Text style={[styles.howText, { color: muted }]}>How does the search work?</Text>
@@ -730,6 +734,14 @@ const styles = StyleSheet.create({
   emptyWrap: { alignItems: 'center', paddingVertical: 50, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 16, fontWeight: '800', marginBottom: 6 },
   emptySub: { fontSize: 13, textAlign: 'center', marginBottom: 16 },
-  resetBtn: { backgroundColor: '#22C55E', borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
-  resetBtnText: { color: '#0D0F11', fontWeight: '900', fontSize: 13 },
+  resetBtn: {
+    backgroundColor: 'rgba(34, 197, 94, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(134, 239, 172, 0.5)',
+    borderRadius: 999,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+  },
+  resetBtnText: { color: '#052E16', fontWeight: '900', fontSize: 13.5 },
 });

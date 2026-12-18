@@ -94,6 +94,7 @@ export default function StaffPortalPage({
   orders,
   onRefreshOrders,
   onUpdateOrder,
+  onCreateOrder,
   onMarkCodReceived,
   onSendCustomerMessage,
   onSendOrderChat,
@@ -946,8 +947,12 @@ export default function StaffPortalPage({
               shops={scopedShops}
               foodItems={scopedFoodItems}
               deliveryBoys={deliveryBoys}
+              zones={zones}
+              coupons={coupons}
+              customersDirectory={customersDirectory}
               selectedVertical={selectedVertical}
               onUpdateOrder={onUpdateOrder}
+              onCreateOrder={onCreateOrder}
               onRefreshOrders={onRefreshOrders}
               onSendOrderChat={onSendOrderChat}
               onSelectCustomerFromOrder={openCustomerFromOrder}
@@ -980,8 +985,12 @@ export default function StaffPortalPage({
                   shops={scopedShops}
                   foodItems={scopedFoodItems}
                   deliveryBoys={deliveryBoys}
+                  zones={zones}
+                  coupons={coupons}
+                  customersDirectory={customersDirectory}
                   selectedVertical={selectedVertical}
                   onUpdateOrder={onUpdateOrder}
+                  onCreateOrder={onCreateOrder}
                   onRefreshOrders={onRefreshOrders}
                   onSendOrderChat={onSendOrderChat}
                   onSelectCustomerFromOrder={openCustomerFromOrder}

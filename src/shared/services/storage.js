@@ -20,7 +20,7 @@ import {
   unsealRiderSecrets,
   unsealShopSecrets,
 } from './security';
-import { API_BASE_URL, api, getAuthToken, getSocket } from './api';
+import { API_BASE_URL, api, getAuthToken, getSocket, setAuthToken } from './api';
 
 const KEYS = {
   USER: 'zu_online_user',
@@ -744,15 +744,20 @@ export function getNextMidnightTimestamp(now = new Date()) {
   return next.getTime();
 }
 
+export function isStaffSessionExpired(session, now = new Date()) {
+  if (!session || typeof session !== 'object') return true;
+  if (!session.expiresAtMidnight || !session.sessionDate) return true;
+  const todayKey = getTodayLocalDateKey(now);
+  return (
+    now.getTime() >= Number(session.expiresAtMidnight) ||
+    session.sessionDate !== todayKey
+  );
+}
+
 export function getStaffSession() {
   const session = safeRead(KEYS.STAFF_SESSION, null);
   if (!session) return null;
-  const now = new Date();
-  const todayKey = getTodayLocalDateKey(now);
-  const expiredByMidnight =
-    (session.expiresAtMidnight && now.getTime() >= Number(session.expiresAtMidnight)) ||
-    (session.sessionDate && session.sessionDate !== todayKey);
-  if (expiredByMidnight) {
+  if (isStaffSessionExpired(session, new Date())) {
     try {
       localStorage.removeItem(KEYS.STAFF_SESSION);
       setAuthToken('');
@@ -765,7 +770,7 @@ export function getStaffSession() {
 }
 
 export function saveStaffSession(emp) {
-  if (!emp) return;
+  if (!emp) return null;
   const now = new Date();
   const stamped = {
     ...emp,
@@ -773,6 +778,7 @@ export function saveStaffSession(emp) {
     expiresAtMidnight: emp.expiresAtMidnight || getNextMidnightTimestamp(now),
   };
   safeWrite(KEYS.STAFF_SESSION, stamped);
+  return stamped;
 }
 
 export function clearStaffSession() {

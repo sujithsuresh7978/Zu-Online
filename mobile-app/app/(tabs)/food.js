@@ -16,6 +16,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  ArrowUp,
+  Bike,
   ChevronDown,
   Clock,
   Heart,
@@ -23,10 +25,10 @@ import {
   Search,
   SlidersHorizontal,
   Star,
+  Wallet,
   X,
 } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
-import { lightTheme } from '../../src/theme';
 import { sortFoodCategoriesByTime } from '../../src/utils/timeSort';
 import { getShopHeroPhoto, resolveImageSource } from '../../src/utils/images';
 import BottomCartBar from '../../src/components/BottomCartBar';
@@ -64,6 +66,8 @@ export default function FoodScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const scrollRef = useRef(null);
   const bannerScrollRef = useRef(null);
 
   const heroBanners = useMemo(() => {
@@ -158,19 +162,26 @@ export default function FoodScreen() {
       })
       .sort((a, b) => {
         if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+        const priDiff = Number(a.sortOrder ?? 99) - Number(b.sortOrder ?? 99);
+        if (priDiff !== 0) return priDiff;
         return Number(a.distanceKm || 99) - Number(b.distanceKm || 99);
       });
   }, [shops, foodItems, searchQuery, activeFilter]);
-
-  const nearbyShops = useMemo(() => filteredShops.slice(0, 12), [filteredShops]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar style="light" backgroundColor="#A66D00" />
       <ScrollView
+        ref={scrollRef}
         style={[styles.scroll, isDark && { backgroundColor: '#0D0F11' }]}
         contentContainerStyle={{ paddingBottom: cart.length > 0 ? 150 : 95 }}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          if (y > 260 && !showBackToTop) setShowBackToTop(true);
+          else if (y <= 260 && showBackToTop) setShowBackToTop(false);
+        }}
         refreshControl={
           <RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#D97706" />
         }
@@ -359,99 +370,6 @@ export default function FoodScreen() {
           )}
         </View>
 
-        {/* ===== "Nearby Stores" Horizontal Strip ===== */}
-        {nearbyShops.length > 0 && (
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={[styles.sectionHeading, isDark && { color: '#F8FAFC' }]}>Nearby Stores</Text>
-                <View
-                  style={[styles.syncDot, { backgroundColor: backendOnline ? '#22C55E' : '#F59E0B' }]}
-                />
-              </View>
-            </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.nearbyScroll}
-            >
-              {nearbyShops.map((shop) => {
-                const isFav = favShopIds.includes(shop.id);
-                const heroPhoto = resolveImageSource(getShopHeroPhoto(shop, foodItems));
-
-                return (
-                  <TouchableOpacity
-                    key={shop.id}
-                    style={[
-                      styles.nearbyCard,
-                      isDark && { backgroundColor: '#181B1F', borderColor: '#2A3040' },
-                      !shop.isOpen && styles.nearbyCardClosed,
-                    ]}
-                    activeOpacity={shop.isOpen ? 0.88 : 1}
-                    onPress={() => {
-                      if (shop.isOpen) router.push(`/shop/${shop.id}`);
-                    }}
-                  >
-                    <View style={styles.nearbyThumbWrap}>
-                      {heroPhoto ? (
-                        <Image source={heroPhoto} style={styles.nearbyImg} resizeMode="cover" />
-                      ) : (
-                        <View style={styles.nearbyPlaceholder}>
-                          <Text style={{ fontSize: 34 }}>{shop.emoji || '🏪'}</Text>
-                        </View>
-                      )}
-                      {!shop.isOpen && (
-                        <View style={styles.closedOverlay}>
-                          <Text style={styles.closedText}>CLOSED</Text>
-                        </View>
-                      )}
-                      <TouchableOpacity
-                        style={styles.favBtn}
-                        onPress={() => toggleFavShop(shop.id)}
-                      >
-                        <Heart
-                          size={15}
-                          color={isFav ? '#EF4444' : '#FFFFFF'}
-                          fill={isFav ? '#EF4444' : 'rgba(0,0,0,0.35)'}
-                        />
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.nearbyInfo}>
-                      <Text style={[styles.nearbyName, isDark && { color: '#F8FAFC' }]} numberOfLines={1}>
-                        {shop.name}
-                      </Text>
-                      <View style={styles.nearbyMeta}>
-                        <Clock size={11} color="#6B7280" />
-                        <Text style={styles.nearbyTime}> {shop.time || '15-25 min'}</Text>
-                        <Text style={styles.nearbyTime}> • </Text>
-                        <Star size={11} color="#16A34A" fill="#16A34A" />
-                        <Text style={[styles.nearbyRating, isDark && { color: '#F8FAFC' }]}> {shop.rating || '4.5'}</Text>
-                      </View>
-                      <Text style={styles.nearbyCuisine} numberOfLines={1}>
-                        {shop.cuisine || shop.zone || 'Malta'}
-                      </Text>
-                      <View style={styles.nearbyBadges}>
-                        {shop.freeDelivery && (
-                          <View style={styles.badgeFree}>
-                            <Text style={styles.badgeFreeText}>FREE DELIVERY</Text>
-                          </View>
-                        )}
-                        {!!shop.offerBadge && (
-                          <View style={styles.badgeCashback}>
-                            <Text style={styles.badgeCashbackText}>{shop.offerBadge}</Text>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
-
         {/* ===== Food Mid Promotional Banners ===== */}
         {midBanners.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bannerRow}>
@@ -467,11 +385,19 @@ export default function FoodScreen() {
           </ScrollView>
         )}
 
-        {/* ===== Full Restaurants List ===== */}
+        {/* ===== Nearby Stores (Exact Vertical Portrait Card List) ===== */}
         <View style={styles.sectionBlock}>
-          <Text style={[styles.sectionHeading, isDark && { color: '#F8FAFC' }]}>
-            Restaurants in {location?.label || 'Your Area'} ({filteredShops.length})
-          </Text>
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={[styles.sectionHeading, isDark && { color: '#F8FAFC' }]}>
+                Nearby Stores
+              </Text>
+              <View
+                style={[styles.syncDot, { backgroundColor: backendOnline ? '#22C55E' : '#F59E0B' }]}
+              />
+            </View>
+            <Text style={styles.storeCountText}>{filteredShops.length} stores</Text>
+          </View>
 
           {filteredShops.length === 0 ? (
             <View style={styles.emptyBox}>
@@ -490,28 +416,59 @@ export default function FoodScreen() {
             filteredShops.map((shop) => {
               const isFav = favShopIds.includes(shop.id);
               const heroPhoto = resolveImageSource(getShopHeroPhoto(shop, foodItems));
+              const rawOffer = String(shop.offerBadge || '').trim();
+              const photoOverlayText =
+                String(shop.imageOfferText || '').trim() ||
+                (shop.hasTopOffer &&
+                rawOffer &&
+                !rawOffer.toLowerCase().includes('cashback') &&
+                rawOffer.toUpperCase() !== 'FREE DELIVERY'
+                  ? rawOffer.toUpperCase()
+                  : '');
+              const bottomPillOffer =
+                rawOffer && rawOffer.toUpperCase() !== 'FREE DELIVERY' ? rawOffer : '';
 
               return (
                 <TouchableOpacity
                   key={shop.id}
-                  style={[
-                    styles.storeCard,
-                    isDark && { backgroundColor: '#181B1F', borderColor: '#2A3040' },
-                    !shop.isOpen && styles.storeCardClosed,
-                  ]}
+                  style={[styles.nearbyRowCard, !shop.isOpen && styles.storeCardClosed]}
                   activeOpacity={shop.isOpen ? 0.88 : 1}
                   onPress={() => {
                     if (shop.isOpen) router.push(`/shop/${shop.id}`);
                   }}
                 >
-                  <View style={styles.storeThumb}>
+                  {/* Left Rounded Portrait Image */}
+                  <View style={[styles.nearbyPortraitBox, isDark && { backgroundColor: '#1E293B' }]}>
                     {heroPhoto ? (
                       <Image source={heroPhoto} style={styles.storeImg} resizeMode="cover" />
                     ) : (
                       <View style={styles.storeThumbInner}>
-                        <Text style={{ fontSize: 32 }}>{shop.emoji || '🏪'}</Text>
+                        <Text style={{ fontSize: 38 }}>{shop.emoji || '🍲'}</Text>
                       </View>
                     )}
+
+                    {/* Top-right Favorite Heart */}
+                    <TouchableOpacity
+                      style={styles.portraitFavBtn}
+                      onPress={() => toggleFavShop(shop.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Heart
+                        size={19}
+                        color={isFav ? '#EF4444' : '#FFFFFF'}
+                        fill={isFav ? '#EF4444' : 'rgba(0,0,0,0.32)'}
+                      />
+                    </TouchableOpacity>
+
+                    {/* Bottom-left bold white promo text */}
+                    {!!photoOverlayText && shop.isOpen && (
+                      <View style={styles.portraitBottomScrim}>
+                        <Text style={styles.portraitOverlayText} numberOfLines={2}>
+                          {photoOverlayText}
+                        </Text>
+                      </View>
+                    )}
+
                     {!shop.isOpen && (
                       <View style={styles.closedOverlay}>
                         <Text style={styles.closedText}>CLOSED</Text>
@@ -519,47 +476,81 @@ export default function FoodScreen() {
                     )}
                   </View>
 
-                  <View style={styles.storeInfo}>
-                    <View style={styles.storeTopRow}>
-                      <Text style={[styles.storeName, isDark && { color: '#F8FAFC' }]} numberOfLines={1}>
-                        {shop.name}
-                      </Text>
-                      <TouchableOpacity onPress={() => toggleFavShop(shop.id)} style={{ padding: 2 }}>
-                        <Heart
-                          size={17}
-                          color={isFav ? '#EF4444' : '#94A3B8'}
-                          fill={isFav ? '#EF4444' : 'transparent'}
-                        />
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.storeMeta}>
-                      <Star size={12} color="#16A34A" fill="#16A34A" />
-                      <Text style={[styles.storeRating, isDark && { color: '#F8FAFC' }]}>
-                        {' '}
-                        {shop.rating || '4.5'} ({shop.reviewCount || '0'})
-                      </Text>
-                      <Text style={styles.storeMetaSep}> • </Text>
-                      <Clock size={12} color="#64748B" />
-                      <Text style={styles.storeTime}> {shop.time || '15-25 min'}</Text>
-                    </View>
-
-                    <Text style={styles.storeCuisine} numberOfLines={1}>
-                      {shop.cuisine} • {shop.zone || 'Malta'}
+                  {/* Right Store Details */}
+                  <View style={styles.nearbyRightCol}>
+                    <Text
+                      style={[styles.nearbyStoreName, isDark && { color: '#F8FAFC' }]}
+                      numberOfLines={1}
+                    >
+                      {shop.name}
                     </Text>
 
-                    <View style={styles.nearbyBadges}>
-                      {shop.freeDelivery && (
-                        <View style={styles.badgeFree}>
-                          <Text style={styles.badgeFreeText}>FREE DELIVERY</Text>
-                        </View>
-                      )}
-                      {!!shop.offerBadge && (
-                        <View style={styles.badgeCashback}>
-                          <Text style={styles.badgeCashbackText}>{shop.offerBadge}</Text>
-                        </View>
-                      )}
+                    <View style={styles.nearbyRatingRow}>
+                      <View style={styles.greenStarCircle}>
+                        <Star size={9.5} color="#FFFFFF" fill="#FFFFFF" />
+                      </View>
+                      <Text style={[styles.nearbyRatingBold, isDark && { color: '#E2E8F0' }]}>
+                        {Number(shop.rating || 4.5).toFixed(1)} ({shop.reviewCount || '100+'}) •{' '}
+                        {shop.time || '15-30 min'}
+                      </Text>
                     </View>
+
+                    <Text
+                      style={[styles.nearbyCuisineText, isDark && { color: '#94A3B8' }]}
+                      numberOfLines={1}
+                    >
+                      {shop.cuisine || 'Multi-Cuisine'}
+                    </Text>
+
+                    <Text
+                      style={[styles.nearbyDistanceText, isDark && { color: '#64748B' }]}
+                      numberOfLines={1}
+                    >
+                      {shop.zone || location?.label || 'Nearby'} •{' '}
+                      {Number(shop.distanceKm || 1.5).toFixed(1)} km away
+                    </Text>
+
+                    {(Boolean(shop.freeDelivery) || !!bottomPillOffer) && (
+                      <View style={styles.nearbyPillsStack}>
+                        {Boolean(shop.freeDelivery) && (
+                          <View
+                            style={[
+                              styles.freeDeliveryPill,
+                              isDark && { backgroundColor: '#2E1065' },
+                            ]}
+                          >
+                            <Bike size={12} color={isDark ? '#D8B4FE' : '#7E22CE'} />
+                            <Text
+                              style={[
+                                styles.freeDeliveryPillText,
+                                isDark && { color: '#D8B4FE' },
+                              ]}
+                            >
+                              FREE DELIVERY
+                            </Text>
+                          </View>
+                        )}
+                        {!!bottomPillOffer && (
+                          <View
+                            style={[
+                              styles.cashbackPill,
+                              isDark && { backgroundColor: '#451A03' },
+                            ]}
+                          >
+                            <Wallet size={12} color={isDark ? '#FBBF24' : '#D97706'} />
+                            <Text
+                              style={[
+                                styles.cashbackPillText,
+                                isDark && { color: '#FBBF24' },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {bottomPillOffer}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
                   </View>
                 </TouchableOpacity>
               );
@@ -567,6 +558,19 @@ export default function FoodScreen() {
           )}
         </View>
       </ScrollView>
+
+      {Boolean(showBackToTop) && (
+        <TouchableOpacity
+          style={[styles.backToTopPill, isDark && styles.backToTopPillDark]}
+          activeOpacity={0.85}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+        >
+          <View style={[styles.backToTopIconCircle, isDark && { backgroundColor: '#F8FAFC' }]}>
+            <ArrowUp size={12} color={isDark ? '#111827' : '#FFFFFF'} strokeWidth={2.8} />
+          </View>
+          <Text style={[styles.backToTopText, isDark && { color: '#F8FAFC' }]}>Back to top</Text>
+        </TouchableOpacity>
+      )}
 
       <BottomOrderTracker bottomOffset={10} />
       <BottomCartBar bottomOffset={10} />
@@ -722,57 +726,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  nearbyScroll: { gap: 12, paddingBottom: 8 },
-  nearbyCard: {
-    width: 268,
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    elevation: 2,
-    gap: 10,
-  },
-  nearbyCardClosed: { opacity: 0.65 },
-  nearbyThumbWrap: {
-    width: 94,
-    height: 94,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#F3F4F6',
-  },
-  nearbyImg: { width: '100%', height: '100%' },
-  nearbyPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   closedOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(17,24,39,0.68)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closedText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
-  favBtn: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearbyInfo: { flex: 1, justifyContent: 'space-between' },
-  nearbyName: { fontSize: 15, fontWeight: '800', color: '#111827' },
-  nearbyMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  nearbyTime: { fontSize: 11.5, color: '#6B7280', fontWeight: '600' },
-  nearbyRating: { fontSize: 11.5, color: '#111827', fontWeight: '800' },
-  nearbyCuisine: { fontSize: 11.5, color: '#6B7280', marginTop: 2 },
-  nearbyBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
-  badgeFree: { backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
-  badgeFreeText: { color: '#15803D', fontSize: 9, fontWeight: '800' },
-  badgeCashback: { backgroundColor: '#FEF3C7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
-  badgeCashbackText: { color: '#B45309', fontSize: 9, fontWeight: '800' },
+  closedText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.6 },
 
   bannerRow: { paddingHorizontal: 16, paddingTop: 16, gap: 12 },
   midPromoBanner: {
@@ -795,35 +755,164 @@ const styles = StyleSheet.create({
   midPromoTitle: { fontSize: 14.5, fontWeight: '900', color: '#0F172A' },
   midPromoSub: { fontSize: 12, color: '#475569', marginTop: 3 },
 
-  storeCard: {
+  storeCountText: { fontSize: 12, fontWeight: '700', color: '#6B7280', marginBottom: 10 },
+  nearbyRowCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 11,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginBottom: 12,
-    gap: 12,
-    elevation: 2,
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 18,
   },
-  storeCardClosed: { opacity: 0.65 },
-  storeThumb: {
-    width: 96,
-    height: 96,
-    borderRadius: 13,
+  storeCardClosed: { opacity: 0.6 },
+  nearbyPortraitBox: {
+    width: 124,
+    height: 146,
+    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#F3F4F6',
   },
   storeImg: { width: '100%', height: '100%' },
   storeThumbInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  storeInfo: { flex: 1, justifyContent: 'space-between' },
-  storeTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  storeName: { fontSize: 15.5, fontWeight: '900', color: '#111827', flex: 1 },
-  storeMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
-  storeRating: { fontSize: 12, fontWeight: '800', color: '#111827' },
-  storeMetaSep: { fontSize: 12, color: '#94A3B8' },
-  storeTime: { fontSize: 12, color: lightTheme.textSecondary, fontWeight: '600' },
-  storeCuisine: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  portraitFavBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  portraitBottomScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 10,
+    paddingTop: 18,
+    paddingBottom: 9,
+    backgroundColor: 'rgba(0,0,0,0.46)',
+  },
+  portraitOverlayText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '900',
+    lineHeight: 16,
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  nearbyRightCol: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 4,
+  },
+  nearbyStoreName: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#111827',
+    letterSpacing: -0.2,
+  },
+  nearbyRatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  greenStarCircle: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#15803D',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nearbyRatingBold: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+  nearbyCuisineText: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: '#4B5563',
+  },
+  nearbyDistanceText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#9CA3AF',
+  },
+  nearbyPillsStack: {
+    gap: 5,
+    marginTop: 3,
+  },
+  freeDeliveryPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F3E8FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
+  },
+  freeDeliveryPillText: {
+    color: '#7E22CE',
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.3,
+  },
+  cashbackPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FFFBEB',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
+  },
+  cashbackPillText: {
+    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  backToTopPill: {
+    position: 'absolute',
+    top: 14,
+    alignSelf: 'center',
+    zIndex: 35,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: 'rgba(255, 255, 255, 0.90)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  backToTopPillDark: {
+    backgroundColor: 'rgba(24, 27, 31, 0.90)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  backToTopIconCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#111827',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backToTopText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#111827',
+  },
 
   emptyBox: { alignItems: 'center', paddingVertical: 22 },
   emptyText: { color: '#6B7280', fontSize: 13, textAlign: 'center', marginBottom: 10 },

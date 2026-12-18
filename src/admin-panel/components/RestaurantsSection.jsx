@@ -85,6 +85,9 @@ export default function RestaurantsSection({
   const [lng, setLng] = useState('14.5041');
   const [specialMention, setSpecialMention] = useState('');
   const [offerBadge, setOfferBadge] = useState('');
+  const [imageOfferText, setImageOfferText] = useState('');
+  const [distanceKm, setDistanceKm] = useState('1.5');
+  const [sortOrder, setSortOrder] = useState('10');
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [hasTopOffer, setHasTopOffer] = useState(true);
   const [isBranded, setIsBranded] = useState(false);
@@ -155,8 +158,10 @@ export default function RestaurantsSection({
       name: shopName.trim(),
       cuisine: cuisine.trim() || 'Multi-Cuisine',
       rating: 4.7,
-      time: '20-30 min',
-      distanceKm: 1.5,
+      reviewCount: '100+',
+      time: '15-30 min',
+      distanceKm: Math.max(0.1, Number(distanceKm || 1.5)),
+      sortOrder: Number(sortOrder || 99),
       zone,
       lat: lat.trim(),
       lng: lng.trim(),
@@ -189,6 +194,7 @@ export default function RestaurantsSection({
       hasTopOffer,
       isBranded,
       isNewShop,
+      imageOfferText: imageOfferText.trim(),
       offerBadge: offerBadge.trim() || (freeDelivery ? 'FREE DELIVERY' : isNewShop ? 'NEW ON ZU' : 'GREAT OFFERS'),
       specialMention: specialMention.trim() || 'Special Mention: Freshly prepared daily!',
       emoji: '🍴',
@@ -218,6 +224,9 @@ export default function RestaurantsSection({
     setPartnerPassword('');
     setSpecialMention('');
     setOfferBadge('');
+    setImageOfferText('');
+    setDistanceKm('1.5');
+    setSortOrder('10');
     setHasTopOffer(true);
     setIsBranded(false);
     setIsNewShop(true);
@@ -644,16 +653,42 @@ export default function RestaurantsSection({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
               <div className="detail-subcard">
                 <label className="form-label">1. Shop Outside Image (Shown on Home Card — 500×500)</label>
-                <input type="file" accept="image/*" onChange={handleMainImageUpload} style={{ fontSize: 12 }} />
+                <input type="file" accept="image/*" onChange={handleMainImageUpload} style={{ fontSize: 12, marginBottom: 6 }} />
+                <input
+                  type="url"
+                  className="form-input"
+                  placeholder="Or paste Image URL (https://...)"
+                  value={mainImage.startsWith('data:') ? '' : mainImage}
+                  onChange={(e) => setMainImage(e.target.value)}
+                  style={{ fontSize: 12, padding: '6px 10px' }}
+                />
                 {mainImage && (
-                  <img src={mainImage} alt="Shop outside preview" style={{ width: 68, height: 68, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                    <img src={mainImage} alt="Shop outside preview" style={{ width: 68, height: 68, objectFit: 'cover', borderRadius: 10 }} />
+                    <button type="button" className="danger-btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => setMainImage('')}>
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="detail-subcard">
                 <label className="form-label">2. Shop Inside Top Banner Image (Shown when Shop is clicked)</label>
-                <input type="file" accept="image/*" onChange={handleCoverBannerUpload} style={{ fontSize: 12 }} />
+                <input type="file" accept="image/*" onChange={handleCoverBannerUpload} style={{ fontSize: 12, marginBottom: 6 }} />
+                <input
+                  type="url"
+                  className="form-input"
+                  placeholder="Or paste Banner Image URL (https://...)"
+                  value={coverBannerImage.startsWith('data:') ? '' : coverBannerImage}
+                  onChange={(e) => setCoverBannerImage(e.target.value)}
+                  style={{ fontSize: 12, padding: '6px 10px' }}
+                />
                 {coverBannerImage && (
-                  <img src={coverBannerImage} alt="Shop banner preview" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10, marginTop: 8 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                    <img src={coverBannerImage} alt="Shop banner preview" style={{ width: 150, height: 60, objectFit: 'cover', borderRadius: 10 }} />
+                    <button type="button" className="danger-btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => setCoverBannerImage('')}>
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -885,17 +920,50 @@ export default function RestaurantsSection({
 
             {/* Shop Offers, Branded & New-Shop Visibility Controls */}
             <div className="detail-subcard">
-              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers & Customer-Facing Visibility</b>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <b style={{ display: 'block', marginBottom: 10 }}>Shop Offers, Card Overlays & Customer-Facing Visibility</b>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
                 <div>
-                  <label className="form-label">Offer Badge Text (shown on shop card)</label>
+                  <label className="form-label">Photo Overlay Promo Text (bottom-left of image)</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="e.g. 50% OFF up to €5"
+                    placeholder="e.g. FREE ITEM or 40% OFF UPTO €70"
+                    value={imageOfferText}
+                    onChange={(e) => setImageOfferText(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Cashback / Offer Pill Text</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 20% cashback upto €30"
                     value={offerBadge}
                     onChange={(e) => setOfferBadge(e.target.value)}
                   />
+                </div>
+                <div>
+                  <label className="form-label">Distance (km) & Sort Priority (1 = Top)</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      className="form-input"
+                      placeholder="km"
+                      value={distanceKm}
+                      onChange={(e) => setDistanceKm(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      className="form-input"
+                      placeholder="Priority"
+                      value={sortOrder}
+                      onChange={(e) => setSortOrder(e.target.value)}
+                    />
+                  </div>
                 </div>
                 <label className="perm-check" style={{ marginTop: 22 }}>
                   <input

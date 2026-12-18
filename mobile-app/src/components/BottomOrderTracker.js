@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Easing,
   StyleSheet,
@@ -85,7 +84,7 @@ export function FlyingSupermanSvg({ isDelivered }) {
 
 export default function BottomOrderTracker({ bottomOffset = 8 }) {
   const router = useRouter();
-  const { user, orders, cart, cancelCustomerOrder } = useApp();
+  const { user, orders, cart, cancelCustomerOrder, showDialog } = useApp();
   const [minimized, setMinimized] = useState(false);
   const [dismissedSig, setDismissedSig] = useState('');
   const [liveToast, setLiveToast] = useState(null);
@@ -175,18 +174,15 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
     trackedOrder.status !== 'Rejected';
 
   const confirmCancelOrder = () => {
-    Alert.alert(
-      'Cancel Order?',
-      `Are you sure you want to cancel order ${trackedOrder.id} (${trackedOrder.shopName})? Any wallet amount used will be refunded.`,
-      [
-        { text: 'Keep Order', style: 'cancel' },
-        {
-          text: 'Yes, Cancel',
-          style: 'destructive',
-          onPress: () => cancelCustomerOrder(trackedOrder.id),
-        },
-      ]
-    );
+    showDialog({
+      title: 'Cancel Order?',
+      message: `Are you sure you want to cancel order ${trackedOrder.id} (${trackedOrder.shopName})?`,
+      highlightNote: 'Any zu Wallet balance used will be refunded automatically.',
+      tone: 'danger',
+      cancelText: 'Keep Order',
+      confirmText: 'Yes, Cancel',
+      onConfirm: () => cancelCustomerOrder(trackedOrder.id),
+    });
   };
 
   return (
@@ -376,9 +372,12 @@ const styles = StyleSheet.create({
   sub: { fontSize: 11, color: '#64748b', marginTop: 2 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   detailsPill: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    borderWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(125, 211, 252, 0.45)',
     borderRadius: 999,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 5,
   },
   detailsText: { color: '#0369a1', fontSize: 11, fontWeight: '800' },
@@ -386,9 +385,10 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#fef2f2',
+    backgroundColor: 'rgba(254, 226, 226, 0.85)',
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderTopColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(248, 113, 113, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -396,7 +396,10 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(241, 245, 249, 0.85)',
+    borderWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(203, 213, 225, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,6 +1,5 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Dimensions,
   Image,
   RefreshControl,
@@ -43,6 +42,7 @@ export default function CategoryHubScreen() {
     loading,
     refreshAll,
     isDark,
+    showDialog,
   } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,10 +119,12 @@ export default function CategoryHubScreen() {
       return;
     }
     if (cat.isActive === false) {
-      Alert.alert(
-        cleanHtmlText(cat.name) || 'Service',
-        `${cleanHtmlText(cat.name)} is coming soon to your area!`
-      );
+      showDialog({
+        title: cleanHtmlText(cat.name) || 'Coming Soon',
+        message: `${cleanHtmlText(cat.name)} is launching soon in your area!`,
+        tone: 'warning',
+        confirmText: 'Got It',
+      });
       return;
     }
     router.push('/(tabs)/food');

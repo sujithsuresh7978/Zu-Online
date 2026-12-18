@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, CreditCard, Gamepad2, Plus, Wallet, X } from 'lucide-react-native';
@@ -7,7 +7,7 @@ import { useApp } from '../../src/context/AppContext';
 
 export default function WalletScreen() {
   const router = useRouter();
-  const { user, setUser, isDark } = useApp();
+  const { user, setUser, isDark, showDialog } = useApp();
   const [topupOpen, setTopupOpen] = useState(false);
 
   const bg = isDark ? '#0D0F11' : '#F8FAFC';
@@ -36,7 +36,12 @@ export default function WalletScreen() {
       ],
     });
     setTopupOpen(false);
-    Alert.alert('Money Added', `€${amount.toFixed(2)} added to your zu Wallet.`);
+    showDialog({
+      title: 'Money Added',
+      message: `€${amount.toFixed(2)} has been credited to your zu Wallet balance.`,
+      tone: 'success',
+      confirmText: 'Awesome',
+    });
   };
 
   return (
@@ -169,12 +174,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#0284c7',
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.68)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
     paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: 999,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  actionBtnSecondary: { backgroundColor: '#E0F2FE' },
+  actionBtnSecondary: {
+    backgroundColor: 'rgba(224, 242, 254, 0.80)',
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(125, 211, 252, 0.55)',
+    shadowColor: '#0284C7',
+    shadowOpacity: 0.08,
+  },
   actionText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
   card: {
@@ -208,6 +227,15 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20 },
   modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { color: '#0F172A', fontSize: 16, fontWeight: '800' },
-  topupChip: { flex: 1, backgroundColor: '#0284c7', paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  topupChip: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    paddingVertical: 14,
+    borderRadius: 999,
+    alignItems: 'center',
+  },
   topupChipText: { color: '#fff', fontWeight: '900', fontSize: 16 },
 });

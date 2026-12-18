@@ -39,6 +39,16 @@ const LANG_KEY = 'zu_mobile_language';
 const THEME_KEY = 'zu_mobile_theme_mode';
 const CATALOG_CACHE_KEY = 'zu_mobile_catalog_cache';
 
+function safeJsonParse(raw, fallback) {
+  if (!raw || typeof raw !== 'string') return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function AppProvider({ children }) {
   const [showSplash, setShowSplash] = useState(true);
   const [user, setUserState] = useState(null);
@@ -66,6 +76,7 @@ export function AppProvider({ children }) {
 
   const [cart, setCart] = useState([]);
   const [pendingShopSwitch, setPendingShopSwitch] = useState(null);
+  const [dialogState, setDialogState] = useState({ visible: false });
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [tipAmount, setTipAmountState] = useState(0);
   const [autoTipEnabled, setAutoTipEnabled] = useState(false);
@@ -101,6 +112,24 @@ export function AppProvider({ children }) {
     const next = mode === 'dark' || mode === 'light' || mode === 'system' ? mode : 'system';
     setThemeModeState(next);
     AsyncStorage.setItem(THEME_KEY, next).catch(() => {});
+  }, []);
+
+  const showDialog = useCallback((config) => {
+    setDialogState({
+      visible: true,
+      title: config?.title || 'Notice',
+      message: config?.message || '',
+      highlightNote: config?.highlightNote || '',
+      tone: config?.tone || 'info',
+      confirmText: config?.confirmText || 'OK',
+      cancelText: config?.cancelText || '',
+      onConfirm: config?.onConfirm,
+      onCancel: config?.onCancel,
+    });
+  }, []);
+
+  const hideDialog = useCallback(() => {
+    setDialogState((prev) => ({ ...prev, visible: false }));
   }, []);
 
   const setLocation = async (loc) => {
@@ -317,18 +346,27 @@ export function AppProvider({ children }) {
           AsyncStorage.getItem(CATALOG_CACHE_KEY),
         ]);
         if (savedUser) setUserState(savedUser);
-        if (savedCart) setCart(JSON.parse(savedCart));
-        if (savedOrders) setOrders(JSON.parse(savedOrders));
-        if (savedLoc) setSavedLocation(JSON.parse(savedLoc));
-        if (savedFavs) setFavShopIds(JSON.parse(savedFavs));
-        if (savedTickets) setSupportTickets(JSON.parse(savedTickets));
-        if (savedRevs) setReviews(JSON.parse(savedRevs));
+        const parsedCart = safeJsonParse(savedCart, null);
+        if (Array.isArray(parsedCart)) setCart(parsedCart);
+        const parsedOrders = safeJsonParse(savedOrders, null);
+        if (Array.isArray(parsedOrders)) setOrders(parsedOrders);
+        const parsedLoc = safeJsonParse(savedLoc, null);
+        if (parsedLoc && typeof parsedLoc === 'object' && parsedLoc.label) {
+          setSavedLocation(parsedLoc);
+        }
+        const parsedFavs = safeJsonParse(savedFavs, null);
+        if (Array.isArray(parsedFavs)) setFavShopIds(parsedFavs);
+        const parsedTickets = safeJsonParse(savedTickets, null);
+        if (Array.isArray(parsedTickets)) setSupportTickets(parsedTickets);
+        const parsedRevs = safeJsonParse(savedRevs, null);
+        if (Array.isArray(parsedRevs)) setReviews(parsedRevs);
         if (savedLang) setLanguageState(savedLang);
         if (savedTheme === 'dark' || savedTheme === 'light' || savedTheme === 'system') {
           setThemeModeState(savedTheme);
         }
-        if (cachedCatalog) {
-          applyCatalogSnapshot(JSON.parse(cachedCatalog));
+        const parsedCatSnap = safeJsonParse(cachedCatalog, null);
+        if (parsedCatSnap && typeof parsedCatSnap === 'object') {
+          applyCatalogSnapshot(parsedCatSnap);
           setSyncSource('cache');
         }
       } catch {
@@ -786,6 +824,9 @@ export function AppProvider({ children }) {
         pendingShopSwitch,
         confirmShopSwitch,
         cancelShopSwitch,
+        dialogState,
+        showDialog,
+        hideDialog,
         appliedCoupon,
         setAppliedCoupon,
         tipAmount,

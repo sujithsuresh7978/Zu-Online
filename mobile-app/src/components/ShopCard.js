@@ -62,30 +62,30 @@ export default function ShopCard({ shop, foodItems = [] }) {
           </View>
         </View>
 
-        {(shop.offerBadge ||
-          shop.hasTopOffer ||
-          shop.isBranded ||
-          shop.specialMention ||
-          isPureVeg ||
-          shop.allowTakeAway ||
+        {(Boolean(shop.offerBadge) ||
+          Boolean(shop.hasTopOffer) ||
+          Boolean(shop.isBranded) ||
+          Boolean(shop.specialMention) ||
+          Boolean(isPureVeg) ||
+          Boolean(shop.allowTakeAway) ||
           Number(shop.minOrderAmount || 0) > 0) && (
           <View style={styles.specialRow}>
-            {shop.isBranded && (
+            {Boolean(shop.isBranded) && (
               <View style={styles.finestBadge}>
                 <Text style={styles.finestText}>✦ zu's Finest</Text>
               </View>
             )}
-            {shop.hasTopOffer && !!shop.offerBadge && (
+            {Boolean(shop.hasTopOffer) && Boolean(shop.offerBadge) && (
               <View style={styles.offerPill}>
                 <Text style={styles.offerText}>{shop.offerBadge}</Text>
               </View>
             )}
-            {isPureVeg && (
+            {Boolean(isPureVeg) && (
               <View style={[styles.tagPill, { backgroundColor: '#ecfdf5' }]}>
                 <Text style={[styles.tagText, { color: '#059669' }]}>Pure Veg</Text>
               </View>
             )}
-            {shop.allowTakeAway && (
+            {Boolean(shop.allowTakeAway) && (
               <View style={[styles.tagPill, { backgroundColor: '#ecfeff' }]}>
                 <Text style={[styles.tagText, { color: '#0e7490' }]}>Take Away</Text>
               </View>
