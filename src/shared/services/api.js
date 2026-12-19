@@ -61,6 +61,14 @@ export const api = {
       if (res.token) setAuthToken(res.token);
       return res;
     },
+    partnerLogin: async (partnerLoginId, partnerPassword) => {
+      const res = await request('/api/auth/partner/login', {
+        method: 'POST',
+        body: JSON.stringify({ partnerLoginId, partnerPassword }),
+      });
+      if (res.token) setAuthToken(res.token);
+      return res;
+    },
     me: () => request('/api/auth/me'),
   },
   catalog: {

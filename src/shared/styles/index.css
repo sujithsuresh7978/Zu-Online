@@ -6022,9 +6022,10 @@ select {
    v2.8.0 Customer Login Page (Mobile + Desktop Split UI)
    =================================================== */
 .zu-auth-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6396,4 +6397,27 @@ select {
 
 [data-theme="dark"] .zu-pill-field.filled {
   background: #162238;
+}
+
+/* Mobile Viewport, Safe-Area & Virtual Keyboard Overlap Guardrails */
+@media (max-width: 768px) {
+  html,
+  body {
+    scroll-padding-bottom: 110px;
+  }
+
+  .app-main,
+  .main-container,
+  .checkout-container,
+  .cart-container {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  }
+
+  .zu-auth-shell {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .floating-cart-bar {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
 }

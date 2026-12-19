@@ -15,39 +15,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { Apple, Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { mobileApi } from '../services/api';
+import { haptic } from '../utils/haptics';
 
 function DeliveryRiderSvg() {
   return (
     <Svg width={118} height={110} viewBox="0 0 120 110" fill="none">
       {/* Ground shadow */}
-      <Ellipse cx="62" cy="96" rx="38" ry="6" fill="rgba(0,0,0,0.18)" />
+      <Ellipse cx="62" cy="96" rx="38" ry="6" fill="rgba(2, 32, 72, 0.22)" />
       {/* Rear delivery box */}
-      <Rect x="16" y="48" width="22" height="20" rx="4" fill="#3B5B1E" stroke="#A3E635" strokeWidth="1.5" />
-      <Path d="M22 55h10M22 60h6" stroke="#BEF264" strokeWidth="2" strokeLinecap="round" />
+      <Rect x="16" y="48" width="22" height="20" rx="4" fill="#0369A1" stroke="#BAE6FD" strokeWidth="1.5" />
+      <Path d="M22 55h10M22 60h6" stroke="#E0F2FE" strokeWidth="2" strokeLinecap="round" />
       {/* Wheels */}
-      <Circle cx="34" cy="84" r="11" fill="#1F2937" />
-      <Circle cx="34" cy="84" r="5" fill="#9CA3AF" />
-      <Circle cx="86" cy="84" r="11" fill="#1F2937" />
-      <Circle cx="86" cy="84" r="5" fill="#9CA3AF" />
+      <Circle cx="34" cy="84" r="11" fill="#0F172A" />
+      <Circle cx="34" cy="84" r="5" fill="#CBD5E1" />
+      <Circle cx="86" cy="84" r="11" fill="#0F172A" />
+      <Circle cx="86" cy="84" r="5" fill="#CBD5E1" />
       {/* Scooter Body */}
       <Path
         d="M28 78 C32 66, 52 66, 62 76 L78 76 C84 68, 92 70, 92 80 L76 84 L32 84 Z"
-        fill="#65A30D"
+        fill="#38BDF8"
       />
-      <Path d="M74 46 L82 74" stroke="#4D7C0F" strokeWidth="5" strokeLinecap="round" />
-      <Rect x="68" y="42" width="12" height="5" rx="2.5" fill="#1F2937" />
+      <Path d="M74 46 L82 74" stroke="#0284C7" strokeWidth="5" strokeLinecap="round" />
+      <Rect x="68" y="42" width="12" height="5" rx="2.5" fill="#0F172A" />
       {/* Rider Legs & Torso */}
-      <Path d="M48 64 L54 78 L64 78" stroke="#1E3A1E" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M44 42 C44 35, 60 35, 62 46 L58 66 L44 66 Z" fill="#84CC16" />
+      <Path d="M48 64 L54 78 L64 78" stroke="#0F172A" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M44 42 C44 35, 60 35, 62 46 L58 66 L44 66 Z" fill="#E0F2FE" />
       {/* Rider Arm waving / holding phone */}
-      <Path d="M58 46 L76 46" stroke="#84CC16" strokeWidth="6" strokeLinecap="round" />
-      <Path d="M46 46 L34 38" stroke="#84CC16" strokeWidth="5.5" strokeLinecap="round" />
-      <Rect x="27" y="29" width="9" height="14" rx="2" fill="#FFFFFF" stroke="#1F2937" strokeWidth="1.5" />
-      <Circle cx="31.5" cy="36" r="2" fill="#65A30D" />
+      <Path d="M58 46 L76 46" stroke="#E0F2FE" strokeWidth="6" strokeLinecap="round" />
+      <Path d="M46 46 L34 38" stroke="#E0F2FE" strokeWidth="5.5" strokeLinecap="round" />
+      <Rect x="27" y="29" width="9" height="14" rx="2" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.5" />
+      <Circle cx="31.5" cy="36" r="2" fill="#007AFF" />
       {/* Head & Helmet */}
       <Circle cx="54" cy="28" r="10" fill="#FDBA74" />
-      <Path d="M43 27 C43 16, 65 16, 65 27 Z" fill="#3F6212" />
-      <Rect x="44" y="24" width="21" height="4" rx="2" fill="#A3E635" />
+      <Path d="M43 27 C43 16, 65 16, 65 27 Z" fill="#0369A1" />
+      <Rect x="44" y="24" width="21" height="4" rx="2" fill="#7DD3FC" />
     </Svg>
   );
 }
@@ -75,10 +76,16 @@ function GoogleIconSvg() {
   );
 }
 
+const SHOW_DEMO_LOGIN =
+  (typeof __DEV__ !== 'undefined' && __DEV__) ||
+  process.env.EXPO_PUBLIC_SHOW_DEMO_LOGIN === 'true';
+const DEMO_EMAIL = String(process.env.EXPO_PUBLIC_DEMO_EMAIL || '').trim();
+const DEMO_PASSWORD = String(process.env.EXPO_PUBLIC_DEMO_PASSWORD || '').trim();
+
 export default function LoginScreen({ onLoginSuccess }) {
   const [authMode, setAuthMode] = useState('login');
-  const [contact, setContact] = useState('test@zuonline.com');
-  const [password, setPassword] = useState('test1234');
+  const [contact, setContact] = useState(SHOW_DEMO_LOGIN && DEMO_EMAIL ? DEMO_EMAIL : '');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
@@ -137,46 +144,57 @@ export default function LoginScreen({ onLoginSuccess }) {
   };
 
   const handleInstantTestLogin = async () => {
-    if (loading) return;
+    if (loading || !SHOW_DEMO_LOGIN) return;
+    haptic.medium();
     setError('');
     setLoading(true);
     try {
-      setContact('test@zuonline.com');
-      setPassword('test1234');
+      const targetEmail = DEMO_EMAIL || 'demo@zuonline.example';
+      setContact(targetEmail);
       let resolvedUser = null;
-      try {
-        const res = await mobileApi.auth.loginPassword('test@zuonline.com', 'test1234');
-        if (res?.user) resolvedUser = { ...res.user, keepSignedIn: true };
-      } catch {
-        // Offline/unreachable backend fallback
+      if (DEMO_EMAIL && DEMO_PASSWORD) {
+        try {
+          const res = await mobileApi.auth.loginPassword(DEMO_EMAIL, DEMO_PASSWORD);
+          if (res?.user) resolvedUser = { ...res.user, keepSignedIn: true };
+        } catch {
+          // Offline/unreachable backend fallback
+        }
       }
       setLoading(false);
-      await onLoginSuccess(resolvedUser || buildTempDemoUser('test@zuonline.com'));
+      haptic.success();
+      await onLoginSuccess(resolvedUser || buildTempDemoUser(targetEmail));
     } catch {
       setLoading(false);
+      haptic.error();
     }
   };
 
   const handlePrimarySubmit = async () => {
     if (loading) return;
+    haptic.medium();
     setError('');
     const trimmed = contact.trim();
     if (!trimmed || trimmed.length < 5) {
+      haptic.error();
       setError('Please enter a valid email or phone number.');
       return;
     }
     if (authMode === 'signup' && !fullName.trim()) {
+      haptic.error();
       setError('Please enter your full name.');
       return;
     }
     if (authMode === 'signup' && !agreedTerms) {
+      haptic.error();
       setError('Please agree to Terms & Conditions.');
       return;
     }
 
     const isTempCred =
-      (trimmed.toLowerCase() === 'test@zuonline.com' || trimmed === '9999999999') &&
-      password.trim() === 'test1234';
+      SHOW_DEMO_LOGIN &&
+      Boolean(DEMO_EMAIL && DEMO_PASSWORD) &&
+      trimmed.toLowerCase() === DEMO_EMAIL.toLowerCase() &&
+      password.trim() === DEMO_PASSWORD;
 
     if (password.trim()) {
       setLoading(true);
@@ -195,7 +213,7 @@ export default function LoginScreen({ onLoginSuccess }) {
         const msg = String(err?.message || '');
         const isAuthReject = msg.toLowerCase().includes('invalid') || msg.includes('401');
         if (authMode === 'login' && isAuthReject) {
-          setError(msg || 'Invalid credentials. Try test@zuonline.com / test1234.');
+          setError(msg || 'Invalid email or password.');
           setLoading(false);
           return;
         }
@@ -240,14 +258,15 @@ export default function LoginScreen({ onLoginSuccess }) {
 
   return (
     <View style={styles.screenBg}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAF5" />
-      {/* Subtle decorative green ambient blobs matching screenshot */}
+      <StatusBar barStyle="dark-content" backgroundColor="#F2F7FF" />
+      {/* Subtle iPhone sky-blue ambient light blobs */}
       <View style={styles.blobTopRight} pointerEvents="none" />
       <View style={styles.blobBottomRight} pointerEvents="none" />
 
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 18}
           style={{ flex: 1 }}
         >
           <ScrollView
@@ -255,7 +274,7 @@ export default function LoginScreen({ onLoginSuccess }) {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Olive-Green Illustrated Hero Card matching screenshot */}
+            {/* Standard iPhone Sky-Blue Illustrated Hero Card */}
             <View style={styles.heroCard}>
               <View style={styles.heroLeft}>
                 <Text style={styles.brandWordmark}>
@@ -295,7 +314,7 @@ export default function LoginScreen({ onLoginSuccess }) {
                       focusedField === 'name' && styles.inputBoxFocused,
                     ]}
                   >
-                    <User size={19} color={focusedField === 'name' ? '#4D7C1F' : '#94A3B8'} />
+                    <User size={19} color={focusedField === 'name' ? '#007AFF' : '#94A3B8'} />
                     <TextInput
                       style={styles.input}
                       placeholder="Full Name"
@@ -314,7 +333,7 @@ export default function LoginScreen({ onLoginSuccess }) {
                     focusedField === 'contact' && styles.inputBoxFocused,
                   ]}
                 >
-                  <Mail size={19} color={focusedField === 'contact' ? '#4D7C1F' : '#94A3B8'} />
+                  <Mail size={19} color={focusedField === 'contact' ? '#007AFF' : '#94A3B8'} />
                   <TextInput
                     style={styles.input}
                     placeholder="you@example.com or phone"
@@ -333,7 +352,7 @@ export default function LoginScreen({ onLoginSuccess }) {
                     focusedField === 'password' && styles.inputBoxFocused,
                   ]}
                 >
-                  <Lock size={19} color={focusedField === 'password' ? '#4D7C1F' : '#94A3B8'} />
+                  <Lock size={19} color={focusedField === 'password' ? '#007AFF' : '#94A3B8'} />
                   <TextInput
                     style={styles.input}
                     placeholder="Password (leave empty for OTP)"
@@ -343,7 +362,13 @@ export default function LoginScreen({ onLoginSuccess }) {
                     onFocus={() => setFocusedField('password')}
                     secureTextEntry={!showPassword}
                   />
-                  <TouchableOpacity onPress={() => setShowPassword((s) => !s)} hitSlop={8}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      haptic.selection();
+                      setShowPassword((s) => !s);
+                    }}
+                    hitSlop={8}
+                  >
                     {showPassword ? (
                       <EyeOff size={19} color="#94A3B8" />
                     ) : (
@@ -355,7 +380,10 @@ export default function LoginScreen({ onLoginSuccess }) {
                 <View style={styles.optionsRow}>
                   <TouchableOpacity
                     style={styles.checkRow}
-                    onPress={() => setKeepSignedIn((v) => !v)}
+                    onPress={() => {
+                      haptic.selection();
+                      setKeepSignedIn((v) => !v);
+                    }}
                   >
                     <View style={[styles.checkbox, Boolean(keepSignedIn) && styles.checkboxChecked]}>
                       {Boolean(keepSignedIn) && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
@@ -363,7 +391,12 @@ export default function LoginScreen({ onLoginSuccess }) {
                     <Text style={styles.optionLabel}>Keep me signed in</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity onPress={() => setStep('verify')}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      haptic.light();
+                      setStep('verify');
+                    }}
+                  >
                     <Text style={styles.forgotLink}>Use OTP instead?</Text>
                   </TouchableOpacity>
                 </View>
@@ -371,7 +404,10 @@ export default function LoginScreen({ onLoginSuccess }) {
                 {authMode === 'signup' && (
                   <TouchableOpacity
                     style={[styles.checkRow, { marginBottom: 14 }]}
-                    onPress={() => setAgreedTerms((v) => !v)}
+                    onPress={() => {
+                      haptic.selection();
+                      setAgreedTerms((v) => !v);
+                    }}
                   >
                     <View style={[styles.checkbox, Boolean(agreedTerms) && styles.checkboxChecked]}>
                       {Boolean(agreedTerms) && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
@@ -397,14 +433,18 @@ export default function LoginScreen({ onLoginSuccess }) {
                   )}
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.tempPill}
-                  onPress={handleInstantTestLogin}
-                  disabled={loading}
-                >
-                  <Text style={styles.tempPillTitle}>⚡ Quick Test Login (No OTP)</Text>
-                  <Text style={styles.tempPillSub}>ID: test@zuonline.com • Pass: test1234</Text>
-                </TouchableOpacity>
+                {SHOW_DEMO_LOGIN && (
+                  <TouchableOpacity
+                    style={styles.tempPill}
+                    onPress={handleInstantTestLogin}
+                    disabled={loading}
+                  >
+                    <Text style={styles.tempPillTitle}>⚡ Quick Demo Login (No OTP)</Text>
+                    <Text style={styles.tempPillSub}>
+                      {DEMO_EMAIL ? `Demo ID: ${DEMO_EMAIL}` : 'Local Demo Sandbox Session'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 <View style={styles.dividerRow}>
                   <View style={styles.dividerLine} />
@@ -510,24 +550,24 @@ export default function LoginScreen({ onLoginSuccess }) {
 }
 
 const styles = StyleSheet.create({
-  screenBg: { flex: 1, backgroundColor: '#F8FAF5', position: 'relative' },
+  screenBg: { flex: 1, backgroundColor: '#F2F7FF', position: 'relative' },
   blobTopRight: {
     position: 'absolute',
     top: -40,
     right: -40,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: 'rgba(132, 204, 22, 0.14)',
+    width: 185,
+    height: 185,
+    borderRadius: 93,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
   },
   blobBottomRight: {
     position: 'absolute',
     bottom: -30,
     right: -20,
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: 'rgba(132, 204, 22, 0.16)',
+    width: 145,
+    height: 145,
+    borderRadius: 73,
+    backgroundColor: 'rgba(0, 122, 255, 0.12)',
   },
   safe: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 32 },
@@ -535,47 +575,52 @@ const styles = StyleSheet.create({
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#486E24',
-    borderRadius: 24,
-    paddingVertical: 18,
-    paddingHorizontal: 18,
+    backgroundColor: '#007AFF',
+    borderRadius: 26,
+    paddingVertical: 19,
+    paddingHorizontal: 19,
     marginBottom: 22,
-    elevation: 6,
-    shadowColor: '#365314',
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.55)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    elevation: 8,
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
   },
   heroLeft: { flex: 1 },
   brandWordmark: { fontSize: 28, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.6 },
-  brandDotAccent: { color: '#A3E635' },
+  brandDotAccent: { color: '#BAE6FD' },
   heroTagline: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#ECFCCB',
+    color: '#E0F2FE',
     lineHeight: 18,
     marginTop: 6,
     marginBottom: 12,
   },
   heroPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
     borderRadius: 999,
     paddingHorizontal: 11,
     paddingVertical: 5,
   },
-  heroPillText: { fontSize: 10.5, fontWeight: '800', color: '#3F6212' },
+  heroPillText: { fontSize: 10.5, fontWeight: '800', color: '#0369A1' },
   heroRight: { width: 114, alignItems: 'center', justifyContent: 'center' },
 
   formWrap: { flex: 1 },
   welcomeTitle: {
     fontSize: 25,
     fontWeight: '900',
-    color: '#111827',
+    color: '#0F172A',
     textAlign: 'center',
+    letterSpacing: -0.4,
   },
   welcomeSub: {
     fontSize: 13.5,
-    color: '#6B7280',
+    color: '#64748B',
     textAlign: 'center',
     marginTop: 4,
     marginBottom: 22,
@@ -585,7 +630,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 11,
     marginBottom: 14,
   },
@@ -595,19 +640,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F1F4EE',
-    borderWidth: 1.5,
-    borderColor: '#E5EAD9',
-    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderWidth: 1.4,
+    borderColor: '#DBEAFE',
+    borderRadius: 18,
     paddingHorizontal: 14,
     height: 52,
     marginBottom: 12,
   },
   inputBoxFocused: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#558B2F',
+    borderColor: '#007AFF',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  input: { flex: 1, fontSize: 14.5, color: '#111827', fontWeight: '600' },
+  input: { flex: 1, fontSize: 14.5, color: '#0F172A', fontWeight: '600' },
 
   optionsRow: {
     flexDirection: 'row',
@@ -620,55 +670,56 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 19,
     height: 19,
-    borderRadius: 5,
+    borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: '#9CA3AF',
+    borderColor: '#94A3B8',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
   },
-  checkboxChecked: { backgroundColor: '#558B2F', borderColor: '#558B2F' },
-  optionLabel: { fontSize: 13, color: '#374151', fontWeight: '600' },
-  forgotLink: { fontSize: 13, color: '#4D7C1F', fontWeight: '800' },
-  greenInline: { color: '#4D7C1F', fontWeight: '800' },
+  checkboxChecked: { backgroundColor: '#007AFF', borderColor: '#007AFF' },
+  optionLabel: { fontSize: 13, color: '#334155', fontWeight: '600' },
+  forgotLink: { fontSize: 13, color: '#007AFF', fontWeight: '800' },
+  greenInline: { color: '#007AFF', fontWeight: '800' },
 
   loginBtn: {
-    backgroundColor: 'rgba(82, 128, 36, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderRadius: 999,
     height: 54,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.3,
-    borderTopColor: 'rgba(255, 255, 255, 0.65)',
-    borderColor: 'rgba(163, 230, 53, 0.42)',
-    elevation: 6,
-    shadowColor: '#3F6212',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.26,
-    shadowRadius: 12,
+    borderTopColor: 'rgba(255, 255, 255, 0.72)',
+    borderColor: 'rgba(56, 189, 248, 0.5)',
+    elevation: 7,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
   },
   loginBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
 
   tempPill: {
     marginTop: 12,
-    backgroundColor: '#ECFCCB',
-    borderWidth: 1,
-    borderColor: '#BEF264',
-    borderRadius: 14,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
+    backgroundColor: 'rgba(224, 242, 254, 0.85)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: '#BAE6FD',
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     alignItems: 'center',
   },
-  tempPillTitle: { fontSize: 12.5, fontWeight: '900', color: '#3F6212' },
-  tempPillSub: { fontSize: 11, fontWeight: '700', color: '#4D7C0F', marginTop: 1 },
+  tempPillTitle: { fontSize: 12.5, fontWeight: '900', color: '#0369A1' },
+  tempPillSub: { fontSize: 11, fontWeight: '700', color: '#0284C7', marginTop: 1 },
 
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: 20,
   },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#E5E7EB' },
-  dividerText: { marginHorizontal: 12, fontSize: 12.5, color: '#6B7280', fontWeight: '600' },
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#DBEAFE' },
+  dividerText: { marginHorizontal: 12, fontSize: 12.5, color: '#64748B', fontWeight: '600' },
 
   socialRow: { flexDirection: 'row', gap: 12, marginBottom: 22 },
   socialBtn: {
@@ -679,32 +730,32 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 48,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.84)',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
     borderWidth: 1.2,
-    borderTopColor: 'rgba(255, 255, 255, 0.98)',
-    borderColor: 'rgba(203, 213, 225, 0.65)',
+    borderTopColor: '#FFFFFF',
+    borderColor: 'rgba(203, 213, 225, 0.7)',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
   },
-  socialBtnText: { fontSize: 14.5, fontWeight: '700', color: '#111827' },
+  socialBtnText: { fontSize: 14.5, fontWeight: '700', color: '#0F172A' },
 
   footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  footerMuted: { fontSize: 13.5, color: '#6B7280', fontWeight: '600' },
-  footerLink: { fontSize: 13.5, color: '#4D7C1F', fontWeight: '900' },
+  footerMuted: { fontSize: 13.5, color: '#64748B', fontWeight: '600' },
+  footerLink: { fontSize: 13.5, color: '#007AFF', fontWeight: '900' },
 
   otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginVertical: 20 },
   otpBox: {
     width: 54,
     height: 54,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#558B2F',
+    borderWidth: 1.6,
+    borderColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  otpInput: { fontSize: 22, fontWeight: '800', color: '#111827', textAlign: 'center', width: '100%' },
+  otpInput: { fontSize: 22, fontWeight: '800', color: '#0F172A', textAlign: 'center', width: '100%' },
 });

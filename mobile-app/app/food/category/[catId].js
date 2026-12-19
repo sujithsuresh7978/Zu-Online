@@ -30,6 +30,7 @@ import { isTimeWindowActive } from '../../../src/utils/timeSort';
 import { getShopHeroPhoto, resolveImageSource } from '../../../src/utils/images';
 import ProductCustomizeModal from '../../../src/components/ProductCustomizeModal';
 import BottomCartBar from '../../../src/components/BottomCartBar';
+import { haptic } from '../../../src/utils/haptics';
 
 const SORT_MODES = ['recommended', 'rating', 'fast', 'price_low'];
 const SORT_LABELS = {
@@ -180,6 +181,7 @@ export default function CategoryProductsScreen() {
     (sortIdx > 0 ? 1 : 0);
 
   const resetAll = () => {
+    haptic.selection();
     setSearchQuery('');
     setOffersOnly(false);
     setMinRating(0);
@@ -195,6 +197,7 @@ export default function CategoryProductsScreen() {
       (Array.isArray(item.variationGroups) &&
         item.variationGroups.some((g) => g.options?.length > 0));
     if (hasVar || item.addonGroups?.length > 0) {
+      haptic.light();
       setCustomItem(item);
     } else {
       addToCart(item, shop);
@@ -298,7 +301,10 @@ export default function CategoryProductsScreen() {
         <TouchableOpacity
           style={styles.storeHeadRow}
           activeOpacity={0.85}
-          onPress={() => router.push(`/shop/${shop.id}`)}
+          onPress={() => {
+            haptic.light();
+            router.push(`/shop/${shop.id}`);
+          }}
         >
           <View style={[styles.storeLogoWrap, { backgroundColor: surface, borderColor: border }]}>
             {shopLogo ? (

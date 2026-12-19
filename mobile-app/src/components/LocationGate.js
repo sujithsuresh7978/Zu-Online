@@ -29,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { findMatchingZoneForLocation } from '../utils/geo';
 import { useApp } from '../context/AppContext';
+import { haptic } from '../utils/haptics';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const TILE_SIZE = 256;
@@ -266,6 +267,7 @@ export default function LocationGate({
   };
 
   const requestAndDetectGps = async (openMap = true) => {
+    haptic.light();
     setDetecting(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -298,6 +300,7 @@ export default function LocationGate({
   };
 
   const saveRecentAndApply = async (locObj) => {
+    haptic.medium();
     const entry = {
       id: `rec-${Date.now()}`,
       title: locObj.shortTitle || locObj.label.split(',')[0].trim(),
@@ -450,7 +453,7 @@ export default function LocationGate({
               <View style={styles.gpsBlueDot} />
             </View>
             <View style={styles.pinShadowWrap}>
-              <MapPin size={38} color="#EA580C" fill="#EA580C" />
+              <MapPin size={38} color="#007AFF" fill="#007AFF" />
               <View style={styles.pinWhiteCenter} />
             </View>
           </View>
@@ -474,7 +477,7 @@ export default function LocationGate({
                 returnKeyType="search"
               />
               {searching ? (
-                <ActivityIndicator size="small" color="#EA580C" />
+                <ActivityIndicator size="small" color="#007AFF" />
               ) : (
                 !!searchQuery && (
                   <TouchableOpacity
@@ -496,9 +499,12 @@ export default function LocationGate({
                 <TouchableOpacity
                   key={p.id}
                   style={styles.mapResultRow}
-                  onPress={() => pickPlaceResult(p, true)}
+                  onPress={() => {
+                    haptic.selection();
+                    pickPlaceResult(p, true);
+                  }}
                 >
-                  <MapPin size={14} color="#EA580C" />
+                  <MapPin size={14} color="#007AFF" />
                   <Text style={styles.mapResultText} numberOfLines={2}>
                     {p.fullAddress || p.title}
                   </Text>
@@ -510,13 +516,16 @@ export default function LocationGate({
           {/* Floating Crosshair GPS Locate Button */}
           <TouchableOpacity
             style={styles.locateFab}
-            onPress={() => requestAndDetectGps(true)}
+            onPress={() => {
+              haptic.medium();
+              requestAndDetectGps(true);
+            }}
             disabled={detecting}
           >
             {detecting ? (
-              <ActivityIndicator size="small" color="#EA580C" />
+              <ActivityIndicator size="small" color="#007AFF" />
             ) : (
-              <Crosshair size={21} color="#EA580C" />
+              <Crosshair size={21} color="#007AFF" />
             )}
           </TouchableOpacity>
         </SafeAreaView>
@@ -541,7 +550,7 @@ export default function LocationGate({
 
           <View style={styles.addingRow}>
             <View style={styles.softPinBox}>
-              <MapPin size={18} color="#EA580C" />
+              <MapPin size={18} color="#007AFF" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.addingCaption, { color: mutedCol }]}>Adding address at</Text>
@@ -612,7 +621,7 @@ export default function LocationGate({
             returnKeyType="search"
           />
           {searching ? (
-            <ActivityIndicator size="small" color="#EA580C" />
+            <ActivityIndicator size="small" color="#007AFF" />
           ) : (
             !!searchQuery && (
               <TouchableOpacity
@@ -633,9 +642,12 @@ export default function LocationGate({
               <TouchableOpacity
                 key={place.id}
                 style={[styles.searchHitRow, { borderBottomColor: borderCol }]}
-                onPress={() => pickPlaceResult(place, true)}
+                onPress={() => {
+                  haptic.selection();
+                  pickPlaceResult(place, true);
+                }}
               >
-                <MapPin size={15} color="#EA580C" />
+                <MapPin size={15} color="#007AFF" />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.searchHitTitle, { color: txtCol }]} numberOfLines={1}>
                     {place.title}
@@ -650,11 +662,11 @@ export default function LocationGate({
           </View>
         )}
 
-        {/* Enable Location Access Banner (Amber Banner from Screenshot 2) */}
+        {/* Enable Location Access Banner (Sky-Blue Glass) */}
         {!permGranted ? (
           <View style={styles.enableCard}>
             <View style={styles.enableIconCircle}>
-              <LocateOff size={18} color="#D97706" />
+              <LocateOff size={18} color="#0284C7" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.enableTitle}>Enable location access</Text>
@@ -662,7 +674,10 @@ export default function LocationGate({
             </View>
             <TouchableOpacity
               style={styles.enablePillBtn}
-              onPress={() => requestAndDetectGps(true)}
+              onPress={() => {
+                haptic.medium();
+                requestAndDetectGps(true);
+              }}
               disabled={detecting}
             >
               <Text style={styles.enablePillText}>{detecting ? '...' : 'Enable'}</Text>
@@ -671,11 +686,14 @@ export default function LocationGate({
         ) : (
           <TouchableOpacity
             style={styles.enableCard}
-            onPress={() => requestAndDetectGps(true)}
+            onPress={() => {
+              haptic.medium();
+              requestAndDetectGps(true);
+            }}
             disabled={detecting}
           >
             <View style={styles.enableIconCircle}>
-              <Crosshair size={18} color="#D97706" />
+              <Crosshair size={18} color="#0284C7" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.enableTitle}>Use current GPS location</Text>
@@ -816,9 +834,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#BAE6FD',
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,
@@ -827,17 +845,17 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  enableTitle: { fontSize: 14, fontWeight: '800', color: '#B45309' },
-  enableSub: { fontSize: 11.5, color: '#92400E', marginTop: 1 },
+  enableTitle: { fontSize: 14, fontWeight: '800', color: '#0369A1' },
+  enableSub: { fontSize: 11.5, color: '#0284C7', marginTop: 1 },
   enablePillBtn: {
-    backgroundColor: 'rgba(245, 158, 11, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderWidth: 1.1,
-    borderTopColor: 'rgba(255, 255, 255, 0.65)',
-    borderColor: 'rgba(251, 191, 36, 0.5)',
+    borderTopColor: 'rgba(255, 255, 255, 0.72)',
+    borderColor: 'rgba(56, 189, 248, 0.5)',
     borderRadius: 999,
     paddingHorizontal: 15,
     paddingVertical: 7,
@@ -1056,7 +1074,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1064,18 +1082,18 @@ const styles = StyleSheet.create({
   addingTitle: { fontSize: 16, fontWeight: '800', marginTop: 1 },
   addingFull: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   useLocBtn: {
-    backgroundColor: 'rgba(249, 115, 22, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderWidth: 1.3,
-    borderTopColor: 'rgba(255, 255, 255, 0.68)',
-    borderColor: 'rgba(251, 146, 60, 0.50)',
+    borderTopColor: 'rgba(255, 255, 255, 0.72)',
+    borderColor: 'rgba(56, 189, 248, 0.50)',
     borderRadius: 999,
     paddingVertical: 15,
     alignItems: 'center',
-    shadowColor: '#F97316',
+    shadowColor: '#007AFF',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.28,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 6,
   },
   useLocText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '800' },
 });

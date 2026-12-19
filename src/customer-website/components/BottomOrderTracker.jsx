@@ -1,6 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, ChevronDown, ChevronUp, XCircle, X, AlertTriangle } from 'lucide-react';
+
+const WEB_ACK_DELIVERED_KEY = 'zu_web_ack_delivered_orders';
+const DELIVERED_SHOW_WINDOW_MS = 120000;
+const DELIVERED_AUTO_HIDE_MS = 6000;
+
+function readAckDeliveredIds() {
+  try {
+    const raw = localStorage.getItem(WEB_ACK_DELIVERED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const TRACK_STEPS = [
   { id: 'preparing', label: 'Preparing', pct: 8 },
@@ -97,40 +111,94 @@ export default function BottomOrderTracker({
 }) {
   const [minimized, setMinimized] = useState(false);
   const [dismissedKey, setDismissedKey] = useState('');
+  const [ackDeliveredIds, setAckDeliveredIds] = useState(() => readAckDeliveredIds());
   const [liveToast, setLiveToast] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const lastSeenSigRef = useRef('');
+  const lastSeenOrderIdRef = useRef('');
+  const prevNonDeliveredIdsRef = useRef(new Set());
+
+  const acknowledgeDelivered = useCallback((orderId) => {
+    if (!orderId) return;
+    setAckDeliveredIds((prev) => {
+      if (prev.includes(orderId)) return prev;
+      const next = [orderId, ...prev].slice(0, 40);
+      try {
+        localStorage.setItem(WEB_ACK_DELIVERED_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const trackedOrder = useMemo(() => {
     if (!orders || orders.length === 0) return null;
     const customerMatches = (o) => {
       if (!user) return true;
-      return (
-        (user.phone && o.customerPhone === user.phone) ||
-        (user.contact && o.customer === user.contact) ||
-        (user.name && o.customerName === user.name)
-      );
+      if (user.id && o.customerId && o.customerId === user.id) return true;
+      if (user.phone && o.customerPhone && o.customerPhone === user.phone) return true;
+      if (
+        user.email &&
+        o.customerEmail &&
+        String(o.customerEmail).toLowerCase() === String(user.email).toLowerCase()
+      ) {
+        return true;
+      }
+      if (user.contact && o.customer && o.customer === user.contact) return true;
+      const uname = String(user.name || '').trim().toLowerCase();
+      const cname = String(o.customerName || '').trim().toLowerCase();
+      const isGeneric = !uname || uname === 'customer' || uname === 'zu customer' || uname === 'guest';
+      return !isGeneric && !user.phone && !user.email && !user.contact && uname === cname;
     };
 
-    const userOrders = orders.filter(
+    const pool = orders.filter(
       (o) => !o.customerHidden && o.status !== 'Cancelled' && o.status !== 'Rejected' && customerMatches(o)
     );
-    const pool =
-      userOrders.length > 0
-        ? userOrders
-        : orders.filter((o) => !o.customerHidden && o.status !== 'Cancelled' && o.status !== 'Rejected');
     if (pool.length === 0) return null;
 
-    // Prioritize an active (in-progress) order; otherwise show most recent Delivered order
+    // Prioritize an active (in-progress) order
     const active = pool.find((o) => o.status !== 'Delivered');
-    return active || pool[0];
-  }, [orders, user]);
+    if (active) {
+      prevNonDeliveredIdsRef.current.add(active.id);
+      return active;
+    }
 
-  // Trigger a crisp customer toast notification whenever trackedOrder status updates or a push arrives
+    // Show Delivered order only briefly when freshly delivered and unacknowledged
+    const now = Date.now();
+    const recentDelivered = pool.find((o) => {
+      if (o.status !== 'Delivered') return false;
+      if (ackDeliveredIds.includes(o.id)) return false;
+      const ts = new Date(o.deliveredAt || o.settledAt || o.statusUpdatedAt || o.createdAt || 0).getTime();
+      const isFresh = Number.isFinite(ts) && ts > 0 && now - ts < DELIVERED_SHOW_WINDOW_MS;
+      return isFresh || prevNonDeliveredIdsRef.current.has(o.id);
+    });
+    return recentDelivered || null;
+  }, [ackDeliveredIds, orders, user]);
+
+  // Auto-hide Delivered tracker popup after 6s so it moves cleanly into Order History
   useEffect(() => {
-    if (!trackedOrder) return;
+    if (!trackedOrder || trackedOrder.status !== 'Delivered') return;
+    const orderId = trackedOrder.id;
+    const orderSig = `${orderId}:Delivered`;
+    const timer = setTimeout(() => {
+      setDismissedKey(orderSig);
+      acknowledgeDelivered(orderId);
+      setLiveToast(null);
+    }, DELIVERED_AUTO_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [trackedOrder, acknowledgeDelivered]);
+
+  // Trigger a crisp customer toast notification whenever the same trackedOrder status updates
+  useEffect(() => {
+    if (!trackedOrder) {
+      lastSeenOrderIdRef.current = '';
+      lastSeenSigRef.current = '';
+      return;
+    }
     const sig = `${trackedOrder.id}:${trackedOrder.status}:${trackedOrder.statusUpdatedAt || ''}`;
-    if (!lastSeenSigRef.current) {
+    if (!lastSeenOrderIdRef.current || lastSeenOrderIdRef.current !== trackedOrder.id) {
+      lastSeenOrderIdRef.current = trackedOrder.id;
       lastSeenSigRef.current = sig;
       return;
     }
@@ -240,7 +308,12 @@ export default function BottomOrderTracker({
               <button
                 type="button"
                 className="bot-tracker-icon-btn"
-                onClick={() => setDismissedKey(orderSig)}
+                onClick={() => {
+                  setDismissedKey(orderSig);
+                  if (trackedOrder.status === 'Delivered') {
+                    acknowledgeDelivered(trackedOrder.id);
+                  }
+                }}
                 title="Hide tracker"
                 aria-label="Dismiss order tracker"
               >

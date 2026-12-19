@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import {
@@ -31,6 +31,7 @@ import {
 import { useApp } from '../../src/context/AppContext';
 import { sortFoodCategoriesByTime } from '../../src/utils/timeSort';
 import { getShopHeroPhoto, resolveImageSource } from '../../src/utils/images';
+import { haptic } from '../../src/utils/haptics';
 import BottomCartBar from '../../src/components/BottomCartBar';
 import BottomOrderTracker from '../../src/components/BottomOrderTracker';
 
@@ -46,6 +47,7 @@ const FOOD_FILTERS = [
 
 export default function FoodScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     location,
     setEditingLocation,
@@ -67,6 +69,7 @@ export default function FoodScreen() {
   const [activeFilter, setActiveFilter] = useState('all');
   const [bannerIndex, setBannerIndex] = useState(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const scrollRef = useRef(null);
   const bannerScrollRef = useRef(null);
 
@@ -168,9 +171,18 @@ export default function FoodScreen() {
       });
   }, [shops, foodItems, searchQuery, activeFilter]);
 
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await refreshAll();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar style="light" backgroundColor="#A66D00" />
+    <View style={[styles.safe, { backgroundColor: isDark ? '#0D0F11' : '#FFFFFF' }]}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <ScrollView
         ref={scrollRef}
         style={[styles.scroll, isDark && { backgroundColor: '#0D0F11' }]}
@@ -183,13 +195,18 @@ export default function FoodScreen() {
           else if (y <= 260 && showBackToTop) setShowBackToTop(false);
         }}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#D97706" />
+          <RefreshControl
+            refreshing={manualRefreshing}
+            onRefresh={handleManualRefresh}
+            tintColor="#007AFF"
+            progressViewOffset={insets.top + 10}
+          />
         }
       >
-        {/* ===== Golden-Amber Food Hero Section ===== */}
+        {/* ===== Modern Sky-Blue Food Hero Section ===== */}
         <ImageBackground
           source={resolveImageSource('/images/hero-breakfast-dosa.jpg')}
-          style={styles.heroWrap}
+          style={[styles.heroWrap, { paddingTop: insets.top + 8 }]}
           imageStyle={styles.heroBgImg}
           resizeMode="cover"
         >
@@ -198,7 +215,10 @@ export default function FoodScreen() {
           <View style={styles.topRow}>
             <TouchableOpacity
               style={styles.backToHubBtn}
-              onPress={() => router.replace('/(tabs)')}
+              onPress={() => {
+                haptic.light();
+                router.replace('/(tabs)');
+              }}
               activeOpacity={0.85}
             >
               <ArrowLeft size={19} color="#FFFFFF" />
@@ -206,7 +226,10 @@ export default function FoodScreen() {
 
             <TouchableOpacity
               style={styles.locBtn}
-              onPress={() => setEditingLocation(true)}
+              onPress={() => {
+                haptic.light();
+                setEditingLocation(true);
+              }}
               activeOpacity={0.85}
             >
               <MapPin size={18} color="#FFFFFF" />
@@ -313,7 +336,10 @@ export default function FoodScreen() {
                   isDark && !active && { backgroundColor: '#181B1F', borderColor: '#2A3040' },
                   active && styles.filterPillActive,
                 ]}
-                onPress={() => setActiveFilter(f.id)}
+                onPress={() => {
+                  haptic.selection();
+                  setActiveFilter(f.id);
+                }}
               >
                 <Text
                   style={[
@@ -347,7 +373,10 @@ export default function FoodScreen() {
                         key={cat.id}
                         style={styles.plateItem}
                         activeOpacity={0.82}
-                        onPress={() => router.push(`/food/category/${cat.id}`)}
+                        onPress={() => {
+                          haptic.light();
+                          router.push(`/food/category/${cat.id}`);
+                        }}
                       >
                         <View style={styles.plateCircle}>
                           {catImg ? (
@@ -431,10 +460,17 @@ export default function FoodScreen() {
               return (
                 <TouchableOpacity
                   key={shop.id}
-                  style={[styles.nearbyRowCard, !shop.isOpen && styles.storeCardClosed]}
+                  style={[
+                    styles.nearbyRowCard,
+                    isDark && styles.nearbyRowCardDark,
+                    !shop.isOpen && styles.storeCardClosed,
+                  ]}
                   activeOpacity={shop.isOpen ? 0.88 : 1}
                   onPress={() => {
-                    if (shop.isOpen) router.push(`/shop/${shop.id}`);
+                    if (shop.isOpen) {
+                      haptic.light();
+                      router.push(`/shop/${shop.id}`);
+                    }
                   }}
                 >
                   {/* Left Rounded Portrait Image */}
@@ -516,14 +552,14 @@ export default function FoodScreen() {
                           <View
                             style={[
                               styles.freeDeliveryPill,
-                              isDark && { backgroundColor: '#2E1065' },
+                              isDark && { backgroundColor: '#1E3A8A' },
                             ]}
                           >
-                            <Bike size={12} color={isDark ? '#D8B4FE' : '#7E22CE'} />
+                            <Bike size={12} color={isDark ? '#7DD3FC' : '#0284C7'} />
                             <Text
                               style={[
                                 styles.freeDeliveryPillText,
-                                isDark && { color: '#D8B4FE' },
+                                isDark && { color: '#7DD3FC' },
                               ]}
                             >
                               FREE DELIVERY
@@ -534,14 +570,14 @@ export default function FoodScreen() {
                           <View
                             style={[
                               styles.cashbackPill,
-                              isDark && { backgroundColor: '#451A03' },
+                              isDark && { backgroundColor: '#0C4A6E' },
                             ]}
                           >
-                            <Wallet size={12} color={isDark ? '#FBBF24' : '#D97706'} />
+                            <Wallet size={12} color={isDark ? '#38BDF8' : '#007AFF'} />
                             <Text
                               style={[
                                 styles.cashbackPillText,
-                                isDark && { color: '#FBBF24' },
+                                isDark && { color: '#38BDF8' },
                               ]}
                               numberOfLines={1}
                             >
@@ -561,9 +597,12 @@ export default function FoodScreen() {
 
       {Boolean(showBackToTop) && (
         <TouchableOpacity
-          style={[styles.backToTopPill, isDark && styles.backToTopPillDark]}
+          style={[styles.backToTopPill, { top: insets.top + 10 }, isDark && styles.backToTopPillDark]}
           activeOpacity={0.85}
-          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+          onPress={() => {
+            haptic.light();
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+          }}
         >
           <View style={[styles.backToTopIconCircle, isDark && { backgroundColor: '#F8FAFC' }]}>
             <ArrowUp size={12} color={isDark ? '#111827' : '#FFFFFF'} strokeWidth={2.8} />
@@ -574,22 +613,24 @@ export default function FoodScreen() {
 
       <BottomOrderTracker bottomOffset={10} />
       <BottomCartBar bottomOffset={10} />
-    </SafeAreaView>
+    </View>
   );
 }
 
+const PORTRAIT_W = Math.min(138, Math.max(122, Math.round(SCREEN_W * 0.34)));
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#B77900' },
+  safe: { flex: 1, backgroundColor: '#FFFFFF' },
   scroll: { flex: 1, backgroundColor: '#FFFFFF' },
   heroWrap: {
-    backgroundColor: '#D99B00',
+    backgroundColor: '#0284C7',
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 18,
     overflow: 'hidden',
   },
   heroBgImg: { transform: [{ scale: 1.05 }] },
-  heroTopScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(130, 82, 0, 0.28)' },
+  heroTopScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(2, 62, 138, 0.56)' },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -660,7 +701,9 @@ const styles = StyleSheet.create({
   },
   freeBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(110, 60, 0, 0.88)',
+    backgroundColor: 'rgba(0, 122, 255, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(186, 230, 253, 0.65)',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
@@ -690,7 +733,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  filterPillActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+  filterPillActive: {
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
+    borderColor: '#38BDF8',
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+  },
   filterPillText: { fontSize: 12, fontWeight: '700', color: '#334155' },
   filterPillTextActive: { color: '#FFFFFF' },
 
@@ -737,15 +784,15 @@ const styles = StyleSheet.create({
   bannerRow: { paddingHorizontal: 16, paddingTop: 16, gap: 12 },
   midPromoBanner: {
     width: 260,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: '#BAE6FD',
     borderRadius: 16,
     padding: 14,
   },
   midPromoTag: {
     alignSelf: 'flex-start',
-    backgroundColor: '#EA580C',
+    backgroundColor: '#007AFF',
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -759,14 +806,28 @@ const styles = StyleSheet.create({
   nearbyRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginBottom: 18,
+    gap: 13,
+    marginBottom: 15,
+    padding: 7,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EEF2F7',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  nearbyRowCardDark: {
+    backgroundColor: '#151921',
+    borderColor: '#222834',
   },
   storeCardClosed: { opacity: 0.6 },
   nearbyPortraitBox: {
-    width: 124,
-    height: 146,
-    borderRadius: 16,
+    width: PORTRAIT_W,
+    height: 184,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: '#F3F4F6',
   },
@@ -774,11 +835,12 @@ const styles = StyleSheet.create({
   storeThumbInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   portraitFavBtn: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    top: 9,
+    right: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -788,15 +850,15 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: 10,
-    paddingTop: 18,
-    paddingBottom: 9,
-    backgroundColor: 'rgba(0,0,0,0.46)',
+    paddingTop: 22,
+    paddingBottom: 10,
+    backgroundColor: 'rgba(0,0,0,0.50)',
   },
   portraitOverlayText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 15,
     fontWeight: '900',
-    lineHeight: 16,
+    lineHeight: 18,
     letterSpacing: 0.2,
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowOffset: { width: 0, height: 1 },
@@ -805,11 +867,11 @@ const styles = StyleSheet.create({
   nearbyRightCol: {
     flex: 1,
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
   },
   nearbyStoreName: {
-    fontSize: 16.5,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '900',
     color: '#111827',
     letterSpacing: -0.2,
   },
@@ -819,25 +881,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   greenStarCircle: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 17,
+    height: 17,
+    borderRadius: 9,
     backgroundColor: '#15803D',
     alignItems: 'center',
     justifyContent: 'center',
   },
   nearbyRatingBold: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#1F2937',
   },
   nearbyCuisineText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '500',
     color: '#4B5563',
   },
   nearbyDistanceText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '500',
     color: '#9CA3AF',
   },
@@ -850,13 +912,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: '#E0F2FE',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
   },
   freeDeliveryPillText: {
-    color: '#7E22CE',
+    color: '#0284C7',
     fontSize: 10.5,
     fontWeight: '900',
     letterSpacing: 0.3,
@@ -866,7 +928,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -916,6 +978,6 @@ const styles = StyleSheet.create({
 
   emptyBox: { alignItems: 'center', paddingVertical: 22 },
   emptyText: { color: '#6B7280', fontSize: 13, textAlign: 'center', marginBottom: 10 },
-  resetBtn: { backgroundColor: '#EA580C', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  resetBtn: { backgroundColor: '#007AFF', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   resetBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12.5 },
 });

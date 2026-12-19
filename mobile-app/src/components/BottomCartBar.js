@@ -1,26 +1,63 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronUp, ShoppingBag, Trash2, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { haptic } from '../utils/haptics';
 
 export default function BottomCartBar({ bottomOffset = 8 }) {
   const router = useRouter();
-  const { cart, updateCartQty, deleteCartItem, clearCart } = useApp();
+  const insets = useSafeAreaInsets();
+  const { cart, updateCartQty, deleteCartItem, clearCart, isDark, showDialog } = useApp();
   const [expanded, setExpanded] = useState(false);
+
+  // Prevent stale expanded sheet state from reopening automatically on next item add
+  useEffect(() => {
+    if (!cart || cart.length === 0) {
+      setExpanded(false);
+    }
+  }, [cart]);
 
   if (!cart || cart.length === 0) return null;
 
-  const totalCount = cart.reduce((s, it) => s + it.qty, 0);
-  const subtotal = cart.reduce((s, it) => s + Number(it.price) * it.qty, 0);
+  const totalCount = cart.reduce((s, it) => s + Number(it.qty || 0), 0);
+  const subtotal = cart.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 0), 0);
   const shopName = cart[0]?.shopName || 'Shop Cart';
+
+  const handleConfirmClear = () => {
+    haptic.warning();
+    if (showDialog) {
+      showDialog({
+        title: 'Clear Cart?',
+        message: `Remove all ${totalCount} item${totalCount > 1 ? 's' : ''} from ${shopName}?`,
+        tone: 'danger',
+        cancelText: 'Keep Items',
+        confirmText: 'Clear Cart',
+        onConfirm: () => {
+          setExpanded(false);
+          clearCart();
+        },
+      });
+    } else {
+      setExpanded(false);
+      clearCart();
+    }
+  };
 
   return (
     <>
       <View style={[styles.dock, { bottom: bottomOffset }]}>
         <View style={styles.pillBar}>
-          <TouchableOpacity style={styles.summaryBtn} onPress={() => setExpanded(true)}>
-            <Text style={styles.summarySub}>
+          <TouchableOpacity
+            style={styles.summaryBtn}
+            onPress={() => {
+              haptic.light();
+              setExpanded(true);
+            }}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.summarySub} numberOfLines={1}>
               {totalCount} item{totalCount > 1 ? 's' : ''} • {shopName}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -30,10 +67,18 @@ export default function BottomCartBar({ bottomOffset = 8 }) {
           </TouchableOpacity>
 
           <View style={styles.rightActions}>
-            <TouchableOpacity style={styles.clearIconBtn} onPress={clearCart}>
+            <TouchableOpacity style={styles.clearIconBtn} onPress={handleConfirmClear} hitSlop={6}>
               <Trash2 size={15} color="#fff" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.viewCartBtn} onPress={() => router.push('/cart')}>
+            <TouchableOpacity
+              style={styles.viewCartBtn}
+              onPress={() => {
+                haptic.medium();
+                setExpanded(false);
+                router.push('/cart');
+              }}
+              activeOpacity={0.88}
+            >
               <ShoppingBag size={14} color="#16A34A" />
               <Text style={styles.viewCartText}>View Cart →</Text>
             </TouchableOpacity>
@@ -41,53 +86,90 @@ export default function BottomCartBar({ bottomOffset = 8 }) {
         </View>
       </View>
 
-      <Modal visible={expanded} transparent animationType="slide" onRequestClose={() => setExpanded(false)}>
+      <Modal
+        visible={expanded}
+        transparent
+        statusBarTranslucent
+        animationType="slide"
+        onRequestClose={() => setExpanded(false)}
+      >
         <View style={styles.modalBg}>
-          <View style={styles.sheet}>
-            <View style={styles.sheetHead}>
-              <View>
-                <Text style={styles.sheetTitle}>{shopName}</Text>
-                <Text style={styles.sheetSub}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setExpanded(false)}
+          />
+          <View
+            style={[
+              styles.sheet,
+              isDark && { backgroundColor: '#151922', borderTopWidth: 1, borderColor: '#273042' },
+              { paddingBottom: Math.max(insets.bottom, 12) + 10 },
+            ]}
+          >
+            <View style={[styles.sheetHead, isDark && { borderBottomColor: '#273042' }]}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.sheetTitle, isDark && { color: '#F8FAFC' }]} numberOfLines={1}>
+                  {shopName}
+                </Text>
+                <Text style={[styles.sheetSub, isDark && { color: '#94A3B8' }]}>
                   Single-shop order • {totalCount} item{totalCount > 1 ? 's' : ''}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <TouchableOpacity
-                  style={styles.clearTextBtn}
+                  style={[styles.clearTextBtn, isDark && { backgroundColor: 'rgba(239, 68, 68, 0.16)' }]}
                   onPress={() => {
                     clearCart();
                     setExpanded(false);
                   }}
                 >
-                  <Trash2 size={13} color="#dc2626" />
+                  <Trash2 size={13} color="#ef4444" />
                   <Text style={styles.clearText}>Clear</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => setExpanded(false)}>
-                  <X size={20} color="#64748b" />
+                <TouchableOpacity onPress={() => setExpanded(false)} hitSlop={8}>
+                  <X size={20} color={isDark ? '#94A3B8' : '#64748b'} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            <ScrollView style={{ maxHeight: 280 }}>
+            <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
               {cart.map((item) => {
                 const key = item.cartKey || item.id;
+                const cap = Number(item.maxPurchaseLimit || 0);
+                const atCap = cap > 0 && item.qty >= cap;
                 return (
-                  <View key={key} style={styles.itemRow}>
+                  <View key={key} style={[styles.itemRow, isDark && { borderBottomColor: '#273042' }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName}>{item.name}</Text>
+                      <Text style={[styles.itemName, isDark && { color: '#F8FAFC' }]}>{item.name}</Text>
                       {!!item.addonsText && <Text style={styles.itemAddons}>{item.addonsText}</Text>}
-                      <Text style={styles.itemUnit}>€{Number(item.price).toFixed(2)} each</Text>
+                      <Text style={[styles.itemUnit, isDark && { color: '#94A3B8' }]}>
+                        €{Number(item.price).toFixed(2)} each
+                        {atCap ? ` • Max ${cap}` : ''}
+                      </Text>
                     </View>
                     <View style={styles.qtyControl}>
-                      <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(key, -1)}>
-                        <Text style={styles.qtyBtnText}>-</Text>
+                      <TouchableOpacity
+                        style={[styles.qtyBtn, isDark && { backgroundColor: '#1E293B' }]}
+                        onPress={() => updateCartQty(key, -1)}
+                      >
+                        <Text style={[styles.qtyBtnText, isDark && { color: '#38BDF8' }]}>-</Text>
                       </TouchableOpacity>
-                      <Text style={styles.qtyVal}>{item.qty}</Text>
-                      <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(key, 1)}>
-                        <Text style={styles.qtyBtnText}>+</Text>
+                      <Text style={[styles.qtyVal, isDark && { color: '#F8FAFC' }]}>{item.qty}</Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.qtyBtn,
+                          isDark && { backgroundColor: '#1E293B' },
+                          atCap && { opacity: 0.45 },
+                        ]}
+                        disabled={atCap}
+                        onPress={() => updateCartQty(key, 1)}
+                      >
+                        <Text style={[styles.qtyBtnText, isDark && { color: '#38BDF8' }]}>+</Text>
                       </TouchableOpacity>
                     </View>
-                    <Text style={styles.itemTotal}>€{(Number(item.price) * item.qty).toFixed(2)}</Text>
+                    <Text style={[styles.itemTotal, isDark && { color: '#F8FAFC' }]}>
+                      €{(Number(item.price) * item.qty).toFixed(2)}
+                    </Text>
                     <TouchableOpacity onPress={() => deleteCartItem(key)} style={{ padding: 4 }}>
                       <Trash2 size={15} color="#ef4444" />
                     </TouchableOpacity>

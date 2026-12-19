@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gamepad2, Gift, Sparkles } from 'lucide-react-native';
 import { useApp } from '../src/context/AppContext';
+import { haptic } from '../src/utils/haptics';
 
 const REWARDS = [
   { label: '50% OFF Coupon: ZU50', code: 'ZU50', bonus: 0 },
@@ -18,6 +19,7 @@ export default function GamesScreen() {
 
   const handleSpin = () => {
     if (spinning) return;
+    haptic.medium();
     setSpinning(true);
     setReward(null);
 
@@ -25,6 +27,7 @@ export default function GamesScreen() {
       const picked = REWARDS[Math.floor(Math.random() * REWARDS.length)];
       setSpinning(false);
       setReward(picked);
+      haptic.success();
 
       if (picked.code) {
         setAppliedCoupon(picked.code);
@@ -108,10 +111,13 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '900', color: '#0f172a', marginBottom: 6 },
   sub: { textAlign: 'center', color: '#64748b', fontSize: 13, marginBottom: 22 },
   spinBtn: {
-    backgroundColor: '#0284c7',
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.7)',
+    borderColor: 'rgba(56, 189, 248, 0.48)',
+    paddingHorizontal: 26,
+    paddingVertical: 15,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

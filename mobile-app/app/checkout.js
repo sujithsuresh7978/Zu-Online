@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '../src/context/AppContext';
 import { calculateMobileBill, round2, sanitizeMoney } from '../src/utils/billing';
+import { haptic } from '../src/utils/haptics';
 
 // Placeholder hook for future Razorpay integration (GPay, PhonePe, Cards, Netbanking)
 async function initiateRazorpayCheckout({ method, amount, orderDraft }) {
@@ -342,6 +343,7 @@ export default function CheckoutScreen() {
   };
 
   const handleSelectOnlinePlaceholder = (methodKey, label) => {
+    haptic.selection();
     setSelectedMethod(methodKey);
     setGatewayNotice(
       `${label} via Razorpay will be enabled soon. Online payments are disabled for now — please choose Pay on Delivery (Cash/UPI) to complete your order.`
@@ -374,6 +376,7 @@ export default function CheckoutScreen() {
 
   const handlePayNow = async () => {
     if (cart.length === 0 || bill.belowMinOrder || placing) return;
+    haptic.medium();
 
     if (bill.grandTotal === 0 && bill.walletUsed > 0) {
       await finalize('zu Wallet (Full Paid)', 'Paid');
@@ -392,6 +395,7 @@ export default function CheckoutScreen() {
       orderDraft: { shopId: bill.primaryShop?.id || '', subtotal: bill.itemSubtotal },
     });
     if (!res.ready) {
+      haptic.warning();
       setGatewayNotice(res.message);
     }
   };
@@ -503,7 +507,7 @@ export default function CheckoutScreen() {
               {bill.walletUsed > 0 && (
                 <View style={styles.sumRow}>
                   <Text style={styles.sumLabel}>zu Wallet Used</Text>
-                  <Text style={[styles.sumVal, { color: '#ea580c' }]}>-€{bill.walletUsed.toFixed(2)}</Text>
+                  <Text style={[styles.sumVal, { color: '#0284C7' }]}>-€{bill.walletUsed.toFixed(2)}</Text>
                 </View>
               )}
               <View style={styles.sumDivider} />
@@ -519,19 +523,31 @@ export default function CheckoutScreen() {
         <View style={styles.whiteCard}>
           <View style={styles.walletHeader}>
             <View style={styles.orangeIconBox}>
-              <Wallet size={17} color="#ea580c" />
+              <Wallet size={17} color="#007AFF" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardHeading}>Wallet</Text>
               <Text style={styles.walletSub}>Balance: €{userWalletBal.toFixed(2)}</Text>
             </View>
             {userWalletBal > 0 && bill.walletUsed === 0 && (
-              <TouchableOpacity style={styles.useMaxPill} onPress={applyMaxWallet}>
+              <TouchableOpacity
+                style={styles.useMaxPill}
+                onPress={() => {
+                  haptic.light();
+                  applyMaxWallet();
+                }}
+              >
                 <Text style={styles.useMaxText}>Use Max</Text>
               </TouchableOpacity>
             )}
             {bill.walletUsed > 0 && (
-              <TouchableOpacity style={styles.removeWalletPill} onPress={removeWallet}>
+              <TouchableOpacity
+                style={styles.removeWalletPill}
+                onPress={() => {
+                  haptic.light();
+                  removeWallet();
+                }}
+              >
                 <Text style={styles.removeWalletText}>Remove</Text>
               </TouchableOpacity>
             )}
@@ -593,7 +609,10 @@ export default function CheckoutScreen() {
           <TouchableOpacity
             style={[styles.upiOptionRow, selectedMethod === 'GPAY' && styles.selectedRowOrange]}
             activeOpacity={0.8}
-            onPress={() => handleSelectOnlinePlaceholder('GPAY', 'GPay')}
+            onPress={() => {
+              haptic.selection();
+              handleSelectOnlinePlaceholder('GPAY', 'GPay');
+            }}
           >
             <GPayBadge />
             <Text style={styles.optionTitle}>GPay</Text>
@@ -610,7 +629,10 @@ export default function CheckoutScreen() {
               selectedMethod === 'PHONEPE' && styles.selectedRowOrange,
             ]}
             activeOpacity={0.8}
-            onPress={() => handleSelectOnlinePlaceholder('PHONEPE', 'PhonePe')}
+            onPress={() => {
+              haptic.selection();
+              handleSelectOnlinePlaceholder('PHONEPE', 'PhonePe');
+            }}
           >
             <PhonePeBadge />
             <Text style={styles.optionTitle}>PhonePe</Text>
@@ -626,10 +648,13 @@ export default function CheckoutScreen() {
         <TouchableOpacity
           style={[styles.actionCard, selectedMethod === 'CARD' && styles.selectedRowOrange]}
           activeOpacity={0.8}
-          onPress={() => handleSelectOnlinePlaceholder('CARD', 'Credit / Debit Cards')}
+          onPress={() => {
+            haptic.selection();
+            handleSelectOnlinePlaceholder('CARD', 'Credit / Debit Cards');
+          }}
         >
           <View style={styles.softOrangePlusBox}>
-            <Plus size={18} color="#ea580c" strokeWidth={2.5} />
+            <Plus size={18} color="#007AFF" strokeWidth={2.5} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.orangeActionTitle}>Add New Card</Text>
@@ -642,10 +667,13 @@ export default function CheckoutScreen() {
         <TouchableOpacity
           style={[styles.actionCard, selectedMethod === 'NETBANKING' && styles.selectedRowOrange]}
           activeOpacity={0.8}
-          onPress={() => handleSelectOnlinePlaceholder('NETBANKING', 'Netbanking')}
+          onPress={() => {
+            haptic.selection();
+            handleSelectOnlinePlaceholder('NETBANKING', 'Netbanking');
+          }}
         >
           <View style={styles.softOrangePlusBox}>
-            <Landmark size={18} color="#ea580c" />
+            <Landmark size={18} color="#007AFF" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.optionTitle}>Netbanking</Text>
@@ -660,12 +688,13 @@ export default function CheckoutScreen() {
           style={[styles.actionCard, selectedMethod === 'COD' && styles.selectedRowGreen]}
           activeOpacity={0.85}
           onPress={() => {
+            haptic.selection();
             setSelectedMethod('COD');
             setGatewayNotice('');
           }}
         >
           <View style={[styles.softOrangePlusBox, selectedMethod === 'COD' && { backgroundColor: '#dcfce7' }]}>
-            <Banknote size={18} color={selectedMethod === 'COD' ? '#16a34a' : '#ea580c'} />
+            <Banknote size={18} color={selectedMethod === 'COD' ? '#16a34a' : '#007AFF'} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.optionTitle}>Pay on Delivery (Cash/UPI)</Text>
@@ -777,21 +806,21 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#ffedd5',
+    backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardHeading: { fontSize: 15, fontWeight: '800', color: '#0f172a' },
   walletSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
   useMaxPill: {
-    backgroundColor: '#fff7ed',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#fed7aa',
+    borderColor: '#BAE6FD',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  useMaxText: { color: '#ea580c', fontSize: 11.5, fontWeight: '800' },
+  useMaxText: { color: '#007AFF', fontSize: 11.5, fontWeight: '800' },
   removeWalletPill: {
     backgroundColor: '#fef2f2',
     borderWidth: 1,
@@ -816,16 +845,16 @@ const styles = StyleSheet.create({
   currencyPrefix: { fontSize: 14, fontWeight: '800', color: '#0f172a', marginRight: 6 },
   walletTextInput: { flex: 1, fontSize: 14, color: '#0f172a', fontWeight: '600' },
   orangeApplyBtn: {
-    backgroundColor: 'rgba(249, 115, 22, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderWidth: 1.2,
     borderTopColor: 'rgba(255, 255, 255, 0.65)',
-    borderColor: 'rgba(251, 146, 60, 0.5)',
+    borderColor: 'rgba(56, 189, 248, 0.5)',
     borderRadius: 999,
     paddingHorizontal: 22,
     height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#F97316',
+    shadowColor: '#007AFF',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.22,
     shadowRadius: 8,
@@ -905,8 +934,8 @@ const styles = StyleSheet.create({
   },
   optionTitle: { fontSize: 14.5, fontWeight: '700', color: '#0f172a' },
   selectedRowOrange: {
-    borderColor: '#fb923c',
-    backgroundColor: '#fffaf5',
+    borderColor: '#38BDF8',
+    backgroundColor: '#EFF6FF',
   },
   selectedRowGreen: {
     borderColor: '#22c55e',
@@ -921,8 +950,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOuterOrange: { borderColor: '#f97316' },
-  radioInnerOrange: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#f97316' },
+  radioOuterOrange: { borderColor: '#007AFF' },
+  radioInnerOrange: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#007AFF' },
   radioOuterGreen: { borderColor: '#16a34a' },
   radioInnerGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#16a34a' },
 
@@ -941,11 +970,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#ffedd5',
+    backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  orangeActionTitle: { fontSize: 14.5, fontWeight: '800', color: '#ea580c' },
+  orangeActionTitle: { fontSize: 14.5, fontWeight: '800', color: '#007AFF' },
   actionSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
 
   bottomDock: {

@@ -1,4 +1,7 @@
+import { CATALOG_IMAGES } from './catalogImages';
+
 const LOCAL_IMAGES = {
+  ...CATALOG_IMAGES,
   '/images/cat-food-cutout.jpg': require('../../assets/images/cat-food-cutout.jpg'),
   '/images/cat-fresh-cutout.jpg': require('../../assets/images/cat-fresh-cutout.jpg'),
   '/images/cat-superzu-cutout.jpg': require('../../assets/images/cat-superzu-cutout.jpg'),

@@ -3,23 +3,33 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Leaf, User, UtensilsCrossed, Wallet } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
+import { haptic } from '../../src/utils/haptics';
 
 export default function TabsLayout() {
   const { isDark } = useApp();
   return (
     <Tabs
       initialRouteName="index"
+      screenListeners={{
+        tabPress: () => {
+          haptic.selection();
+        },
+      }}
       screenOptions={{
-        tabBarActiveTintColor: '#EA580C',
-        tabBarInactiveTintColor: isDark ? '#9CA3AF' : '#6B7280',
+        tabBarActiveTintColor: '#007AFF',
+        tabBarInactiveTintColor: isDark ? '#9CA3AF' : '#64748B',
         tabBarStyle: {
-          backgroundColor: isDark ? '#0F1117' : '#FFFFFF',
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
+          backgroundColor: isDark ? 'rgba(15, 18, 26, 0.96)' : 'rgba(255, 255, 255, 0.95)',
+          borderTopColor: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(0, 122, 255, 0.14)',
           borderTopWidth: 1,
-          height: 62,
-          paddingBottom: 7,
-          paddingTop: 5,
-          elevation: 10,
+          height: 64,
+          paddingBottom: 8,
+          paddingTop: 6,
+          elevation: 14,
+          shadowColor: '#0284C7',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -89,8 +99,8 @@ const styles = StyleSheet.create({
     borderColor: '#4B5563',
   },
   logoCircleActive: {
-    backgroundColor: '#EA580C',
-    borderColor: '#F97316',
+    backgroundColor: '#007AFF',
+    borderColor: '#38BDF8',
   },
   logoText: {
     color: '#FFFFFF',

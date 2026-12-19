@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { recalculateOrderTotalsFromItems } from '../../shared/services/billing';
 import OrdersAutoRefreshBar from './OrdersAutoRefreshBar';
 import {
   Search,
@@ -159,18 +160,12 @@ export default function OrdersSection({
   const isCodOrder = (ord) => (ord?.paymentMethod || '').toUpperCase().includes('COD');
 
   const recalculateOrderTotals = (ord, nextItems) => {
-    const subtotal = +nextItems.reduce((s, it) => s + Number(it.price) * it.qty, 0).toFixed(2);
-    const discount = Number(ord.discount || 0);
-    const taxable = Math.max(0, subtotal - discount);
-    const gst = +(taxable * 0.05).toFixed(2);
-    const deliveryFee = Number(ord.deliveryFee || 0);
-    const platformFee = Number(ord.platformFee || 0.5);
-    const tip = Number(ord.tip || 0);
-    const total = +(taxable + gst + deliveryFee + platformFee + tip).toFixed(2);
-    onUpdateOrder(ord.id, { items: nextItems, subtotal, gst, total });
+    const recalculated = recalculateOrderTotalsFromItems(ord, nextItems, shops);
+    onUpdateOrder(ord.id, recalculated);
   };
 
   const handleCodAddProduct = (ord) => {
+    if (!canReplaceItems || !isCodOrder(ord)) return;
     const prod = foodItems.find((f) => f.id === codAddProductId);
     if (!prod) return;
     const currentItems = ord.items || [];
@@ -182,6 +177,7 @@ export default function OrdersSection({
   };
 
   const handleCodRemoveItem = (ord, itemId) => {
+    if (!canReplaceItems || !isCodOrder(ord)) return;
     const nextItems = (ord.items || []).filter((i) => i.id !== itemId);
     if (nextItems.length === 0) {
       alert('Order must have at least 1 product (or cancel the order).');
@@ -191,7 +187,8 @@ export default function OrdersSection({
   };
 
   const handleReplaceItem = (ord, oldItem, newProduct) => {
-    if (!isCodOrder(ord) && Number(newProduct.price) !== Number(oldItem.price)) {
+    if (!canReplaceItems) return;
+    if (!isCodOrder(ord) && Number(newProduct.price).toFixed(2) !== Number(oldItem.price).toFixed(2)) {
       alert(`Online paid order requires exact same price (€${Number(oldItem.price).toFixed(2)}).`);
       return;
     }
@@ -488,6 +485,7 @@ export default function OrdersSection({
                             padding: '6px 11px',
                           }}
                           onClick={() => {
+                            if (!canEditStatus) return;
                             if (isDeliveredLockedCancel) return;
                             if (activeOrder.status === st) return;
                             setPendingStatusChange({ order: activeOrder, nextStatus: st });
@@ -517,7 +515,10 @@ export default function OrdersSection({
                       className="form-input"
                       style={{ width: 'auto', minWidth: 220, padding: '7px 10px', fontSize: 13 }}
                       value={activeOrder.deliveryBoyId || ''}
-                      onChange={(e) => onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value })}
+                      onChange={(e) => {
+                        if (!canAssignRider) return;
+                        onUpdateOrder(activeOrder.id, { deliveryBoyId: e.target.value });
+                      }}
                     >
                       <option value="">-- Select Delivery Boy --</option>
                       {deliveryBoys.map((db) => (
@@ -530,7 +531,10 @@ export default function OrdersSection({
                       <button
                         type="button"
                         className="danger-btn"
-                        onClick={() => onUpdateOrder(activeOrder.id, { deliveryBoyId: '' })}
+                        onClick={() => {
+                          if (!canAssignRider) return;
+                          onUpdateOrder(activeOrder.id, { deliveryBoyId: '' });
+                        }}
                       >
                         Unassign
                       </button>
@@ -765,6 +769,10 @@ export default function OrdersSection({
                   type="button"
                   className="btn-primary"
                   onClick={() => {
+                    if (!canEditStatus) {
+                      setPendingStatusChange(null);
+                      return;
+                    }
                     onUpdateOrder(pendingStatusChange.order.id, {
                       status: pendingStatusChange.nextStatus,
                     });

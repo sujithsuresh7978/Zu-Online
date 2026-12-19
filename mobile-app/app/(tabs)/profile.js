@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Switch,
@@ -9,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Bell,
@@ -31,6 +33,29 @@ import {
   XCircle,
 } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
+import { haptic } from '../../src/utils/haptics';
+
+// TODO: Set to false before live/production release so customers don't see sync diagnostics
+const SHOW_TEST_SYNC_DIAGNOSTICS = true;
+
+function orderBelongsToUser(ord, user) {
+  if (!ord || !user) return false;
+  if (user.id && ord.customerId && ord.customerId === user.id) return true;
+  if (user.phone && ord.customerPhone && ord.customerPhone === user.phone) return true;
+  if (
+    user.email &&
+    ord.customerEmail &&
+    String(ord.customerEmail).toLowerCase() === String(user.email).toLowerCase()
+  ) {
+    return true;
+  }
+  if (user.contact && ord.customer && ord.customer === user.contact) return true;
+  const uname = String(user.name || '').trim().toLowerCase();
+  const cname = String(ord.customerName || '').trim().toLowerCase();
+  const isGeneric = !uname || uname === 'customer' || uname === 'zu customer' || uname === 'guest';
+  if (!isGeneric && !user.phone && !user.email && !user.contact && uname === cname) return true;
+  return false;
+}
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -43,6 +68,7 @@ export default function ProfileScreen() {
     orders,
     cancelCustomerOrder,
     shops,
+    foodCategories,
     favShopIds,
     toggleFavShop,
     supportTickets,
@@ -50,6 +76,11 @@ export default function ProfileScreen() {
     reviews,
     addReview,
     refreshAll,
+    refreshOrdersOnly,
+    backendOnline,
+    syncSource,
+    apiBaseUrl,
+    loading,
     themeMode,
     setThemeMode,
     isDark,
@@ -69,7 +100,31 @@ export default function ProfileScreen() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
 
-  const visibleOrders = orders.filter((o) => !o.customerHidden);
+  // Intercept Android hardware back inside Profile sub-views so Back returns to Profile menu instead of Home tab
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (view !== 'menu') {
+          haptic.light();
+          setView('menu');
+          return true;
+        }
+        return false;
+      };
+      const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => sub.remove();
+    }, [view])
+  );
+
+  const visibleOrders = React.useMemo(() => {
+    const raw = (orders || []).filter((o) => !o.customerHidden);
+    const list = user ? raw.filter((o) => orderBelongsToUser(o, user)) : raw;
+    return [...list].sort((a, b) => {
+      const ta = new Date(a.statusUpdatedAt || a.createdAt || 0).getTime() || 0;
+      const tb = new Date(b.statusUpdatedAt || b.createdAt || 0).getTime() || 0;
+      return tb - ta;
+    });
+  }, [orders, user]);
   const favShops = shops.filter((s) => favShopIds.includes(s.id));
   const notificationsOn = user?.notificationsEnabled !== false;
   const referralCode = `ZU-${(user?.name || 'MALTA').replace(/\s+/g, '').slice(0, 5).toUpperCase()}25`;
@@ -91,12 +146,13 @@ export default function ProfileScreen() {
     setView('menu');
   };
 
-  const renderSubHeader = (title) => (
+  const renderSubHeader = (title, rightAction = null) => (
     <View style={styles.subHeader}>
       <TouchableOpacity style={styles.backBtn} onPress={() => setView('menu')}>
         <ArrowLeft size={20} color="#FFFFFF" />
       </TouchableOpacity>
-      <Text style={styles.subHeaderTitle}>{title}</Text>
+      <Text style={[styles.subHeaderTitle, { flex: 1 }]}>{title}</Text>
+      {rightAction}
     </View>
   );
 
@@ -135,33 +191,99 @@ export default function ProfileScreen() {
   }
 
   if (view === 'orders') {
+    const bgOrdPage = isDark ? '#0D0F11' : '#F8FAFC';
+    const bgOrdCard = isDark ? '#181B1F' : '#FFFFFF';
+    const ordBorder = isDark ? '#2A3040' : '#E2E8F0';
+    const ordTitleCol = isDark ? '#F8FAFC' : '#0F172A';
+    const ordSubCol = isDark ? '#9CA3AF' : '#64748B';
+
     return (
       <SafeAreaView style={styles.safeBlue} edges={['top']}>
-        {renderSubHeader(`My Orders (${visibleOrders.length})`)}
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        {renderSubHeader(
+          `Order History (${visibleOrders.length})`,
+          <TouchableOpacity
+            style={styles.refreshPill}
+            onPress={() => refreshOrdersOnly?.()}
+          >
+            <RefreshCw size={13} color="#fff" />
+            <Text style={styles.refreshText}>Refresh</Text>
+          </TouchableOpacity>
+        )}
+        <ScrollView style={[styles.scroll, { backgroundColor: bgOrdPage }]} contentContainerStyle={styles.content}>
           {visibleOrders.length === 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.emptyText}>No orders yet. Explore Food to place your first order!</Text>
+            <View style={[styles.card, { backgroundColor: bgOrdCard, borderColor: ordBorder }]}>
+              <Text style={[styles.emptyText, { color: ordSubCol }]}>
+                No orders yet. Explore Food to place your first order!
+              </Text>
             </View>
           ) : (
-            visibleOrders.map((ord) => (
-              <TouchableOpacity
-                key={ord.id}
-                style={styles.card}
-                onPress={() => router.push(`/order/${ord.id}`)}
-              >
-                <View style={styles.rowBetween}>
-                  <Text style={styles.orderId}>{ord.id}</Text>
-                  <View style={styles.statusPill}>
-                    <Text style={styles.statusPillText}>{ord.status}</Text>
+            visibleOrders.map((ord) => {
+              const isDelivered = ord.status === 'Delivered';
+              const isCancelled = ord.status === 'Cancelled' || ord.status === 'Rejected';
+              const statusBg = isDelivered
+                ? isDark
+                  ? 'rgba(16, 185, 129, 0.2)'
+                  : '#DCFCE7'
+                : isCancelled
+                ? isDark
+                  ? 'rgba(239, 68, 68, 0.2)'
+                  : '#FEE2E2'
+                : isDark
+                ? 'rgba(14, 165, 233, 0.2)'
+                : '#E0F2FE';
+              const statusTextCol = isDelivered
+                ? isDark
+                  ? '#6EE7B7'
+                  : '#047857'
+                : isCancelled
+                ? isDark
+                  ? '#FCA5A5'
+                  : '#DC2626'
+                : isDark
+                ? '#7DD3FC'
+                : '#0284c7';
+              const itemsSummary = Array.isArray(ord.items)
+                ? ord.items.map((it) => `${it.qty}× ${it.name}`).join(', ')
+                : '';
+              const stampStr = ord.deliveredAt || ord.settledAt || ord.createdAt;
+              const stampLabel = stampStr ? new Date(stampStr).toLocaleString() : '';
+
+              return (
+                <TouchableOpacity
+                  key={ord.id}
+                  style={[styles.card, { backgroundColor: bgOrdCard, borderColor: ordBorder }]}
+                  onPress={() => router.push(`/order/${ord.id}`)}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.orderId, { color: ordTitleCol }]}>{ord.id}</Text>
+                    <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+                      <Text style={[styles.statusPillText, { color: statusTextCol }]}>
+                        {isDelivered ? `✓ ${ord.status}` : ord.status || 'Pending'}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                <Text style={styles.orderShop}>{ord.shopName}</Text>
-                <View style={[styles.rowBetween, { marginTop: 8 }]}>
-                  <Text style={styles.orderTotal}>€{Number(ord.total || 0).toFixed(2)}</Text>
-                  {ord.status !== 'Delivered' &&
-                    ord.status !== 'Cancelled' &&
-                    ord.status !== 'Rejected' && (
+                  <Text style={[styles.orderShop, { color: ordSubCol }]}>
+                    {ord.shopName || 'zu Kitchen'} • {ord.paymentMethod || 'COD'}
+                  </Text>
+                  {!!itemsSummary && (
+                    <Text
+                      style={{ color: ordTitleCol, fontSize: 12.5, marginTop: 6, fontWeight: '600' }}
+                      numberOfLines={2}
+                    >
+                      {itemsSummary}
+                    </Text>
+                  )}
+                  {!!stampLabel && (
+                    <Text style={{ color: ordSubCol, fontSize: 11, marginTop: 4 }}>
+                      {isDelivered ? `Delivered • ${stampLabel}` : stampLabel}
+                    </Text>
+                  )}
+                  <View style={[styles.rowBetween, { marginTop: 10 }]}>
+                    <Text style={[styles.orderTotal, { color: ordTitleCol }]}>
+                      €{Number(ord.total || 0).toFixed(2)}
+                    </Text>
+                    {!isDelivered && !isCancelled && (
                       <TouchableOpacity
                         onPress={() =>
                           showDialog({
@@ -180,9 +302,10 @@ export default function ProfileScreen() {
                         <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700' }}>Cancel Order</Text>
                       </TouchableOpacity>
                     )}
-                </View>
-              </TouchableOpacity>
-            ))
+                  </View>
+                </TouchableOpacity>
+              );
+            })
           )}
         </ScrollView>
       </SafeAreaView>
@@ -382,7 +505,16 @@ export default function ProfileScreen() {
   }
 
   const menuItems = [
-    { icon: Clock, title: 'My Orders', badge: visibleOrders.length, onPress: () => setView('orders') },
+    {
+      icon: Clock,
+      title: 'Order History',
+      sub: 'Live tracking & past delivered orders',
+      badge: visibleOrders.length,
+      onPress: () => {
+        refreshOrdersOnly?.();
+        setView('orders');
+      },
+    },
     { icon: Heart, title: 'Favorites', badge: favShops.length, onPress: () => setView('favorites') },
     { icon: Wallet, title: 'zu Wallet', sub: `€${Number(user?.walletBalance || 0).toFixed(2)}`, onPress: () => router.push('/(tabs)/wallet') },
     { icon: Gamepad2, title: 'zu Spin & Win', sub: 'Win coupons & wallet cash', onPress: () => router.push('/games') },
@@ -488,12 +620,15 @@ export default function ProfileScreen() {
                 return (
                   <TouchableOpacity
                     key={opt.id}
-                    onPress={() => setThemeMode(opt.id)}
+                    onPress={() => {
+                      haptic.selection();
+                      setThemeMode(opt.id);
+                    }}
                     style={{
-                      paddingHorizontal: 9,
-                      paddingVertical: 5,
-                      borderRadius: 8,
-                      backgroundColor: active ? '#0284c7' : isDark ? '#272D3A' : '#F1F5F9',
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: active ? '#007AFF' : isDark ? '#272D3A' : '#F1F5F9',
                     }}
                   >
                     <Text
@@ -525,7 +660,69 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
+        {SHOW_TEST_SYNC_DIAGNOSTICS && (
+          <View
+            style={[
+              styles.menuCard,
+              {
+                backgroundColor: bgCard,
+                borderColor: borderCol,
+                marginTop: 12,
+                padding: 14,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={[styles.syncBadge, backendOnline ? styles.syncOk : styles.syncOff]}>
+                  <Text
+                    style={[
+                      styles.syncBadgeText,
+                      { color: backendOnline ? '#166534' : '#991B1B' },
+                    ]}
+                  >
+                    {backendOnline ? 'Live Synced' : 'Offline Catalog'}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: subCol }}>
+                  {shops.length} stores • {foodCategories?.length || 0} categories
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11, color: subCol, marginTop: 4 }} numberOfLines={1}>
+                {backendOnline ? `Server (${syncSource || 'live'}): ${apiBaseUrl}` : `Endpoint: ${apiBaseUrl}`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.copyBtn,
+                { paddingHorizontal: 12, paddingVertical: 8, opacity: loading ? 0.6 : 1 },
+              ]}
+              disabled={loading}
+              onPress={() => {
+                haptic.light();
+                refreshAll?.();
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <RefreshCw size={14} color="#fff" />
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.logoutBtn}
+          onPress={() => {
+            haptic.warning();
+            logout();
+          }}
+        >
           <LogOut size={17} color="#DC2626" />
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
@@ -535,9 +732,9 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeBlue: { flex: 1, backgroundColor: '#0284c7' },
+  safeBlue: { flex: 1, backgroundColor: '#007AFF' },
   topHeader: {
-    backgroundColor: '#0284c7',
+    backgroundColor: '#007AFF',
     paddingHorizontal: 16,
     paddingVertical: 14,
     flexDirection: 'row',
@@ -561,7 +758,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#0284c7',
+    backgroundColor: '#007AFF',
   },
   backBtn: { padding: 4 },
   subHeaderTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },

@@ -24,6 +24,13 @@ const DEFAULT_APP_FEATURES = {
   heroBannerEnabled: true,
   portionsEnabled: true,
   twoEuroDealsEnabled: true,
+  walletCashbackEnabled: true,
+  walletCashbackMinOrder: 299,
+  walletCashbackPercent: 8,
+  walletCashbackMaxReward: 0,
+  walletScratchExpiryDays: 7,
+  walletTopupBonusEnabled: true,
+  walletTopupBonusPercent: 5,
 };
 
 const ALL_PERMISSIONS = [
@@ -201,21 +208,40 @@ async function main() {
     });
   }
 
-  const adminHash = await bcrypt.hash('admin123', 10);
-  const staffHash = await bcrypt.hash('staff123', 10);
+  const superAdminId = String(process.env.SUPERADMIN_ID || 'ADMIN01').trim();
+  const superAdminEmail = String(process.env.SUPERADMIN_EMAIL || 'admin@zuonline.example').trim();
+  const superAdminPass = String(process.env.SUPERADMIN_PASSWORD || '').trim();
+  const demoStaffPass = String(process.env.DEMO_STAFF_PASSWORD || '').trim();
+
+  if (process.env.NODE_ENV === 'production' && (!superAdminPass || !demoStaffPass)) {
+    throw new Error(
+      'SECURITY ERROR: SUPERADMIN_PASSWORD and DEMO_STAFF_PASSWORD must be set in .env before running seed in production.'
+    );
+  }
+
+  const effectiveAdminPass = superAdminPass || 'dev-change-me-admin';
+  const effectiveStaffPass = demoStaffPass || 'dev-change-me-staff';
+  if (!superAdminPass || !demoStaffPass) {
+    console.warn(
+      '[seed] SUPERADMIN_PASSWORD or DEMO_STAFF_PASSWORD not set in .env — using non-production fallback passwords for local seed only.'
+    );
+  }
+
+  const adminHash = await bcrypt.hash(effectiveAdminPass, 10);
+  const staffHash = await bcrypt.hash(effectiveStaffPass, 10);
 
   await prisma.employee.upsert({
-    where: { id: 'SUJITH' },
+    where: { id: superAdminId },
     update: {},
     create: {
-      id: 'SUJITH',
+      id: superAdminId,
       companyId: 'ZU-ADMIN-01',
-      slug: 'sujith-super-admin',
-      email: 'sujith@zuonline.com',
-      name: 'Sujith (Super Admin)',
+      slug: 'founder-super-admin',
+      email: superAdminEmail,
+      name: 'Founder (Super Admin)',
       roleTitle: 'Founder & Super Admin',
-      phone: '+91 8921605824',
-      currentAddress: 'Mellieha, Malta / Kerala HQ',
+      phone: '+356 0000 0001',
+      currentAddress: 'Mellieha, Malta / Demo HQ',
       passwordHash: adminHash,
       permissions: JSON.stringify(ALL_PERMISSIONS),
       subPermissions: JSON.stringify({}),
@@ -231,21 +257,21 @@ async function main() {
       id: 'EMP101',
       companyId: 'ZU-EMP-101',
       slug: 'marketing-food-staff-orders-banners-ops',
-      email: 'staff@zuonline.com',
+      email: 'staff@zuonline.example',
       name: 'Marketing & Food Staff',
       roleTitle: 'Orders & Banners Ops',
       phone: '+356 9900 1101',
       currentAddress: 'Sliema Office, Malta',
-      aadhaarNumber: '482190345101',
+      aadhaarNumber: 'DEMO-KYC-0101',
       passwordHash: staffHash,
       shiftTiming: '09:00 AM - 06:00 PM',
       baseSalary: 950,
       currentSalary: 950,
       bankDetails: JSON.stringify({
-        accountHolder: 'Marketing & Food Staff',
-        bankName: 'Bank of Valletta',
-        accountNumber: 'MT84VALL220130000000400101',
-        ibanOrIfsc: 'VALLMTMT',
+        accountHolder: 'Demo Staff Account',
+        bankName: 'Demo Bank Malta',
+        accountNumber: 'MT00DEMO0000000000000101',
+        ibanOrIfsc: 'DEMOMTMT',
       }),
       permissions: JSON.stringify(['orders', 'food', 'banners', 'delivery']),
       subPermissions: JSON.stringify({

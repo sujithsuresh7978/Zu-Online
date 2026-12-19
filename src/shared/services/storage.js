@@ -11,6 +11,7 @@ import {
   SAMPLE_INITIAL_ORDERS,
 } from '../data/initialData';
 import {
+  sanitizeStaffSessionForStorage,
   sealCustomerSecrets,
   sealEmployeeSecrets,
   sealRiderSecrets,
@@ -22,7 +23,10 @@ import {
 } from './security';
 import { API_BASE_URL, api, getAuthToken, getSocket, setAuthToken } from './api';
 
+export const STORAGE_SCHEMA_VERSION = '2.4.0';
+
 const KEYS = {
+  SCHEMA_VERSION: 'zu_online_schema_version',
   USER: 'zu_online_user',
   LOCATION: 'zu_online_location',
   BANNERS: 'zu_online_banners',
@@ -55,6 +59,13 @@ export const DEFAULT_APP_FEATURES = {
   heroBannerEnabled: true,
   portionsEnabled: true,
   twoEuroDealsEnabled: true,
+  walletCashbackEnabled: true,
+  walletCashbackMinOrder: 299,
+  walletCashbackPercent: 8,
+  walletCashbackMaxReward: 0,
+  walletScratchExpiryDays: 7,
+  walletTopupBonusEnabled: true,
+  walletTopupBonusPercent: 5,
 };
 
 export const AVAILABLE_PERMISSIONS = [
@@ -226,18 +237,24 @@ export function getNextCompanyStaffId(employees = []) {
   return `ZU-EMP-${maxNum + 1}`;
 }
 
+const IS_DEV = Boolean(import.meta.env?.DEV);
+const DEMO_ADMIN_ID = import.meta.env?.VITE_DEMO_ADMIN_ID || 'ADMIN01';
+const DEMO_ADMIN_EMAIL = import.meta.env?.VITE_DEMO_ADMIN_EMAIL || 'admin@zuonline.example';
+const DEMO_ADMIN_PASS = IS_DEV ? import.meta.env?.VITE_DEMO_ADMIN_PASS || '' : '';
+const DEMO_STAFF_PASS = IS_DEV ? import.meta.env?.VITE_DEMO_STAFF_PASS || '' : '';
+
 export const DEFAULT_EMPLOYEES = [
   {
-    id: 'SUJITH',
+    id: DEMO_ADMIN_ID,
     companyId: 'ZU-ADMIN-01',
-    slug: 'sujith-super-admin',
-    email: 'sujith@zuonline.com',
+    slug: 'founder-super-admin',
+    email: DEMO_ADMIN_EMAIL,
     name: 'Sujith (Super Admin)',
     roleTitle: 'Founder & Super Admin',
-    phone: '+91 8921605824',
-    currentAddress: 'Mellieha, Malta / Kerala HQ',
+    phone: '+356 0000 0001',
+    currentAddress: 'Mellieha, Malta / Demo HQ',
     aadhaarNumber: '',
-    password: 'admin123',
+    password: DEMO_ADMIN_PASS,
     baseSalary: 0,
     currentSalary: 0,
     permissions: AVAILABLE_PERMISSIONS.map((p) => p.id),
@@ -249,13 +266,13 @@ export const DEFAULT_EMPLOYEES = [
     id: 'EMP101',
     companyId: 'ZU-EMP-101',
     slug: 'marketing-food-staff-orders-banners-ops',
-    email: 'staff@zuonline.com',
+    email: 'staff@zuonline.example',
     name: 'Marketing & Food Staff',
     roleTitle: 'Orders & Banners Ops',
     phone: '+356 9900 1101',
     currentAddress: 'Sliema Office, Malta',
-    aadhaarNumber: '482190345101',
-    password: 'staff123',
+    aadhaarNumber: 'DEMO-KYC-0101',
+    password: DEMO_STAFF_PASS,
     shiftTiming: '09:00 AM - 06:00 PM',
     baseSalary: 950,
     currentSalary: 950,
@@ -263,10 +280,10 @@ export const DEFAULT_EMPLOYEES = [
     payoutLedger: [],
     incrementHistory: [],
     bankDetails: {
-      accountHolder: 'Marketing & Food Staff',
-      bankName: 'Bank of Valletta',
-      accountNumber: 'MT84VALL220130000000400101',
-      ibanOrIfsc: 'VALLMTMT',
+      accountHolder: 'Demo Staff Account',
+      bankName: 'Demo Bank Malta',
+      accountNumber: 'MT00DEMO0000000000000101',
+      ibanOrIfsc: 'DEMOMTMT',
     },
     autoSalaryEnabled: false,
     autoSalaryDay: '1',
@@ -303,6 +320,71 @@ const SHARED_SYNC_KEYS = [
 
 let isApplyingRemoteSync = false;
 
+const ARRAY_SCHEMA_KEYS = [
+  KEYS.BANNERS,
+  KEYS.COUPONS,
+  KEYS.CATEGORIES,
+  KEYS.FOOD_CATEGORIES,
+  KEYS.SHOPS,
+  KEYS.FOOD_ITEMS,
+  KEYS.ORDERS,
+  KEYS.DELIVERY_BOYS,
+  KEYS.ZONES,
+  KEYS.EMPLOYEES,
+  KEYS.SUPPORT_TICKETS,
+  KEYS.REVIEWS,
+  KEYS.CUSTOMERS,
+  KEYS.EMP_WORK_LOGS,
+  KEYS.TERMS,
+  KEYS.PUSH_NOTIFICATIONS,
+];
+
+const OBJECT_SCHEMA_KEYS = [KEYS.USER, KEYS.LOCATION, KEYS.STAFF_SESSION, KEYS.APP_FEATURES];
+
+export function ensureStorageSchemaCompatibility() {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+  try {
+    const storedVersion = localStorage.getItem(KEYS.SCHEMA_VERSION);
+    ARRAY_SCHEMA_KEYS.forEach((key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          localStorage.removeItem(key);
+        } else if (storedVersion !== STORAGE_SCHEMA_VERSION) {
+          localStorage.setItem(key, JSON.stringify(redactForLocalStorage(key, parsed)));
+        }
+      } catch {
+        localStorage.removeItem(key);
+      }
+    });
+
+    OBJECT_SCHEMA_KEYS.forEach((key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          localStorage.removeItem(key);
+        } else if (storedVersion !== STORAGE_SCHEMA_VERSION) {
+          localStorage.setItem(key, JSON.stringify(redactForLocalStorage(key, parsed)));
+        }
+      } catch {
+        localStorage.removeItem(key);
+      }
+    });
+
+    if (storedVersion !== STORAGE_SCHEMA_VERSION) {
+      localStorage.setItem(KEYS.SCHEMA_VERSION, STORAGE_SCHEMA_VERSION);
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+}
+
+ensureStorageSchemaCompatibility();
+
 function safeRead(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -328,12 +410,36 @@ function postSharedDbSync(payload) {
   }
 }
 
+function redactForLocalStorage(key, value) {
+  if (!value) return value;
+  if (key === KEYS.EMPLOYEES && Array.isArray(value)) {
+    return value.map(sealEmployeeSecrets);
+  }
+  if (key === KEYS.DELIVERY_BOYS && Array.isArray(value)) {
+    return value.map(sealRiderSecrets);
+  }
+  if (key === KEYS.SHOPS && Array.isArray(value)) {
+    return value.map(sealShopSecrets);
+  }
+  if (key === KEYS.CUSTOMERS && Array.isArray(value)) {
+    return value.map(sealCustomerSecrets);
+  }
+  if (key === KEYS.STAFF_SESSION) {
+    return sanitizeStaffSessionForStorage(value);
+  }
+  if (key === KEYS.USER) {
+    return sealCustomerSecrets(value);
+  }
+  return value;
+}
+
 function safeWrite(key, value) {
   try {
-    const serialized = JSON.stringify(value);
+    const safeValue = redactForLocalStorage(key, value);
+    const serialized = JSON.stringify(safeValue);
     localStorage.setItem(key, serialized);
     if (!isApplyingRemoteSync && SHARED_SYNC_KEYS.includes(key)) {
-      postSharedDbSync({ key, value });
+      postSharedDbSync({ key, value: safeValue });
     }
   } catch (err) {
     console.error('Failed to save to localStorage:', err);
@@ -378,7 +484,7 @@ async function syncFromNodeBackend() {
     try {
       Object.entries(patch).forEach(([k, v]) => {
         if (v !== undefined) {
-          const remoteStr = JSON.stringify(v);
+          const remoteStr = JSON.stringify(redactForLocalStorage(k, v));
           if (remoteStr !== localStorage.getItem(k)) {
             localStorage.setItem(k, remoteStr);
             changed = true;
@@ -417,7 +523,7 @@ export async function syncWithSharedServer(onSynced) {
     try {
       SHARED_SYNC_KEYS.forEach((key) => {
         if (serverDb[key] !== undefined) {
-          const remoteStr = JSON.stringify(serverDb[key]);
+          const remoteStr = JSON.stringify(redactForLocalStorage(key, serverDb[key]));
           const localStr = localStorage.getItem(key);
           if (remoteStr !== localStr) {
             localStorage.setItem(key, remoteStr);
@@ -678,6 +784,24 @@ export function saveOrders(orders) {
   safeWrite(KEYS.ORDERS, orders);
 }
 
+export function prependAndSaveOrder(newOrder) {
+  const latest = getSavedOrders();
+  const deduped = latest.filter((o) => o.id !== newOrder.id);
+  const updated = [newOrder, ...deduped];
+  saveOrders(updated);
+  return updated;
+}
+
+export function mergeAndSaveOrder(orderId, buildNextOrder) {
+  const latest = getSavedOrders();
+  const existing = latest.find((o) => o.id === orderId);
+  if (!existing) return { updated: latest, existing: null, merged: null };
+  const merged = buildNextOrder(existing);
+  const updated = latest.map((o) => (o.id === orderId ? merged : o));
+  saveOrders(updated);
+  return { updated, existing, merged };
+}
+
 export function getSavedDeliveryBoys() {
   const saved = safeRead(KEYS.DELIVERY_BOYS, null);
   if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_DELIVERY_BOYS;
@@ -772,11 +896,11 @@ export function getStaffSession() {
 export function saveStaffSession(emp) {
   if (!emp) return null;
   const now = new Date();
-  const stamped = {
+  const stamped = sanitizeStaffSessionForStorage({
     ...emp,
     sessionDate: emp.sessionDate || getTodayLocalDateKey(now),
     expiresAtMidnight: emp.expiresAtMidnight || getNextMidnightTimestamp(now),
-  };
+  });
   safeWrite(KEYS.STAFF_SESSION, stamped);
   return stamped;
 }

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Leaf } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
 import { resolveImageSource } from '../../src/utils/images';
+import { haptic } from '../../src/utils/haptics';
 import BottomCartBar from '../../src/components/BottomCartBar';
 import BottomOrderTracker from '../../src/components/BottomOrderTracker';
 
@@ -132,7 +133,10 @@ export default function ZuFreshScreen() {
               <TouchableOpacity
                 key={shop.id}
                 style={styles.storeRow}
-                onPress={() => router.push(`/shop/${shop.id}`)}
+                onPress={() => {
+                  haptic.light();
+                  router.push(`/shop/${shop.id}`);
+                }}
               >
                 <Text style={{ fontSize: 24 }}>{shop.emoji || '🥬'}</Text>
                 <View style={{ flex: 1 }}>
@@ -202,12 +206,12 @@ const styles = StyleSheet.create({
   itemBody: { flex: 1, padding: 12, justifyContent: 'space-between' },
   itemTag: {
     alignSelf: 'flex-start',
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#E0F2FE',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  itemTagText: { color: '#15803D', fontSize: 10, fontWeight: '800' },
+  itemTagText: { color: '#0284c7', fontSize: 10, fontWeight: '800' },
   itemName: { fontSize: 15, fontWeight: '800', color: '#0F172A', marginTop: 4 },
   itemDesc: { fontSize: 12, color: '#64748B', marginTop: 2 },
   itemFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },

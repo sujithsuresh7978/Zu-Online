@@ -17,6 +17,7 @@ import {
   isShopCurrentlyOpen,
 } from '../../shared/services/timeSort';
 import ShopWorkspacePage from './ShopWorkspacePage';
+import SectionErrorBoundary from '../../shared/components/SectionErrorBoundary';
 
 export default function RestaurantsSection({
   shops,
@@ -237,24 +238,29 @@ export default function RestaurantsSection({
 
   if (activeWorkspaceShop) {
     return (
-      <ShopWorkspacePage
-        key={activeWorkspaceShop.id}
-        shop={activeWorkspaceShop}
-        zones={zones}
-        orders={orders}
-        foodCategories={foodCategories}
-        foodItems={foodItems}
-        onBack={() => setSelectedShopId(null)}
-        onToggleShopOpen={canToggleOpen ? onToggleShopOpen : undefined}
-        onUpdateShop={onUpdateShop}
-        onDeleteShop={onDeleteShop}
-        onAddFoodItem={onAddFoodItem}
-        onUpdateFoodItem={onUpdateFoodItem}
-        onDeleteFoodItem={onDeleteFoodItem}
-        onToggleFoodAvailable={onToggleFoodAvailable}
-        canEdit={canAddVendor || canToggleOpen}
-        canDelete={Boolean(onDeleteShop && !isShopScoped)}
-      />
+      <SectionErrorBoundary
+        sectionName={`Shop Workspace (${activeWorkspaceShop.name})`}
+        onReset={() => setSelectedShopId(null)}
+      >
+        <ShopWorkspacePage
+          key={activeWorkspaceShop.id}
+          shop={activeWorkspaceShop}
+          zones={zones}
+          orders={orders}
+          foodCategories={foodCategories}
+          foodItems={foodItems}
+          onBack={() => setSelectedShopId(null)}
+          onToggleShopOpen={canToggleOpen ? onToggleShopOpen : undefined}
+          onUpdateShop={canAddVendor || canToggleOpen ? onUpdateShop : undefined}
+          onDeleteShop={Boolean(onDeleteShop && !isShopScoped) ? onDeleteShop : undefined}
+          onAddFoodItem={onAddFoodItem}
+          onUpdateFoodItem={onUpdateFoodItem}
+          onDeleteFoodItem={onDeleteFoodItem}
+          onToggleFoodAvailable={onToggleFoodAvailable}
+          canEdit={canAddVendor || canToggleOpen}
+          canDelete={Boolean(onDeleteShop && !isShopScoped)}
+        />
+      </SectionErrorBoundary>
     );
   }
 

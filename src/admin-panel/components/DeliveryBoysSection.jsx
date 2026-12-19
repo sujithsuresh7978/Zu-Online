@@ -415,7 +415,20 @@ export default function DeliveryBoysSection({
           </div>
         </div>
 
-        {savedMsg && (
+        <div
+        className="otp-demo-box"
+        style={{
+          background: '#eff6ff',
+          borderColor: '#93c5fd',
+          color: '#1e3a8a',
+          marginBottom: 12,
+          fontSize: 12,
+        }}
+      >
+        <b>Portfolio / Demo Privacy Notice:</b> Rider profiles use synthetic sample IDs (<code>DEMO-ID-*</code> / <code>DEMO-DL-*</code>). Uploaded ID scans and raw KYC numbers are masked and <b>not</b> persisted in browser <code>localStorage</code>.
+      </div>
+
+      {savedMsg && (
           <div
             className="otp-demo-box"
             style={{ background: '#ecfdf5', borderColor: '#10b981', color: '#065f46', marginBottom: 14 }}
@@ -983,6 +996,19 @@ export default function DeliveryBoysSection({
             </button>
           )}
         </div>
+      </div>
+
+      <div
+        className="otp-demo-box"
+        style={{
+          background: '#eff6ff',
+          borderColor: '#93c5fd',
+          color: '#1e3a8a',
+          marginBottom: 12,
+          fontSize: 12,
+        }}
+      >
+        <b>Portfolio / Demo Privacy Notice:</b> Rider profiles use synthetic sample IDs (<code>DEMO-ID-*</code> / <code>DEMO-DL-*</code>). Uploaded ID scans and raw KYC numbers are masked and <b>not</b> persisted in browser <code>localStorage</code>.
       </div>
 
       {savedMsg && (

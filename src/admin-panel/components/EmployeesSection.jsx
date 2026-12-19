@@ -379,6 +379,19 @@ export default function EmployeesSection({
     <div>
       <h1 className="section-title">Company Staff, Auto-Links, Calling Duty & Payroll</h1>
 
+      <div
+        className="otp-demo-box"
+        style={{
+          background: '#eff6ff',
+          borderColor: '#93c5fd',
+          color: '#1e3a8a',
+          marginBottom: 14,
+          fontSize: 12,
+        }}
+      >
+        <b>Portfolio / Demo Privacy Notice:</b> Sample records below use mock/synthetic placeholders only. Raw KYC files (Aadhaar photo, PCC document) and full ID numbers are masked and <b>not</b> persisted to browser <code>localStorage</code>.
+      </div>
+
       {createdFeedback && (
         <div
           className="otp-demo-box"

@@ -35,6 +35,7 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '../src/context/AppContext';
 import { calculateMobileBill, round2, sanitizeMoney } from '../src/utils/billing';
+import { haptic } from '../src/utils/haptics';
 
 function VegNonVegIcon({ veg }) {
   const color = veg ? '#16A34A' : '#DC2626';
@@ -165,14 +166,17 @@ export default function CartScreen() {
     const raw = valOverride !== null ? valOverride : walletInput;
     const requested = sanitizeMoney(raw);
     if (requested <= 0) {
+      haptic.light();
       setWalletApplied(0);
       setWalletInput('');
       return;
     }
     if (requested > userWalletBal) {
+      haptic.error();
       setWalletError(`Insufficient balance. Available: €${userWalletBal.toFixed(2)}`);
       return;
     }
+    haptic.success();
     const capped = round2(Math.min(requested, userWalletBal, bill.beforeWalletTotal));
     setWalletApplied(capped);
     setWalletInput(String(capped));
@@ -329,11 +333,14 @@ export default function CartScreen() {
 
           <TouchableOpacity
             style={styles.addMoreRow}
-            onPress={() => router.push(shop ? `/shop/${shop.id}` : '/(tabs)/food')}
+            onPress={() => {
+              haptic.light();
+              router.push(shop ? `/shop/${shop.id}` : '/(tabs)/food');
+            }}
           >
-            <PlusCircle size={17} color="#EA580C" />
+            <PlusCircle size={17} color="#007AFF" />
             <Text style={styles.addMoreText}>Add More Items</Text>
-            <ChevronRight size={17} color="#EA580C" style={{ marginLeft: 'auto' }} />
+            <ChevronRight size={17} color="#007AFF" style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
 
           <View style={styles.cardSubDivider} />
@@ -435,8 +442,14 @@ export default function CartScreen() {
         <Text style={styles.outerLabel}>OFFERS &amp; BENEFITS</Text>
         <View style={styles.card}>
           <View style={styles.offerRow}>
-            <Tag size={18} color="#EA580C" />
-            <TouchableOpacity style={{ flex: 1 }} onPress={() => setShowCouponModal(true)}>
+            <Tag size={18} color="#007AFF" />
+            <TouchableOpacity
+              style={{ flex: 1 }}
+              onPress={() => {
+                haptic.light();
+                setShowCouponModal(true);
+              }}
+            >
               <Text style={styles.offerTitle}>
                 {bill.coupon
                   ? `Applied: ${bill.coupon.code} (Saved €${bill.couponDiscount.toFixed(2)})`
@@ -451,6 +464,7 @@ export default function CartScreen() {
               <TouchableOpacity
                 style={styles.removeSmallBtn}
                 onPress={() => {
+                  haptic.light();
                   setAppliedCoupon('');
                   setCustomCoupon('');
                 }}
@@ -750,7 +764,10 @@ export default function CartScreen() {
         <TouchableOpacity
           style={[styles.proceedBtn, bill.belowMinOrder && { opacity: 0.45 }]}
           disabled={bill.belowMinOrder}
-          onPress={() => router.push('/checkout')}
+          onPress={() => {
+            haptic.medium();
+            router.push('/checkout');
+          }}
           activeOpacity={0.88}
         >
           <Text style={styles.proceedBtnText}>Proceed to Pay ›</Text>
@@ -951,7 +968,7 @@ const styles = StyleSheet.create({
   itemTotal: { fontWeight: '800', fontSize: 14, color: '#111827', minWidth: 52, textAlign: 'right' },
   cardSubDivider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 10 },
   addMoreRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 },
-  addMoreText: { fontSize: 14, fontWeight: '800', color: '#EA580C' },
+  addMoreText: { fontSize: 14, fontWeight: '800', color: '#007AFF' },
   inlineNoteRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   inlineNoteInput: { flex: 1, fontSize: 12.5, color: '#111827', paddingVertical: 4 },
   sectionSmallLabel: { fontSize: 11.5, fontWeight: '800', color: '#6B7280', letterSpacing: 0.6 },
@@ -999,15 +1016,15 @@ const styles = StyleSheet.create({
   offerTitle: { fontSize: 14.5, fontWeight: '800', color: '#111827' },
   offerSub: { fontSize: 12, color: '#6B7280', marginTop: 2 },
   applySmallBtn: {
-    backgroundColor: 'rgba(255, 247, 237, 0.85)',
+    backgroundColor: 'rgba(224, 242, 254, 0.90)',
     borderWidth: 1.2,
     borderTopColor: 'rgba(255, 255, 255, 0.95)',
-    borderColor: 'rgba(251, 146, 60, 0.45)',
+    borderColor: 'rgba(56, 189, 248, 0.5)',
     paddingHorizontal: 15,
     paddingVertical: 7,
     borderRadius: 999,
   },
-  applySmallText: { color: '#EA580C', fontWeight: '800', fontSize: 13 },
+  applySmallText: { color: '#007AFF', fontWeight: '800', fontSize: 13 },
   removeSmallBtn: {
     backgroundColor: 'rgba(254, 226, 226, 0.78)',
     borderWidth: 1.2,

@@ -30,6 +30,7 @@ import {
   Search,
 } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, getLanguageInfo, t } from '../../shared/services/i18n';
+import WebWalletView from '../components/WebWalletView';
 
 export default function ProfilePage({
   user,
@@ -48,6 +49,7 @@ export default function ProfilePage({
   onChangeTheme,
   language = 'en',
   onChangeLanguage,
+  appFeatures = {},
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
@@ -166,26 +168,6 @@ export default function ProfilePage({
     const next = !notificationsOn;
     onUpdateUser({ ...user, notificationsEnabled: next });
     showToast(next ? 'Notifications enabled' : 'Notifications muted');
-  };
-
-  const handleAddWalletMoney = (amount) => {
-    const currentBal = Number(user?.walletBalance || 0);
-    const history = user?.walletHistory || [];
-    onUpdateUser({
-      ...user,
-      walletBalance: currentBal + amount,
-      walletHistory: [
-        {
-          id: `w-${Date.now()}`,
-          title: 'Added to zu Wallet (Demo)',
-          amount,
-          type: 'credit',
-          date: new Date().toISOString(),
-        },
-        ...history,
-      ],
-    });
-    showToast(`€${amount.toFixed(2)} added to Wallet!`);
   };
 
   const referralCode = `ZU-${(user?.name || 'USER').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)}25`;
@@ -407,19 +389,28 @@ export default function ProfilePage({
           </section>
         )}
 
-        {/* MY ORDERS */}
+        {/* MY ORDERS / ORDER HISTORY */}
         {view === 'orders' && (
           <section className="panel-card">
-            <h2 style={{ marginBottom: 14 }}>My Orders ({orders.length})</h2>
+            <h2 style={{ marginBottom: 14 }}>Order History ({orders.length})</h2>
             {orders.length === 0 ? (
               <p className="section-subtitle">No orders placed yet. Try ordering from the Food page!</p>
             ) : (
-              orders.map((ord) => (
+              [...orders]
+                .sort(
+                  (a, b) =>
+                    (new Date(b.statusUpdatedAt || b.createdAt || 0).getTime() || 0) -
+                    (new Date(a.statusUpdatedAt || a.createdAt || 0).getTime() || 0)
+                )
+                .map((ord) => (
                 <div key={ord.id} className="banner-list-item" style={{ alignItems: 'flex-start' }}>
                   <div>
                     <div style={{ fontWeight: 800 }}>{ord.id} • {ord.shopName || 'zu Food'}</div>
                     <div style={{ fontSize: 12, color: 'var(--slate-500)' }}>
-                      {new Date(ord.createdAt).toLocaleString()} • {ord.paymentMethod}
+                      {ord.status === 'Delivered'
+                        ? `Delivered • ${new Date(ord.deliveredAt || ord.settledAt || ord.statusUpdatedAt || ord.createdAt).toLocaleString()}`
+                        : new Date(ord.createdAt).toLocaleString()}{' '}
+                      • {ord.paymentMethod}
                     </div>
                     <div style={{ fontSize: 13, marginTop: 6 }}>
                       {(ord.items || []).map((it) => `${it.qty}× ${it.name}`).join(', ')}
@@ -481,32 +472,12 @@ export default function ProfilePage({
 
         {/* WALLET */}
         {view === 'wallet' && (
-          <section className="panel-card">
-            <h2 style={{ marginBottom: 12 }}>zu Wallet</h2>
-            <div className="otp-demo-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 13 }}>Available Balance</div>
-                <div style={{ fontSize: 28, fontWeight: 800 }}>
-                  €{Number(user?.walletBalance || 0).toFixed(2)}
-                </div>
-              </div>
-              <button type="button" className="btn-primary" onClick={() => handleAddWalletMoney(10)}>
-                <Plus size={16} /> Add €10 (Demo)
-              </button>
-            </div>
-            <h3 style={{ fontSize: 15, marginBottom: 10 }}>Transactions</h3>
-            {(user?.walletHistory || []).map((tx) => (
-              <div key={tx.id} className="banner-list-item">
-                <div>
-                  <div style={{ fontWeight: 700 }}>{tx.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--slate-500)' }}>{new Date(tx.date).toLocaleString()}</div>
-                </div>
-                <div style={{ fontWeight: 800, color: tx.type === 'credit' ? '#10b981' : '#ef4444' }}>
-                  {tx.type === 'credit' ? '+' : '-'}€{Number(tx.amount).toFixed(2)}
-                </div>
-              </div>
-            ))}
-          </section>
+          <WebWalletView
+            user={user}
+            appFeatures={appFeatures}
+            onUpdateUser={onUpdateUser}
+            onToast={showToast}
+          />
         )}
 
         {/* REFER & EARN */}

@@ -10,12 +10,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { ChevronDown, LayoutGrid, MapPin, Search, Sparkles, X } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
 import { resolveImageSource } from '../../src/utils/images';
+import { haptic } from '../../src/utils/haptics';
 import BottomCartBar from '../../src/components/BottomCartBar';
 import BottomOrderTracker from '../../src/components/BottomOrderTracker';
 
@@ -32,6 +33,7 @@ function cleanHtmlText(str) {
 
 export default function CategoryHubScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     location,
     setEditingLocation,
@@ -47,6 +49,7 @@ export default function CategoryHubScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const bannerScrollRef = useRef(null);
 
   const hubBanners = useMemo(() => {
@@ -102,6 +105,7 @@ export default function CategoryHubScreen() {
   }, [categories, appFeatures, searchQuery]);
 
   const handleOpenCategory = (cat) => {
+    haptic.medium();
     const id = String(cat.id || '').toLowerCase();
     const route = String(cat.route || '').toLowerCase();
     const name = cleanHtmlText(cat.name).toLowerCase();
@@ -130,25 +134,42 @@ export default function CategoryHubScreen() {
     router.push('/(tabs)/food');
   };
 
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await refreshAll();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar style="light" backgroundColor="#A31616" />
+    <View style={[styles.safe, { backgroundColor: isDark ? '#0B1120' : '#F1F7FE' }]}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
 
       <ScrollView
-        style={[styles.scroll, !isDark && { backgroundColor: '#F8FAFC' }]}
+        style={[styles.scroll, !isDark && { backgroundColor: '#F1F7FE' }]}
         contentContainerStyle={{ paddingBottom: cart.length > 0 ? 150 : 95 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshAll} tintColor="#FFFFFF" />
+          <RefreshControl
+            refreshing={manualRefreshing}
+            onRefresh={handleManualRefresh}
+            tintColor="#FFFFFF"
+            progressViewOffset={insets.top + 10}
+          />
         }
       >
-        {/* ===== Crimson Hero Banner Area (Matches Category Hub Screenshot) ===== */}
-        <View style={styles.crimsonHero}>
+        {/* ===== Modern Sky-Blue Hero Banner Area ===== */}
+        <View style={[styles.skyHero, { paddingTop: insets.top + 8 }]}>
           {/* Top Location Row */}
           <View style={styles.topRow}>
             <TouchableOpacity
               style={styles.locBtn}
-              onPress={() => setEditingLocation(true)}
+              onPress={() => {
+                haptic.light();
+                setEditingLocation(true);
+              }}
               activeOpacity={0.85}
             >
               <MapPin size={20} color="#FFFFFF" />
@@ -165,7 +186,10 @@ export default function CategoryHubScreen() {
 
             <TouchableOpacity
               style={styles.foodShortcutBtn}
-              onPress={() => router.push('/(tabs)/food')}
+              onPress={() => {
+                haptic.light();
+                router.push('/(tabs)/food');
+              }}
               activeOpacity={0.85}
             >
               <LayoutGrid size={17} color="#FFFFFF" />
@@ -213,7 +237,10 @@ export default function CategoryHubScreen() {
                   key={slide.id}
                   style={styles.bannerSlide}
                   activeOpacity={0.92}
-                  onPress={() => router.push('/(tabs)/food')}
+                  onPress={() => {
+                    haptic.light();
+                    router.push('/(tabs)/food');
+                  }}
                 >
                   <View style={styles.bannerArtWrap}>
                     {bannerImg ? (
@@ -224,7 +251,7 @@ export default function CategoryHubScreen() {
                   </View>
                   <View style={styles.bannerCopy}>
                     <View style={styles.sparkleBadge}>
-                      <Sparkles size={11} color="#FDE047" />
+                      <Sparkles size={11} color="#E0F2FE" />
                       <Text style={styles.sparkleBadgeText}>LIMITED OFFER</Text>
                     </View>
                     <Text style={styles.bannerTitle} numberOfLines={2}>
@@ -236,7 +263,7 @@ export default function CategoryHubScreen() {
                       </Text>
                     )}
                     <View style={styles.bannerChipsRow}>
-                      <View style={styles.chipFilledYellow}>
+                      <View style={styles.chipFilledSky}>
                         <Text style={styles.chipFilledText}>
                           {(slide.tag || 'FREE DELIVERY').toUpperCase()}
                         </Text>
@@ -268,14 +295,17 @@ export default function CategoryHubScreen() {
           )}
         </View>
 
-        {/* ===== 2x2 Service Category Hub Grid (Theme-Aware) ===== */}
-        <View style={[styles.darkBody, !isDark && { backgroundColor: '#F8FAFC' }]}>
+        {/* ===== 2x2 Service Category Hub Grid (Sky-Blue Mixed Theme) ===== */}
+        <View style={[styles.darkBody, !isDark && { backgroundColor: '#F1F7FE' }]}>
           {visibleCategories.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>No matching category found.</Text>
               <TouchableOpacity
                 style={styles.searchFoodBtn}
-                onPress={() => router.push('/(tabs)/food')}
+                onPress={() => {
+                  haptic.medium();
+                  router.push('/(tabs)/food');
+                }}
               >
                 <Text style={styles.searchFoodBtnText}>Search in Food Delivery →</Text>
               </TouchableOpacity>
@@ -296,7 +326,7 @@ export default function CategoryHubScreen() {
                     key={cat.id}
                     style={[
                       styles.catCard,
-                      !isDark && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' },
+                      !isDark && { backgroundColor: '#FFFFFF', borderColor: '#DBEAFE' },
                       isInactive && styles.catCardMuted,
                     ]}
                     activeOpacity={0.86}
@@ -316,10 +346,16 @@ export default function CategoryHubScreen() {
                     <View
                       style={[
                         styles.offerPill,
-                        isInactive ? styles.offerPillMuted : styles.offerPillOrange,
+                        isInactive ? styles.offerPillMuted : styles.offerPillSky,
                       ]}
                     >
-                      <Text style={styles.offerPillText} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.offerPillText,
+                          isInactive && { color: '#94A3B8' },
+                        ]}
+                        numberOfLines={1}
+                      >
                         {badgeText}
                       </Text>
                     </View>
@@ -342,20 +378,22 @@ export default function CategoryHubScreen() {
 
       <BottomOrderTracker bottomOffset={10} />
       <BottomCartBar bottomOffset={10} />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const CARD_W = (SCREEN_W - 32 - 12) / 2;
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#A31616' },
-  scroll: { flex: 1, backgroundColor: '#0F1117' },
+  safe: { flex: 1, backgroundColor: '#0284C7' },
+  scroll: { flex: 1, backgroundColor: '#0B1120' },
 
-  crimsonHero: {
-    backgroundColor: '#B91C1C',
+  skyHero: {
+    backgroundColor: '#0284C7',
     paddingTop: 10,
-    paddingBottom: 16,
+    paddingBottom: 18,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   topRow: {
     flexDirection: 'row',
@@ -412,9 +450,9 @@ const styles = StyleSheet.create({
     width: 118,
     height: 118,
     borderRadius: 59,
-    backgroundColor: '#991B1B',
+    backgroundColor: '#0369A1',
     borderWidth: 2,
-    borderColor: 'rgba(253, 224, 71, 0.5)',
+    borderColor: 'rgba(186, 230, 253, 0.75)',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -428,7 +466,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   sparkleBadgeText: {
-    color: '#FDE047',
+    color: '#E0F2FE',
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.6,
@@ -440,7 +478,7 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   bannerSub: {
-    color: '#FEE2E2',
+    color: '#E0F2FE',
     fontSize: 11.5,
     fontWeight: '600',
     marginTop: 4,
@@ -451,15 +489,15 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 10,
   },
-  chipFilledYellow: {
+  chipFilledSky: {
     borderWidth: 1,
-    borderColor: '#FACC15',
-    backgroundColor: 'rgba(127, 29, 29, 0.7)',
+    borderColor: '#7DD3FC',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
     borderRadius: 999,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  chipFilledText: { color: '#FACC15', fontSize: 9.5, fontWeight: '900' },
+  chipFilledText: { color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' },
   chipOutline: {
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.6)',
@@ -473,7 +511,7 @@ const styles = StyleSheet.create({
   dotActive: { width: 14, backgroundColor: '#FFFFFF' },
 
   darkBody: {
-    backgroundColor: '#0F1117',
+    backgroundColor: '#0B1120',
     paddingHorizontal: 16,
     paddingTop: 18,
     minHeight: 460,
@@ -487,11 +525,11 @@ const styles = StyleSheet.create({
   catCard: {
     width: CARD_W,
     height: 196,
-    backgroundColor: '#1B1F2A',
+    backgroundColor: '#141C2E',
     borderRadius: 20,
     padding: 13,
     borderWidth: 1,
-    borderColor: '#2A3040',
+    borderColor: '#23304A',
     overflow: 'hidden',
     position: 'relative',
   },
@@ -521,10 +559,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
     zIndex: 3,
   },
-  offerPillOrange: {
-    backgroundColor: 'rgba(234, 88, 12, 0.24)',
+  offerPillSky: {
+    backgroundColor: 'rgba(0, 122, 255, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(249, 115, 22, 0.5)',
+    borderColor: 'rgba(56, 189, 248, 0.48)',
   },
   offerPillMuted: {
     backgroundColor: 'rgba(148, 163, 184, 0.2)',
@@ -532,7 +570,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(148, 163, 184, 0.35)',
   },
   offerPillText: {
-    color: '#FB923C',
+    color: '#0284C7',
     fontSize: 9.5,
     fontWeight: '900',
   },
@@ -566,10 +604,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   searchFoodBtn: {
-    backgroundColor: '#EA580C',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.7)',
+    borderColor: 'rgba(56, 189, 248, 0.45)',
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
   searchFoodBtnText: {
     color: '#FFFFFF',

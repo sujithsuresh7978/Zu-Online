@@ -17,9 +17,55 @@ function getSecondsUntilMidnight(now = new Date()) {
   return Math.min(Math.max(diffSec, 60), 86400);
 }
 
+const ALLOW_DEMO_AUTH =
+  process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_AUTH !== 'false';
+const DEMO_CUSTOMER_EMAIL = String(process.env.DEMO_USER_EMAIL || 'test@zuonline.com').trim();
+const DEMO_CUSTOMER_PASS = String(process.env.DEMO_USER_PASSWORD || '').trim();
+
+function maskTail(val, visible = 4) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (s.length <= visible) return '••••';
+  return `${'•'.repeat(Math.min(8, s.length - visible))}${s.slice(-visible)}`;
+}
+
 function sanitizeCustomer(c) {
   if (!c) return null;
-  const { password, ...rest } = c;
+  const { password, idPhoto, aadhaarPhoto, pccFile, ...rest } = c;
+  return {
+    ...rest,
+    aadhaarNumber: rest.aadhaarNumber ? maskTail(rest.aadhaarNumber) : '',
+  };
+}
+
+function sanitizeEmployee(emp) {
+  if (!emp) return null;
+  const {
+    password,
+    passwordHash,
+    aadhaarPhoto,
+    pccFile,
+    idPhoto,
+    bankDetails,
+    ...rest
+  } = emp;
+  return {
+    ...rest,
+    aadhaarNumber: rest.aadhaarNumber ? maskTail(rest.aadhaarNumber) : '',
+    hasAadhaarPhoto: Boolean(aadhaarPhoto || emp.hasAadhaarPhoto),
+    hasPccFile: Boolean(pccFile || emp.pccFileName || emp.hasPccFile),
+    bankDetails: bankDetails
+      ? {
+          ...bankDetails,
+          accountNumber: bankDetails.accountNumber ? maskTail(bankDetails.accountNumber) : '',
+        }
+      : undefined,
+  };
+}
+
+function sanitizeShop(shop) {
+  if (!shop) return null;
+  const { partnerPassword, bankDetails, ...rest } = shop;
   return rest;
 }
 
@@ -29,9 +75,13 @@ router.post('/send-otp', async (req, res) => {
     if (!phone) {
       return res.status(400).json({ ok: false, error: 'Phone number or email is required' });
     }
-    const otp = '1234';
+    const otp = process.env.DEMO_STATIC_OTP || (ALLOW_DEMO_AUTH ? '1234' : String(Math.floor(1000 + Math.random() * 9000)));
     otpStore.set(phone.toLowerCase(), { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
-    return res.json({ ok: true, message: 'OTP sent', demoOtp: otp });
+    return res.json({
+      ok: true,
+      message: 'OTP sent',
+      ...(ALLOW_DEMO_AUTH ? { demoOtp: otp } : {}),
+    });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -49,7 +99,8 @@ router.post('/verify-otp', async (req, res) => {
 
     const record = otpStore.get(contact.toLowerCase());
     const isValidDemo =
-      otp === '1234' || (record && record.otp === otp && record.expiresAt > Date.now());
+      (ALLOW_DEMO_AUTH && otp === '1234') ||
+      (record && record.otp === otp && record.expiresAt > Date.now());
     if (!isValidDemo) {
       return res.status(401).json({ ok: false, error: 'Invalid or expired OTP' });
     }
@@ -123,17 +174,19 @@ router.post('/login', async (req, res) => {
     );
 
     const isTempTestCred =
-      (identifier.toLowerCase() === 'test@zuonline.com' || identifier === '9999999999') &&
-      password === 'test1234';
+      ALLOW_DEMO_AUTH &&
+      Boolean(DEMO_CUSTOMER_PASS) &&
+      (identifier.toLowerCase() === DEMO_CUSTOMER_EMAIL.toLowerCase() || identifier === '9999999999') &&
+      password === DEMO_CUSTOMER_PASS;
 
     if (!customer && isTempTestCred) {
       customer = {
         id: 'cust-test-demo',
-        contact: 'test@zuonline.com',
-        name: 'Test Customer',
+        contact: DEMO_CUSTOMER_EMAIL,
+        name: 'Demo Customer',
         method: 'email',
         phone: '9999999999',
-        email: 'test@zuonline.com',
+        email: DEMO_CUSTOMER_EMAIL,
         password,
         walletBalance: 25.0,
         walletHistory: [
@@ -244,8 +297,7 @@ router.get('/me', requireAuth, async (req, res) => {
       const employees = await readStoreKey('zu_online_employees', []);
       const emp = employees.find((e) => e.id === req.user.id);
       if (!emp) return res.status(404).json({ ok: false, error: 'Employee not found' });
-      const { password, ...safe } = emp;
-      return res.json({ ok: true, user: safe });
+      return res.json({ ok: true, user: sanitizeEmployee(emp) });
     }
     return res.json({ ok: true, user: req.user });
   } catch (err) {
@@ -293,8 +345,7 @@ router.post('/staff/login', async (req, res) => {
       expiresInSeconds
     );
 
-    const { password: _pw, ...safeEmp } = emp;
-    return res.json({ ok: true, token, employee: safeEmp });
+    return res.json({ ok: true, token, employee: sanitizeEmployee(emp) });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -330,8 +381,7 @@ router.post('/partner/login', async (req, res) => {
       expiresInSeconds
     );
 
-    const { partnerPassword: _pp, ...safeShop } = shop;
-    return res.json({ ok: true, token, shop: safeShop });
+    return res.json({ ok: true, token, shop: sanitizeShop(shop) });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }

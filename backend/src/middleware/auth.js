@@ -1,6 +1,33 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'zu-online-super-secret-jwt-key-change-in-prod';
+const INSECURE_DEFAULTS = new Set([
+  '',
+  'zu-online-super-secret-jwt-key-change-in-prod',
+  'replace-with-strong-secret-in-production',
+]);
+
+function resolveJwtSecret() {
+  const configured = String(process.env.JWT_SECRET || '').trim();
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (configured && !INSECURE_DEFAULTS.has(configured)) {
+    return configured;
+  }
+
+  if (isProd) {
+    throw new Error(
+      'SECURITY ERROR: JWT_SECRET environment variable must be set to a strong secret in production.'
+    );
+  }
+
+  console.warn(
+    '[auth] JWT_SECRET not configured; generating an ephemeral per-process development secret.'
+  );
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 export function signToken(payload, expiresIn = process.env.JWT_EXPIRES_IN || '7d') {
   return jwt.sign(payload, JWT_SECRET, { expiresIn });

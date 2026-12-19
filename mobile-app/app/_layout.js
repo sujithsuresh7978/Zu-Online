@@ -49,6 +49,8 @@ function AppShell() {
     user,
     setUser,
     savedLocation,
+    location,
+    categories,
     setLocation,
     editingLocation,
     setEditingLocation,
@@ -82,6 +84,8 @@ function AppShell() {
       <SplashScreen
         isLoggedIn={Boolean(user)}
         ready={hydrated}
+        categories={categories}
+        location={savedLocation || location}
         onFinish={() => {
           if (hydrated) finishSplash();
         }}
@@ -166,8 +170,8 @@ const errStyles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', marginBottom: 8 },
   sub: { color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 20 },
   btn: {
-    backgroundColor: '#EA580C',
-    borderRadius: 12,
+    backgroundColor: '#007AFF',
+    borderRadius: 999,
     paddingHorizontal: 22,
     paddingVertical: 12,
   },

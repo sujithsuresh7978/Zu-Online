@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import SectionErrorBoundary from '../../shared/components/SectionErrorBoundary';
 import {
   Shield,
   LayoutDashboard,
@@ -34,6 +35,7 @@ import {
   Database,
 } from 'lucide-react';
 import { AVAILABLE_PERMISSIONS, getAllowedSubPerms, getMongoDbStatus } from '../../shared/services/storage';
+import { api } from '../../shared/services/api';
 import { WEEK_DAYS, createDefaultWeeklySchedule } from '../../shared/services/timeSort';
 import OrdersSection from '../components/OrdersSection';
 import CodSettlementSection from '../components/CodSettlementSection';
@@ -155,6 +157,7 @@ export default function StaffPortalPage({
 }) {
   const [searchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const isVendorRoute = pathname.startsWith('/vendor');
   const vendorSlugFromUrl = isVendorRoute
     ? decodeURIComponent(pathname.replace(/^\/vendor\/?/, '').replace(/\/+$/, ''))
@@ -304,7 +307,7 @@ export default function StaffPortalPage({
     }
   }, [currentEmployee, perms, activeTab]);
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginError('');
 
@@ -314,50 +317,136 @@ export default function StaffPortalPage({
     }
 
     const identifier = empIdInput.trim();
-    const matchedEmployee = employees.find(
-      (emp) =>
-        (emp.id.toUpperCase() === identifier.toUpperCase() ||
-          (emp.companyId || '').toUpperCase() === identifier.toUpperCase() ||
-          (emp.email && emp.email.toLowerCase() === identifier.toLowerCase())) &&
-        emp.password === passwordInput
-    );
-    if (matchedEmployee) {
-      onStaffLogin(matchedEmployee);
-      setPasswordInput('');
-      setVerifyInput('');
+    if (!identifier || !passwordInput) {
+      setLoginError('Login ID / Email and Password are required.');
       return;
     }
 
-    // Also allow any Vendor / Restaurant Partner to log in directly using Partner Login ID or Shop Email
-    const matchedShop = shops.find(
-      (s) =>
-        ((s.partnerLoginId && s.partnerLoginId.toUpperCase() === identifier.toUpperCase()) ||
-          (s.email && s.email.toLowerCase() === identifier.toLowerCase()) ||
-          s.id.toLowerCase() === identifier.toLowerCase()) &&
-        s.partnerPassword === passwordInput
-    );
-    if (matchedShop) {
-      onStaffLogin({
-        id: matchedShop.partnerLoginId || matchedShop.id,
-        companyId: matchedShop.partnerLoginId || matchedShop.id,
-        name: matchedShop.name,
-        email: matchedShop.email || '',
-        roleTitle: 'Vendor Partner',
-        isVendorSession: true,
-        vendorShopId: matchedShop.id,
-        assignedShopIds: [matchedShop.id],
-        permissions: VENDOR_PANEL_PERMS,
-        isSuperAdmin: false,
-      });
-      setPasswordInput('');
-      setVerifyInput('');
-      return;
+    // 1. Primary authentication via backend Auth layer (/api/auth/staff/login & /api/auth/partner/login)
+    try {
+      const staffRes = await api.auth.staffLogin(identifier, passwordInput);
+      if (staffRes?.employee) {
+        onStaffLogin(staffRes.employee);
+        setPasswordInput('');
+        setVerifyInput('');
+        return;
+      }
+    } catch (staffErr) {
+      const staffMsg = String(staffErr?.message || '').toLowerCase();
+      if (!staffMsg.includes('invalid') && !staffMsg.includes('401')) {
+        // Backend unreachable or offline static mode — fall through to dev/offline check
+      } else {
+        try {
+          const partnerRes = await api.auth.partnerLogin(identifier, passwordInput);
+          if (partnerRes?.shop) {
+            const matchedShop = partnerRes.shop;
+            onStaffLogin({
+              id: matchedShop.partnerLoginId || matchedShop.id,
+              companyId: matchedShop.partnerLoginId || matchedShop.id,
+              name: matchedShop.name,
+              email: matchedShop.email || '',
+              roleTitle: 'Vendor Partner',
+              isVendorSession: true,
+              vendorShopId: matchedShop.id,
+              assignedShopIds: [matchedShop.id],
+              permissions: VENDOR_PANEL_PERMS,
+              isSuperAdmin: false,
+            });
+            setPasswordInput('');
+            setVerifyInput('');
+            return;
+          }
+        } catch {
+          setLoginError('Invalid Login ID / Email or Password.');
+          return;
+        }
+      }
+    }
+
+    // 2. Local development / offline fallback (only active in Vite DEV mode via .env config)
+    if (import.meta.env.DEV) {
+      const matchedEmployee = employees.find(
+        (emp) =>
+          (emp.id.toUpperCase() === identifier.toUpperCase() ||
+            (emp.companyId || '').toUpperCase() === identifier.toUpperCase() ||
+            (emp.email && emp.email.toLowerCase() === identifier.toLowerCase())) &&
+          Boolean(emp.password) &&
+          emp.password === passwordInput
+      );
+      if (matchedEmployee) {
+        onStaffLogin(matchedEmployee);
+        setPasswordInput('');
+        setVerifyInput('');
+        return;
+      }
+
+      const devVendorPass = String(import.meta.env.VITE_DEMO_VENDOR_PASS || '').trim();
+      const matchedShop = shops.find(
+        (s) =>
+          ((s.partnerLoginId && s.partnerLoginId.toUpperCase() === identifier.toUpperCase()) ||
+            (s.email && s.email.toLowerCase() === identifier.toLowerCase()) ||
+            s.id.toLowerCase() === identifier.toLowerCase()) &&
+          ((s.partnerPassword && s.partnerPassword === passwordInput) ||
+            (Boolean(devVendorPass) && passwordInput === devVendorPass))
+      );
+      if (matchedShop) {
+        onStaffLogin({
+          id: matchedShop.partnerLoginId || matchedShop.id,
+          companyId: matchedShop.partnerLoginId || matchedShop.id,
+          name: matchedShop.name,
+          email: matchedShop.email || '',
+          roleTitle: 'Vendor Partner',
+          isVendorSession: true,
+          vendorShopId: matchedShop.id,
+          assignedShopIds: [matchedShop.id],
+          permissions: VENDOR_PANEL_PERMS,
+          isSuperAdmin: false,
+        });
+        setPasswordInput('');
+        setVerifyInput('');
+        return;
+      }
     }
 
     setLoginError('Invalid Login ID / Email or Password.');
   };
 
+  const isUnknownStaffUrl =
+    pathname.startsWith('/staff/') && Boolean(staffSlugFromUrl) && !matchedUrlStaff;
+  const isUnknownVendorUrl =
+    isVendorRoute && Boolean(vendorSlugFromUrl) && !matchedUrlVendor;
+
   if (!currentEmployee) {
+    if (isUnknownStaffUrl || isUnknownVendorUrl) {
+      return (
+        <div className="split-login-shell" style={{ alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <div className="panel-card" style={{ maxWidth: 460, textAlign: 'center', padding: 28 }}>
+            <h2 style={{ margin: '0 0 8px', color: '#0f172a' }}>Portal Link Not Found</h2>
+            <p className="section-subtitle" style={{ marginBottom: 18 }}>
+              This direct {isUnknownStaffUrl ? 'staff' : 'vendor'} URL does not match any active account.
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-primary"
+                style={{ width: 'auto', padding: '10px 18px' }}
+                onClick={() => navigate('/superadmin', { replace: true })}
+              >
+                Go to Staff Login
+              </button>
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => navigate('/', { replace: true })}
+              >
+                Back to Customer Store
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="split-login-shell">
         {/* Left Half: Desk Background + Brand Slogan (Sky Blue Accent) */}
@@ -507,9 +596,17 @@ export default function StaffPortalPage({
             </form>
 
             <div className="otp-demo-box" style={{ marginTop: 18, marginBottom: 0, fontSize: 12 }}>
-              <div><b>Super Admin:</b> <code>SUJITH</code> / <code>sujith@zuonline.com</code> • Pass: <code>admin123</code></div>
-              <div style={{ marginTop: 3 }}><b>Sample Staff:</b> <code>EMP101</code> / <code>staff@zuonline.com</code> • Pass: <code>staff123</code></div>
-              <div style={{ marginTop: 3 }}><b>Vendor Partner (/vendor):</b> <code>SHOP_SPICE</code> / <code>spicehub@zuonline.com</code> • Pass: <code>shop123</code></div>
+              <div>
+                <b>Security &amp; Auth Layer:</b> Staff &amp; Vendor credentials verify against backend{' '}
+                <code>/api/auth</code> or local <code>.env</code> configuration (never hardcoded in production).
+              </div>
+              {import.meta.env.DEV && import.meta.env.VITE_SHOW_DEMO_HINTS === 'true' && (
+                <div style={{ marginTop: 6 }}>
+                  <b>Local Dev Config:</b>{' '}
+                  <code>{import.meta.env.VITE_DEMO_ADMIN_ID || 'ADMIN01'}</code> /{' '}
+                  <code>{import.meta.env.VITE_DEMO_ADMIN_EMAIL || 'admin@zuonline.example'}</code>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -582,11 +679,82 @@ export default function StaffPortalPage({
   const scopedFoodItems = allowedShopSet ? foodItems.filter((f) => allowedShopSet.has(f.shopId)) : foodItems;
 
   const ordersSubPerms = getAllowedSubPerms(currentEmployee, 'orders');
+  const codSubPerms = getAllowedSubPerms(currentEmployee, 'cod');
+  const customersSubPerms = getAllowedSubPerms(currentEmployee, 'customers');
   const deliverySubPerms = getAllowedSubPerms(currentEmployee, 'delivery');
   const categorySubPerms = getAllowedSubPerms(currentEmployee, 'category');
   const restaurantSubPerms = getAllowedSubPerms(currentEmployee, 'restaurant');
   const foodSubPerms = getAllowedSubPerms(currentEmployee, 'food');
   const empSubPerms = getAllowedSubPerms(currentEmployee, 'employees');
+
+  // Direct URL RBAC Guardrail: prevent non-SuperAdmin sessions from viewing another staff/vendor URL
+  const isCrossStaffUrlMismatch =
+    !currentEmployee.isSuperAdmin &&
+    Boolean(matchedUrlStaff) &&
+    matchedUrlStaff.id !== currentEmployee.id;
+  const isCrossVendorUrlMismatch =
+    !currentEmployee.isSuperAdmin &&
+    Boolean(currentEmployee.isVendorSession) &&
+    Boolean(matchedUrlVendor) &&
+    matchedUrlVendor.id !== currentEmployee.vendorShopId;
+
+  if (isCrossStaffUrlMismatch || isCrossVendorUrlMismatch) {
+    const myPortalPath = currentEmployee.isVendorSession
+      ? '/vendor'
+      : `/staff/${currentEmployee.slug || currentEmployee.id}`;
+    return (
+      <div className="split-login-shell" style={{ alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <div className="panel-card" style={{ maxWidth: 480, textAlign: 'center', padding: 28 }}>
+          <h2 style={{ margin: '0 0 8px', color: '#991b1b' }}>Access Restricted</h2>
+          <p className="section-subtitle" style={{ marginBottom: 18 }}>
+            You are signed in as <b>{currentEmployee.name}</b>. Direct URL access to another staff or store portal requires Super Admin clearance.
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ width: 'auto', padding: '10px 18px' }}
+              onClick={() => navigate(myPortalPath, { replace: true })}
+            >
+              Open My Assigned Portal
+            </button>
+            <button type="button" className="nav-btn" onClick={onStaffLogout}>
+              Switch Account (Logout)
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Handler-level RBAC enforcement (defense beyond hidden UI buttons)
+  const guardedUpdateOrder = (orderId, patch = {}) => {
+    const canAnyOrderEdit = perms.includes('orders') || perms.includes('unassigned');
+    if (!canAnyOrderEdit) return;
+    if (allowedShopSet) {
+      const targetOrder = orders.find((o) => o.id === orderId);
+      if (targetOrder && !allowedShopSet.has(targetOrder.shopId)) return;
+    }
+    if (patch.status !== undefined && !ordersSubPerms.includes('edit_status')) return;
+    if (patch.deliveryBoyId !== undefined && !ordersSubPerms.includes('assign_rider') && !perms.includes('unassigned')) return;
+    if (patch.items !== undefined && !ordersSubPerms.includes('replace_items')) return;
+    onUpdateOrder?.(orderId, patch);
+  };
+
+  const guardedMarkCodReceived = (orderId, receivedBy) => {
+    if (!perms.includes('cod') || !codSubPerms.includes('receive_cod')) return;
+    onMarkCodReceived?.(orderId, receivedBy);
+  };
+
+  const guardedAdminAddWallet = (cust, amt, note) => {
+    if (!perms.includes('customers') || !customersSubPerms.includes('wallet_refund')) return;
+    onAdminAddWallet?.(cust, amt, note);
+  };
+
+  const guardedAdminRefund = (cust, amt, ordId, reason) => {
+    if (!perms.includes('customers') || !customersSubPerms.includes('wallet_refund')) return;
+    onAdminRefund?.(cust, amt, ordId, reason);
+  };
 
   const unassignedOrders = scopedOrders.filter(
     (o) => !o.deliveryBoyId && !['Delivered', 'Cancelled', 'Rejected'].includes(o.status)
@@ -847,6 +1015,11 @@ export default function StaffPortalPage({
         </header>
 
         <main className="sb-content-area">
+          <SectionErrorBoundary
+            key={activeTab}
+            sectionName={ADMIN_NAV.find((n) => n.id === activeTab)?.label || 'Admin Module'}
+            onReset={() => setActiveTab('dashboard')}
+          >
           {/* 1. DASHBOARD */}
           {activeTab === 'dashboard' && (
             <div>
@@ -935,7 +1108,7 @@ export default function StaffPortalPage({
             <CodSettlementSection
               orders={scopedOrders}
               currentEmployee={currentEmployee}
-              onMarkCodReceived={onMarkCodReceived}
+              onMarkCodReceived={guardedMarkCodReceived}
               onRefreshOrders={onRefreshOrders}
             />
           )}
@@ -951,7 +1124,7 @@ export default function StaffPortalPage({
               coupons={coupons}
               customersDirectory={customersDirectory}
               selectedVertical={selectedVertical}
-              onUpdateOrder={onUpdateOrder}
+              onUpdateOrder={guardedUpdateOrder}
               onCreateOrder={onCreateOrder}
               onRefreshOrders={onRefreshOrders}
               onSendOrderChat={onSendOrderChat}
@@ -989,7 +1162,7 @@ export default function StaffPortalPage({
                   coupons={coupons}
                   customersDirectory={customersDirectory}
                   selectedVertical={selectedVertical}
-                  onUpdateOrder={onUpdateOrder}
+                  onUpdateOrder={guardedUpdateOrder}
                   onCreateOrder={onCreateOrder}
                   onRefreshOrders={onRefreshOrders}
                   onSendOrderChat={onSendOrderChat}
@@ -1431,6 +1604,211 @@ export default function StaffPortalPage({
                     </button>
                   </div>
                 </div>
+
+                {/* Wallet Cashback & Scratch Card Rules */}
+                <div className="panel-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Wallet size={18} color="#0284c7" />
+                      Wallet Cashback &amp; Scratch Cards
+                    </h3>
+                    <button
+                      type="button"
+                      className={appFeatures.walletCashbackEnabled !== false ? 'nav-btn active' : 'danger-btn'}
+                      onClick={() =>
+                        onUpdateAppFeatures?.({
+                          walletCashbackEnabled: appFeatures.walletCashbackEnabled === false,
+                        })
+                      }
+                    >
+                      {appFeatures.walletCashbackEnabled !== false ? 'OFFER ON' : 'OFFER OFF'}
+                    </button>
+                  </div>
+
+                  <p className="section-subtitle" style={{ marginBottom: 12, fontSize: 12 }}>
+                    Customers receive a Scratch Card in Wallet after an eligible order is marked <b>Delivered</b>. Unscratched cards automatically expire after the time period below.
+                  </p>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div className="form-group">
+                      <label className="form-label">Min Order Amount (€)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        className="form-input"
+                        value={appFeatures.walletCashbackMinOrder ?? 299}
+                        onChange={(e) =>
+                          onUpdateAppFeatures?.({
+                            walletCashbackMinOrder: Math.max(0, Number(e.target.value || 0)),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Cashback (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        className="form-input"
+                        value={appFeatures.walletCashbackPercent ?? 8}
+                        onChange={(e) =>
+                          onUpdateAppFeatures?.({
+                            walletCashbackPercent: Math.min(100, Math.max(0, Number(e.target.value || 0))),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div className="form-group">
+                      <label className="form-label">Scratch Expiry (Days)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="365"
+                        step="1"
+                        className="form-input"
+                        value={appFeatures.walletScratchExpiryDays ?? 7}
+                        onChange={(e) =>
+                          onUpdateAppFeatures?.({
+                            walletScratchExpiryDays: Math.max(0.25, Number(e.target.value || 1)),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Max Reward Cap (€, 0 = None)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        className="form-input"
+                        value={appFeatures.walletCashbackMaxReward ?? 0}
+                        onChange={(e) =>
+                          onUpdateAppFeatures?.({
+                            walletCashbackMaxReward: Math.max(0, Number(e.target.value || 0)),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                    {[1, 3, 7, 14, 30].map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        className={`nav-btn ${Number(appFeatures.walletScratchExpiryDays ?? 7) === days ? 'active' : ''}`}
+                        style={{ padding: '4px 10px', fontSize: 11.5 }}
+                        onClick={() => onUpdateAppFeatures?.({ walletScratchExpiryDays: days })}
+                      >
+                        {days} {days === 1 ? 'Day' : 'Days'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="otp-demo-box" style={{ marginBottom: 0, fontSize: 12 }}>
+                    {appFeatures.walletCashbackEnabled !== false ? (
+                      <span>
+                        <b>Active Rule:</b> Delivered orders ≥{' '}
+                        <b>€{Number(appFeatures.walletCashbackMinOrder ?? 299)}</b> award an{' '}
+                        <b>{Number(appFeatures.walletCashbackPercent ?? 8)}%</b> Scratch Card • Expires in{' '}
+                        <b>{Number(appFeatures.walletScratchExpiryDays ?? 7)} day(s)</b> if unscratched.
+                      </span>
+                    ) : (
+                      <span>Scratch card cashback rewards are currently turned OFF.</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Online Wallet Top-Up Bonus Control */}
+                <div className="panel-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Tag size={18} color="#0284c7" />
+                      Wallet Add-Money Bonus (Online Only)
+                    </h3>
+                    <button
+                      type="button"
+                      className={appFeatures.walletTopupBonusEnabled !== false ? 'nav-btn active' : 'danger-btn'}
+                      onClick={() =>
+                        onUpdateAppFeatures?.({
+                          walletTopupBonusEnabled: appFeatures.walletTopupBonusEnabled === false,
+                        })
+                      }
+                    >
+                      {appFeatures.walletTopupBonusEnabled !== false ? 'BONUS ON' : 'BONUS OFF'}
+                    </button>
+                  </div>
+
+                  <p className="section-subtitle" style={{ marginBottom: 12, fontSize: 12 }}>
+                    Wallet top-ups support <b>Online Payment Only</b>. Set an extra credit percentage when active, or turn Bonus OFF / 0% anytime to credit exact amount only.
+                  </p>
+
+                  <div className="form-group">
+                    <label className="form-label">Extra Top-Up Bonus Percentage (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      disabled={appFeatures.walletTopupBonusEnabled === false}
+                      className="form-input"
+                      value={appFeatures.walletTopupBonusPercent ?? 5}
+                      onChange={(e) =>
+                        onUpdateAppFeatures?.({
+                          walletTopupBonusPercent: Math.min(100, Math.max(0, Number(e.target.value || 0))),
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                    {[0, 2, 5, 8, 10].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        className={`nav-btn ${
+                          appFeatures.walletTopupBonusEnabled !== false &&
+                          Number(appFeatures.walletTopupBonusPercent ?? 5) === pct
+                            ? 'active'
+                            : ''
+                        }`}
+                        style={{ padding: '4px 10px', fontSize: 11.5 }}
+                        onClick={() =>
+                          onUpdateAppFeatures?.({
+                            walletTopupBonusEnabled: pct > 0,
+                            walletTopupBonusPercent: pct,
+                          })
+                        }
+                      >
+                        {pct === 0 ? 'Remove Bonus (0%)' : `+${pct}%`}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="otp-demo-box" style={{ marginBottom: 0, fontSize: 12 }}>
+                    {appFeatures.walletTopupBonusEnabled !== false &&
+                    Number(appFeatures.walletTopupBonusPercent ?? 5) > 0 ? (
+                      <span>
+                        <b>Live Example:</b> Customer pays <b>€100.00</b> online → Wallet receives{' '}
+                        <b>
+                          €{(100 + (100 * Number(appFeatures.walletTopupBonusPercent ?? 5)) / 100).toFixed(2)}
+                        </b>{' '}
+                        (+{Number(appFeatures.walletTopupBonusPercent ?? 5)}% admin bonus).
+                      </span>
+                    ) : (
+                      <span>
+                        <b>Bonus Disabled:</b> Customer pays <b>€100.00</b> online → Exact{' '}
+                        <b>€100.00</b> credited to Wallet.
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -1685,6 +2063,7 @@ export default function StaffPortalPage({
               </div>
             </div>
           )}
+          </SectionErrorBoundary>
         </main>
       </div>
 
@@ -1692,8 +2071,8 @@ export default function StaffPortalPage({
         customer={activeModalCustomer}
         orders={orders}
         onClose={() => setSelectedCustomer(null)}
-        onAdminAddWallet={onAdminAddWallet}
-        onAdminRefund={onAdminRefund}
+        onAdminAddWallet={guardedAdminAddWallet}
+        onAdminRefund={guardedAdminRefund}
       />
     </div>
   );

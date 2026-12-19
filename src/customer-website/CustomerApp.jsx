@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import SectionErrorBoundary from '../shared/components/SectionErrorBoundary';
 import { X, AlertTriangle, Check } from 'lucide-react';
 import SplashScreen from './components/SplashScreen';
 import OtpAuth from './components/OtpAuth';
@@ -145,8 +146,9 @@ export default function CustomerApp({
         />
       )}
 
-      <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', fontWeight: 700, color: '#0284c7' }}>Loading...</div>}>
-        <Routes>
+      <SectionErrorBoundary sectionName="Page View">
+        <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', fontWeight: 700, color: '#0284c7' }}>Loading...</div>}>
+          <Routes>
         <Route
           path="/"
           element={
@@ -304,6 +306,7 @@ export default function CustomerApp({
               onChangeTheme={onChangeTheme}
               language={language}
               onChangeLanguage={onChangeLanguage}
+              appFeatures={appFeatures}
             />
           }
         />
@@ -334,8 +337,9 @@ export default function CustomerApp({
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </SectionErrorBoundary>
 
       {!hideMobileNav && (
         <BottomOrderTracker

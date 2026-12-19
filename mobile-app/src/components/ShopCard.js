@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Clock, Lock, Star } from 'lucide-react-native';
 import { getShopHeroPhoto, resolveImageSource } from '../utils/images';
+import { haptic } from '../utils/haptics';
 
 export default function ShopCard({ shop, foodItems = [] }) {
   const router = useRouter();
@@ -19,7 +20,10 @@ export default function ShopCard({ shop, foodItems = [] }) {
       activeOpacity={shop.isOpen ? 0.85 : 1}
       style={[styles.card, !shop.isOpen && styles.cardClosed]}
       onPress={() => {
-        if (shop.isOpen) router.push(`/shop/${shop.id}`);
+        if (shop.isOpen) {
+          haptic.light();
+          router.push(`/shop/${shop.id}`);
+        }
       }}
     >
       <View style={styles.media}>

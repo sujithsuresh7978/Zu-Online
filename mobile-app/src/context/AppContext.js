@@ -3,11 +3,13 @@ import { AppState, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { darkTheme, lightTheme } from '../theme';
 import {
+  DEFAULT_APP_FEATURES,
   DEFAULT_BANNERS,
   DEFAULT_CATEGORIES,
   DEFAULT_COUPONS,
   DEFAULT_FOOD_CATEGORIES,
   DEFAULT_SHOPS,
+  DEFAULT_TERMS,
   DEFAULT_ZONES,
   SAMPLE_FOOD_ITEMS,
   SAMPLE_INITIAL_ORDERS,
@@ -25,19 +27,27 @@ import {
 } from '../services/api';
 import { isShopCurrentlyOpen } from '../utils/timeSort';
 import { round2, sanitizeMoney } from '../utils/billing';
+import {
+  DEFAULT_WALLET_REWARD_CONFIG,
+  applyOnlineTopupForUser,
+  claimScratchCardForUser,
+  syncDeliveredScratchCards,
+} from '../utils/walletRewards';
+import { haptic } from '../utils/haptics';
 
 const AppContext = createContext(null);
 
 const CART_KEY = 'zu_mobile_cart';
 const ORDERS_KEY = 'zu_mobile_orders';
 const PENDING_ORDERS_KEY = 'zu_mobile_pending_orders';
+const PENDING_CANCELS_KEY = 'zu_mobile_pending_cancels';
 const LOCATION_KEY = 'zu_mobile_location';
 const FAV_SHOPS_KEY = 'zu_mobile_fav_shops';
 const TICKETS_KEY = 'zu_mobile_tickets';
 const REVIEWS_KEY = 'zu_mobile_reviews';
 const LANG_KEY = 'zu_mobile_language';
 const THEME_KEY = 'zu_mobile_theme_mode';
-const CATALOG_CACHE_KEY = 'zu_mobile_catalog_cache';
+const CATALOG_CACHE_KEY = 'zu_mobile_catalog_cache_v217';
 
 function safeJsonParse(raw, fallback) {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -62,7 +72,7 @@ export function AppProvider({ children }) {
   const [rawFoodItems, setRawFoodItems] = useState(SAMPLE_FOOD_ITEMS);
   const [coupons, setCoupons] = useState(DEFAULT_COUPONS);
   const [zones, setZones] = useState(DEFAULT_ZONES);
-  const [terms, setTerms] = useState([]);
+  const [terms, setTerms] = useState(DEFAULT_TERMS || []);
   const [orders, setOrders] = useState(SAMPLE_INITIAL_ORDERS);
   const [supportTickets, setSupportTickets] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -72,6 +82,8 @@ export function AppProvider({ children }) {
     heroBannerEnabled: true,
     portionsEnabled: true,
     superZuName: 'Super Zu AI',
+    ...(DEFAULT_APP_FEATURES || {}),
+    ...DEFAULT_WALLET_REWARD_CONFIG,
   });
 
   const [cart, setCart] = useState([]);
@@ -99,6 +111,11 @@ export function AppProvider({ children }) {
   const [lastSyncedAt, setLastSyncedAt] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const loadInFlightRef = useRef(false);
+  const userRef = useRef(user);
+  userRef.current = user;
+  const ordersRef = useRef(orders);
+  ordersRef.current = orders;
+  const cancelledIdsRef = useRef(new Set());
 
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark');
   const colors = isDark ? darkTheme : lightTheme;
@@ -151,10 +168,48 @@ export function AppProvider({ children }) {
     [user?.walletBalance]
   );
 
-  const updateUser = async (nextUser) => {
+  const updateUser = useCallback(async (nextUser) => {
     setUserState(nextUser);
     await setStoredUser(nextUser).catch(() => {});
-  };
+  }, []);
+
+  // Sync Delivery Scratch Cards + Auto-Expiry on Wallet Vouchers
+  useEffect(() => {
+    if (!user) return undefined;
+    const runSync = () => {
+      const res = syncDeliveredScratchCards(user, orders, appFeatures, Date.now());
+      if (res.changed) {
+        updateUser(res.nextUser);
+      }
+    };
+    runSync();
+    const timer = setInterval(runSync, 60000);
+    return () => clearInterval(timer);
+  }, [user, orders, appFeatures, updateUser]);
+
+  const claimScratchCard = useCallback(
+    async (cardId) => {
+      if (!user) return { ok: false, reason: 'Please log in first.' };
+      const res = claimScratchCardForUser(user, cardId, Date.now());
+      if (res.nextUser && res.nextUser !== user) {
+        await updateUser(res.nextUser);
+      }
+      return res;
+    },
+    [user, updateUser]
+  );
+
+  const topupWalletOnline = useCallback(
+    async (amount, paymentMethodLabel = 'Online UPI / Card') => {
+      if (!user) return { ok: false, reason: 'Please log in first.' };
+      const res = applyOnlineTopupForUser(user, amount, paymentMethodLabel, appFeatures);
+      if (res.ok && res.nextUser) {
+        await updateUser(res.nextUser);
+      }
+      return res;
+    },
+    [user, appFeatures, updateUser]
+  );
 
   const logout = async () => {
     await mobileApi.auth.logout();
@@ -183,39 +238,121 @@ export function AppProvider({ children }) {
   const ensureCustomerToken = useCallback(async () => {
     const existing = await getToken();
     if (existing) return existing;
-    const contactVal = user?.phone || user?.contact || user?.email || 'test@zuonline.com';
+    const currentUser = userRef.current;
+    const contactVal = currentUser?.phone || currentUser?.contact || currentUser?.email;
+    if (!contactVal) return '';
     try {
-      const res = await mobileApi.auth.verifyOtp(contactVal, '1234', user?.name || 'Zu Customer');
+      const res = await mobileApi.auth.verifyOtp(
+        contactVal,
+        '1234',
+        currentUser?.name || 'Zu Customer'
+      );
       if (res?.token) return res.token;
     } catch {
-      try {
-        const res2 = await mobileApi.auth.loginPassword('test@zuonline.com', 'test1234');
-        if (res2?.token) return res2.token;
-      } catch {
-        // backend still unreachable
-      }
+      // backend still unreachable
     }
     return '';
-  }, [user]);
+  }, []);
+
+  const reconcileOrders = useCallback((remoteList, remainingPending = []) => {
+    const localCancelledMap = new Map();
+    (ordersRef.current || []).forEach((o) => {
+      if (o && (o.status === 'Cancelled' || cancelledIdsRef.current.has(o.id))) {
+        localCancelledMap.set(o.id, o);
+      }
+    });
+    const merged = [];
+    const seen = new Set();
+    (remainingPending || []).forEach((o) => {
+      if (!o?.id || cancelledIdsRef.current.has(o.id) || o.status === 'Cancelled') return;
+      seen.add(o.id);
+      merged.push(o);
+    });
+    (remoteList || []).forEach((o) => {
+      if (!o?.id || seen.has(o.id)) return;
+      seen.add(o.id);
+      const localCancelled = localCancelledMap.get(o.id);
+      if (
+        (cancelledIdsRef.current.has(o.id) || localCancelled?.cancelledBy === 'customer') &&
+        o.status !== 'Delivered' &&
+        o.status !== 'Cancelled'
+      ) {
+        merged.push({
+          ...o,
+          status: 'Cancelled',
+          cancelledBy: localCancelled?.cancelledBy || 'customer',
+          cancelledAt: localCancelled?.cancelledAt || o.cancelledAt || new Date().toISOString(),
+          statusUpdatedAt:
+            localCancelled?.statusUpdatedAt || o.statusUpdatedAt || new Date().toISOString(),
+          walletRefunded: Boolean(localCancelled?.walletRefunded || o.walletRefunded),
+        });
+        return;
+      }
+      merged.push(
+        o.status === 'Delivered' && !o.deliveredAt
+          ? { ...o, deliveredAt: o.settledAt || o.statusUpdatedAt || o.createdAt }
+          : o
+      );
+    });
+    // Preserve any local-only cancelled orders created offline that backend doesn't have yet
+    localCancelledMap.forEach((locOrd, id) => {
+      if (!seen.has(id)) {
+        seen.add(id);
+        merged.push(locOrd);
+      }
+    });
+    return merged;
+  }, []);
 
   const flushPendingOrders = useCallback(async () => {
     try {
-      const raw = await AsyncStorage.getItem(PENDING_ORDERS_KEY);
-      const pending = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(pending) || pending.length === 0) return [];
-      const token = await ensureCustomerToken();
-      if (!token) return pending;
+      const [rawOrders, rawCancels] = await Promise.all([
+        AsyncStorage.getItem(PENDING_ORDERS_KEY),
+        AsyncStorage.getItem(PENDING_CANCELS_KEY),
+      ]);
+      const pendingOrders = rawOrders ? JSON.parse(rawOrders) : [];
+      const pendingCancels = rawCancels ? JSON.parse(rawCancels) : [];
+      const cancelSet = new Set(Array.isArray(pendingCancels) ? pendingCancels : []);
+      cancelSet.forEach((id) => cancelledIdsRef.current.add(id));
 
-      const remaining = [];
-      for (const ord of pending) {
+      // Drop offline-created orders that the customer already cancelled before sync
+      const filteredOrders = Array.isArray(pendingOrders)
+        ? pendingOrders.filter((o) => o?.id && !cancelSet.has(o.id))
+        : [];
+      if (filteredOrders.length !== (Array.isArray(pendingOrders) ? pendingOrders.length : 0)) {
+        await AsyncStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(filteredOrders)).catch(() => {});
+      }
+
+      if (filteredOrders.length === 0 && cancelSet.size === 0) return [];
+      const token = await ensureCustomerToken();
+      if (!token) return filteredOrders;
+
+      const remainingOrders = [];
+      for (const ord of filteredOrders) {
         try {
           await mobileApi.orders.create(ord);
         } catch {
-          remaining.push(ord);
+          remainingOrders.push(ord);
         }
       }
-      await AsyncStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(remaining)).catch(() => {});
-      return remaining;
+      await AsyncStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(remainingOrders)).catch(() => {});
+
+      if (cancelSet.size > 0) {
+        const remainingCancels = [];
+        for (const cancelId of cancelSet) {
+          try {
+            await mobileApi.orders.cancel(cancelId);
+          } catch (err) {
+            // Keep retrying unless order doesn't exist remotely (404)
+            if (err?.status !== 404) {
+              remainingCancels.push(cancelId);
+            }
+          }
+        }
+        await AsyncStorage.setItem(PENDING_CANCELS_KEY, JSON.stringify(remainingCancels)).catch(() => {});
+      }
+
+      return remainingOrders;
     } catch {
       return [];
     }
@@ -225,87 +362,98 @@ export function AppProvider({ children }) {
     if (loadInFlightRef.current) return;
     loadInFlightRef.current = true;
     setLoading(true);
-    try {
-      const [cats, fCats, bans, shps, items, coups, zns, trms, feats] = await Promise.all([
-        mobileApi.catalog.getCategories(),
-        mobileApi.catalog.getFoodCategories(),
-        mobileApi.catalog.getBanners(),
-        mobileApi.catalog.getShops(),
-        mobileApi.catalog.getFoodItems(),
-        mobileApi.catalog.getCoupons(),
-        mobileApi.catalog.getZones(),
-        mobileApi.catalog.getTerms().catch(() => ({ data: [] })),
-        mobileApi.catalog.getAppFeatures().catch(() => ({ data: null })),
-      ]);
-      const snap = {
-        categories: cats.data || [],
-        foodCategories: fCats.data || [],
-        banners: bans.data || [],
-        shops: shps.data || [],
-        foodItems: items.data || [],
-        coupons: coups.data || [],
-        zones: zns.data || [],
-        terms: trms?.data || [],
-        appFeatures: feats?.data || null,
-      };
-      applyCatalogSnapshot(snap);
-      persistCatalogCache(snap);
-      setBackendOnline(true);
-      setSyncSource('express');
-      setLastSyncError('');
-      setLastSyncedAt(new Date().toISOString());
-
-      const remainingPending = await flushPendingOrders();
-      const token = await getToken();
-      if (token) {
-        try {
-          const ordRes = await mobileApi.orders.list();
-          if (ordRes.data) {
-            const merged = [...remainingPending];
-            const seen = new Set(merged.map((o) => o.id));
-            ordRes.data.forEach((o) => {
-              if (!seen.has(o.id)) merged.push(o);
-            });
-            setOrders(merged);
-            AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
-          }
-        } catch {
-          // keep local orders
-        }
-      }
-    } catch (err) {
-      const sharedDb = await fetchSharedDbFallback();
-      if (sharedDb?.data) {
-        const db = sharedDb.data;
+    let safetyTimer = null;
+    const runSync = async () => {
+      try {
+        const [cats, fCats, bans, shps, items, coups, zns, trms, feats] = await Promise.all([
+          mobileApi.catalog.getCategories(),
+          mobileApi.catalog.getFoodCategories(),
+          mobileApi.catalog.getBanners(),
+          mobileApi.catalog.getShops(),
+          mobileApi.catalog.getFoodItems(),
+          mobileApi.catalog.getCoupons(),
+          mobileApi.catalog.getZones(),
+          mobileApi.catalog.getTerms().catch(() => ({ data: [] })),
+          mobileApi.catalog.getAppFeatures().catch(() => ({ data: null })),
+        ]);
         const snap = {
-          categories: db.zu_online_categories || [],
-          foodCategories: db.zu_online_food_categories || [],
-          banners: db.zu_online_banners || [],
-          shops: db.zu_online_shops || [],
-          foodItems: db.zu_online_food_items || [],
-          coupons: db.zu_online_coupons || [],
-          zones: db.zu_online_zones || [],
-          terms: db.zu_online_terms || [],
-          appFeatures: db.zu_online_app_features || null,
+          categories: cats.data || [],
+          foodCategories: fCats.data || [],
+          banners: bans.data || [],
+          shops: shps.data || [],
+          foodItems: items.data || [],
+          coupons: coups.data || [],
+          zones: zns.data || [],
+          terms: trms?.data || [],
+          appFeatures: feats?.data || null,
         };
         applyCatalogSnapshot(snap);
         persistCatalogCache(snap);
-        if (Array.isArray(db.zu_online_orders)) {
-          setOrders(db.zu_online_orders);
-        }
         setBackendOnline(true);
-        setSyncSource('vite-db');
+        setSyncSource('express');
         setLastSyncError('');
         setLastSyncedAt(new Date().toISOString());
-      } else {
-        setBackendOnline(false);
-        setLastSyncError(err?.message || 'Cannot reach backend server');
+
+        const remainingPending = await flushPendingOrders();
+        const token = await getToken();
+        if (token) {
+          try {
+            const ordRes = await mobileApi.orders.list();
+            if (Array.isArray(ordRes?.data)) {
+              const merged = reconcileOrders(ordRes.data, remainingPending);
+              setOrders(merged);
+              AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
+            }
+          } catch {
+            // keep local orders
+          }
+        }
+      } catch (err) {
+        const sharedDb = await fetchSharedDbFallback();
+        if (sharedDb?.data) {
+          const db = sharedDb.data;
+          const snap = {
+            categories: db.zu_online_categories || [],
+            foodCategories: db.zu_online_food_categories || [],
+            banners: db.zu_online_banners || [],
+            shops: db.zu_online_shops || [],
+            foodItems: db.zu_online_food_items || [],
+            coupons: db.zu_online_coupons || [],
+            zones: db.zu_online_zones || [],
+            terms: db.zu_online_terms || [],
+            appFeatures: db.zu_online_app_features || null,
+          };
+          applyCatalogSnapshot(snap);
+          persistCatalogCache(snap);
+          if (Array.isArray(db.zu_online_orders)) {
+            const merged = reconcileOrders(db.zu_online_orders, []);
+            setOrders(merged);
+            AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
+          }
+          setBackendOnline(true);
+          setSyncSource('vite-db');
+          setLastSyncError('');
+          setLastSyncedAt(new Date().toISOString());
+        } else {
+          setBackendOnline(false);
+          setLastSyncError(err?.message || 'Cannot reach backend server');
+        }
       }
+    };
+
+    try {
+      await Promise.race([
+        runSync(),
+        new Promise((resolve) => {
+          safetyTimer = setTimeout(resolve, 10000);
+        }),
+      ]);
     } finally {
+      if (safetyTimer) clearTimeout(safetyTimer);
       setLoading(false);
       loadInFlightRef.current = false;
     }
-  }, [applyCatalogSnapshot, persistCatalogCache, flushPendingOrders]);
+  }, [applyCatalogSnapshot, persistCatalogCache, flushPendingOrders, reconcileOrders]);
 
   const updateApiBaseUrl = useCallback(
     async (nextUrl) => {
@@ -333,6 +481,7 @@ export function AppProvider({ children }) {
           savedLang,
           savedTheme,
           cachedCatalog,
+          savedPendingCancels,
         ] = await Promise.all([
           getStoredUser(),
           AsyncStorage.getItem(CART_KEY),
@@ -344,7 +493,12 @@ export function AppProvider({ children }) {
           AsyncStorage.getItem(LANG_KEY),
           AsyncStorage.getItem(THEME_KEY),
           AsyncStorage.getItem(CATALOG_CACHE_KEY),
+          AsyncStorage.getItem(PENDING_CANCELS_KEY),
         ]);
+        const parsedCancels = safeJsonParse(savedPendingCancels, []);
+        if (Array.isArray(parsedCancels)) {
+          parsedCancels.forEach((id) => cancelledIdsRef.current.add(id));
+        }
         if (savedUser) setUserState(savedUser);
         const parsedCart = safeJsonParse(savedCart, null);
         if (Array.isArray(parsedCart)) setCart(parsedCart);
@@ -383,22 +537,32 @@ export function AppProvider({ children }) {
     try {
       const remainingPending = await flushPendingOrders();
       const token = await getToken();
+      let remoteList = null;
       if (token) {
-        const ordRes = await mobileApi.orders.list();
-        if (ordRes.data) {
-          const merged = [...remainingPending];
-          const seen = new Set(merged.map((o) => o.id));
-          ordRes.data.forEach((o) => {
-            if (!seen.has(o.id)) merged.push(o);
-          });
-          setOrders(merged);
-          AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
+        try {
+          const ordRes = await mobileApi.orders.list();
+          if (Array.isArray(ordRes?.data)) {
+            remoteList = ordRes.data;
+          }
+        } catch {
+          // fallback to shared DB below
         }
+      }
+      if (!remoteList) {
+        const sharedDb = await fetchSharedDbFallback();
+        if (Array.isArray(sharedDb?.data?.zu_online_orders)) {
+          remoteList = sharedDb.data.zu_online_orders;
+        }
+      }
+      if (Array.isArray(remoteList)) {
+        const merged = reconcileOrders(remoteList, remainingPending);
+        setOrders(merged);
+        AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(merged)).catch(() => {});
       }
     } catch {
       // ignore offline poll failure
     }
-  }, [flushPendingOrders]);
+  }, [flushPendingOrders, reconcileOrders]);
 
   useEffect(() => {
     const socket = getMobileSocket();
@@ -481,6 +645,7 @@ export function AppProvider({ children }) {
 
   const addToCart = (itemOrKey, shop = null, customization = null) => {
     if (typeof itemOrKey === 'string') {
+      haptic.medium();
       setCart((prev) => {
         const next = prev.map((c) => {
           if ((c.cartKey || c.id) !== itemOrKey) return c;
@@ -493,6 +658,7 @@ export function AppProvider({ children }) {
       return;
     }
 
+    haptic.medium();
     const entry = buildCartEntry(itemOrKey, shop, customization);
 
     setCart((prev) => {
@@ -531,6 +697,7 @@ export function AppProvider({ children }) {
   const cancelShopSwitch = () => setPendingShopSwitch(null);
 
   const updateCartQty = (cartKeyOrId, delta) => {
+    haptic.selection();
     setCart((prev) => {
       const next = prev
         .map((c) => {
@@ -551,6 +718,7 @@ export function AppProvider({ children }) {
   };
 
   const deleteCartItem = (cartKeyOrId) => {
+    haptic.light();
     setCart((prev) => {
       const next = prev.filter((c) => (c.cartKey || c.id) !== cartKeyOrId);
       if (next.length === 0) {
@@ -563,6 +731,7 @@ export function AppProvider({ children }) {
   };
 
   const clearCart = () => {
+    haptic.light();
     setCart([]);
     setAppliedCoupon('');
     if (!autoTipEnabled) setTipAmountState(0);
@@ -580,6 +749,7 @@ export function AppProvider({ children }) {
   };
 
   const toggleFavShop = (shopId) => {
+    haptic.medium();
     setFavShopIds((prev) => {
       const next = prev.includes(shopId) ? prev.filter((id) => id !== shopId) : [...prev, shopId];
       AsyncStorage.setItem(FAV_SHOPS_KEY, JSON.stringify(next)).catch(() => {});
@@ -646,6 +816,7 @@ export function AppProvider({ children }) {
     }
 
     // Optimistic instant local commit so Order Confirmed screen appears in <30ms
+    haptic.success();
     setOrders((prev) => {
       const next = [orderPayload, ...prev.filter((o) => o.id !== orderPayload.id)];
       AsyncStorage.setItem(ORDERS_KEY, JSON.stringify(next)).catch(() => {});
@@ -687,14 +858,34 @@ export function AppProvider({ children }) {
   };
 
   const cancelCustomerOrder = async (orderId) => {
-    const target = orders.find((o) => o.id === orderId);
-    if (!target) return;
+    const target = (ordersRef.current || []).find((o) => o.id === orderId);
+    if (!target) return { ok: false, reason: 'Order not found' };
     if (
       target.status === 'Delivered' ||
       target.status === 'Cancelled' ||
       target.status === 'Rejected'
     ) {
-      return;
+      return { ok: false, reason: `Order already ${target.status}` };
+    }
+
+    haptic.warning();
+    cancelledIdsRef.current.add(orderId);
+    try {
+      const rawCancels = await AsyncStorage.getItem(PENDING_CANCELS_KEY);
+      const curCancels = safeJsonParse(rawCancels, []);
+      const nextCancels = Array.from(new Set([...(Array.isArray(curCancels) ? curCancels : []), orderId]));
+      await AsyncStorage.setItem(PENDING_CANCELS_KEY, JSON.stringify(nextCancels));
+
+      const rawPend = await AsyncStorage.getItem(PENDING_ORDERS_KEY);
+      const curPend = safeJsonParse(rawPend, []);
+      if (Array.isArray(curPend) && curPend.some((o) => o.id === orderId)) {
+        await AsyncStorage.setItem(
+          PENDING_ORDERS_KEY,
+          JSON.stringify(curPend.filter((o) => o.id !== orderId))
+        );
+      }
+    } catch {
+      // ignore storage failure
     }
 
     const nowIso = new Date().toISOString();
@@ -704,6 +895,7 @@ export function AppProvider({ children }) {
       sentAt: nowIso,
     };
     const refundAmt = round2(Math.max(0, Number(target.walletUsed || 0)));
+    const currentUser = userRef.current;
     const shouldRefundLocal = refundAmt > 0 && !target.walletRefunded;
 
     setOrders((prev) => {
@@ -724,10 +916,10 @@ export function AppProvider({ children }) {
       return next;
     });
 
-    if (shouldRefundLocal && user) {
-      const nextBal = round2(Math.max(0, Number(user.walletBalance || 0)) + refundAmt);
+    if (shouldRefundLocal && currentUser) {
+      const nextBal = round2(Math.max(0, Number(currentUser.walletBalance || 0)) + refundAmt);
       await updateUser({
-        ...user,
+        ...currentUser,
         walletBalance: nextBal,
         walletHistory: [
           {
@@ -737,16 +929,26 @@ export function AppProvider({ children }) {
             type: 'credit',
             date: nowIso,
           },
-          ...(user.walletHistory || []),
+          ...(currentUser.walletHistory || []),
         ],
       });
     }
 
     try {
+      await ensureCustomerToken();
       await mobileApi.orders.cancel(orderId);
+      const rawCancels = await AsyncStorage.getItem(PENDING_CANCELS_KEY);
+      const curCancels = safeJsonParse(rawCancels, []);
+      if (Array.isArray(curCancels) && curCancels.includes(orderId)) {
+        await AsyncStorage.setItem(
+          PENDING_CANCELS_KEY,
+          JSON.stringify(curCancels.filter((id) => id !== orderId))
+        );
+      }
     } catch {
-      // keep local cancelled status
+      // keep queued in PENDING_CANCELS_KEY for automatic retry on next sync
     }
+    return { ok: true, refunded: shouldRefundLocal ? refundAmt : 0 };
   };
 
   // Alias kept only so any existing caller cancels safely instead of deleting
@@ -859,6 +1061,9 @@ export function AppProvider({ children }) {
         lastSyncError,
         lastSyncedAt,
         refreshAll: loadAll,
+        refreshOrdersOnly,
+        claimScratchCard,
+        topupWalletOnline,
       }}
     >
       {children}

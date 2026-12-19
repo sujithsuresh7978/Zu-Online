@@ -1,45 +1,8 @@
 /**
  * Client-side Sensitive Document & Payout Vault Helpers
- * Seals PII, KYC document IDs, bank accounts & partner passwords before localStorage persistence,
- * and provides masked display strings until explicitly revealed by authorized Admin.
+ * Strips raw KYC binary uploads (Aadhaar photo, PCC document, ID scans) and credentials before
+ * persisting to browser localStorage. Only masked ID tails and verification flags are stored locally.
  */
-
-const VAULT_PREFIX = 'ZU_VAULT_v1:';
-const SALT = 'zu-online-sec-2026';
-
-export function sealSecret(plain) {
-  if (!plain || typeof plain !== 'string') return plain || '';
-  if (plain.startsWith(VAULT_PREFIX)) return plain;
-  try {
-    const bytes = new TextEncoder().encode(plain);
-    const keyBytes = new TextEncoder().encode(SALT);
-    const xored = bytes.map((b, i) => b ^ keyBytes[i % keyBytes.length]);
-    let bin = '';
-    xored.forEach((b) => {
-      bin += String.fromCharCode(b);
-    });
-    return `${VAULT_PREFIX}${btoa(bin)}`;
-  } catch {
-    return plain;
-  }
-}
-
-export function unsealSecret(stored) {
-  if (!stored || typeof stored !== 'string') return stored || '';
-  if (!stored.startsWith(VAULT_PREFIX)) return stored;
-  try {
-    const b64 = stored.slice(VAULT_PREFIX.length);
-    const bin = atob(b64);
-    const keyBytes = new TextEncoder().encode(SALT);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) {
-      out[i] = bin.charCodeAt(i) ^ keyBytes[i % keyBytes.length];
-    }
-    return new TextDecoder().decode(out);
-  } catch {
-    return '';
-  }
-}
 
 export function maskSecret(value, visibleTail = 4) {
   const clean = String(value || '').trim();
@@ -48,18 +11,39 @@ export function maskSecret(value, visibleTail = 4) {
   return `${'•'.repeat(Math.max(4, clean.length - visibleTail))}${clean.slice(-visibleTail)}`;
 }
 
+function maskIfUnmasked(value, visibleTail = 4) {
+  const clean = String(value || '').trim();
+  if (!clean) return '';
+  if (clean.includes('•')) return clean;
+  return maskSecret(clean, visibleTail);
+}
+
+export function sealSecret(plain) {
+  return maskIfUnmasked(plain);
+}
+
+export function unsealSecret(stored) {
+  if (!stored || typeof stored !== 'string') return stored || '';
+  if (stored.startsWith('ZU_VAULT_v1:')) {
+    // Legacy XOR format from earlier dev builds: return masked notice instead of decoding raw PII
+    return '••••(legacy)';
+  }
+  return stored;
+}
+
 export function sealShopSecrets(shop) {
   if (!shop) return shop;
+  const { partnerPassword: _omitPartnerPass, ...rest } = shop;
   return {
-    ...shop,
-    fssaiNumber: sealSecret(shop.fssaiNumber),
-    gstNumber: sealSecret(shop.gstNumber),
-    partnerPassword: sealSecret(shop.partnerPassword),
+    ...rest,
+    hasPartnerPassword: Boolean(_omitPartnerPass || shop.hasPartnerPassword),
+    fssaiNumber: maskIfUnmasked(shop.fssaiNumber),
+    gstNumber: maskIfUnmasked(shop.gstNumber),
     bankDetails: shop.bankDetails
       ? {
           ...shop.bankDetails,
-          accountNumber: sealSecret(shop.bankDetails.accountNumber),
-          ibanOrIfsc: sealSecret(shop.bankDetails.ibanOrIfsc),
+          accountNumber: maskIfUnmasked(shop.bankDetails.accountNumber),
+          ibanOrIfsc: maskIfUnmasked(shop.bankDetails.ibanOrIfsc),
         }
       : undefined,
   };
@@ -71,7 +55,6 @@ export function unsealShopSecrets(shop) {
     ...shop,
     fssaiNumber: unsealSecret(shop.fssaiNumber),
     gstNumber: unsealSecret(shop.gstNumber),
-    partnerPassword: unsealSecret(shop.partnerPassword),
     bankDetails: shop.bankDetails
       ? {
           ...shop.bankDetails,
@@ -84,16 +67,17 @@ export function unsealShopSecrets(shop) {
 
 export function sealRiderSecrets(boy) {
   if (!boy) return boy;
+  const { idPhoto: _omitIdPhoto, ...rest } = boy;
   return {
-    ...boy,
-    drivingLicence: sealSecret(boy.drivingLicence),
-    idProofNumber: sealSecret(boy.idProofNumber),
-    idPhoto: sealSecret(boy.idPhoto),
+    ...rest,
+    hasIdPhoto: Boolean(_omitIdPhoto || boy.hasIdPhoto),
+    drivingLicence: maskIfUnmasked(boy.drivingLicence),
+    idProofNumber: maskIfUnmasked(boy.idProofNumber),
     bankDetails: boy.bankDetails
       ? {
           ...boy.bankDetails,
-          accountNumber: sealSecret(boy.bankDetails.accountNumber),
-          ibanOrIfsc: sealSecret(boy.bankDetails.ibanOrIfsc),
+          accountNumber: maskIfUnmasked(boy.bankDetails.accountNumber),
+          ibanOrIfsc: maskIfUnmasked(boy.bankDetails.ibanOrIfsc),
         }
       : undefined,
   };
@@ -105,7 +89,6 @@ export function unsealRiderSecrets(boy) {
     ...boy,
     drivingLicence: unsealSecret(boy.drivingLicence),
     idProofNumber: unsealSecret(boy.idProofNumber),
-    idPhoto: unsealSecret(boy.idPhoto),
     bankDetails: boy.bankDetails
       ? {
           ...boy.bankDetails,
@@ -118,17 +101,24 @@ export function unsealRiderSecrets(boy) {
 
 export function sealEmployeeSecrets(emp) {
   if (!emp) return emp;
+  const {
+    password: _omitPass,
+    passwordHash: _omitHash,
+    aadhaarPhoto: _omitAadhaarPhoto,
+    pccFile: _omitPccFile,
+    idPhoto: _omitIdPhoto,
+    ...rest
+  } = emp;
   return {
-    ...emp,
-    password: sealSecret(emp.password),
-    aadhaarNumber: sealSecret(emp.aadhaarNumber),
-    aadhaarPhoto: sealSecret(emp.aadhaarPhoto),
-    pccFile: sealSecret(emp.pccFile),
+    ...rest,
+    hasAadhaarPhoto: Boolean(_omitAadhaarPhoto || emp.hasAadhaarPhoto),
+    hasPccFile: Boolean(_omitPccFile || emp.pccFileName || emp.hasPccFile),
+    aadhaarNumber: maskIfUnmasked(emp.aadhaarNumber),
     bankDetails: emp.bankDetails
       ? {
           ...emp.bankDetails,
-          accountNumber: sealSecret(emp.bankDetails.accountNumber),
-          ibanOrIfsc: sealSecret(emp.bankDetails.ibanOrIfsc),
+          accountNumber: maskIfUnmasked(emp.bankDetails.accountNumber),
+          ibanOrIfsc: maskIfUnmasked(emp.bankDetails.ibanOrIfsc),
         }
       : undefined,
   };
@@ -138,10 +128,7 @@ export function unsealEmployeeSecrets(emp) {
   if (!emp) return emp;
   return {
     ...emp,
-    password: unsealSecret(emp.password),
     aadhaarNumber: unsealSecret(emp.aadhaarNumber),
-    aadhaarPhoto: unsealSecret(emp.aadhaarPhoto),
-    pccFile: unsealSecret(emp.pccFile),
     bankDetails: emp.bankDetails
       ? {
           ...emp.bankDetails,
@@ -154,9 +141,16 @@ export function unsealEmployeeSecrets(emp) {
 
 export function sealCustomerSecrets(customer) {
   if (!customer) return customer;
+  const {
+    password: _omitPass,
+    aadhaarPhoto: _omitAadhaar,
+    pccFile: _omitPcc,
+    idPhoto: _omitId,
+    ...rest
+  } = customer;
   return {
-    ...customer,
-    password: sealSecret(customer.password),
+    ...rest,
+    ...(rest.aadhaarNumber ? { aadhaarNumber: maskIfUnmasked(rest.aadhaarNumber) } : {}),
   };
 }
 
@@ -164,6 +158,11 @@ export function unsealCustomerSecrets(customer) {
   if (!customer) return customer;
   return {
     ...customer,
-    password: unsealSecret(customer.password),
+    ...(customer.aadhaarNumber ? { aadhaarNumber: unsealSecret(customer.aadhaarNumber) } : {}),
   };
+}
+
+export function sanitizeStaffSessionForStorage(session) {
+  if (!session || typeof session !== 'object') return session;
+  return sealEmployeeSecrets(session);
 }

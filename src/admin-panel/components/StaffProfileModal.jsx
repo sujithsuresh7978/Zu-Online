@@ -214,14 +214,14 @@ export default function StaffProfileModal({
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    if (!name.trim() || !password) return;
+    if (!name.trim()) return;
     onSaveEmployee(employee.id, {
       name: name.trim(),
       roleTitle: roleTitle.trim() || 'Office Staff',
       companyId: companyId.trim() || employee.id,
       slug: slug.trim() || buildStaffSlug(name, roleTitle, employee.id),
       email: email.trim(),
-      password,
+      ...(password ? { password } : {}),
       phone: phone.trim(),
       currentAddress: currentAddress.trim(),
       shiftTiming: shiftTiming.trim() || '09:00 AM - 06:00 PM',
@@ -241,7 +241,7 @@ export default function StaffProfileModal({
       autoSalaryEnabled,
       autoSalaryDay,
     });
-    flashNotice('Staff profile, KYC docs & bank vault saved!');
+    flashNotice('Staff profile, KYC status & bank details updated (raw docs excluded from localStorage)!');
   };
 
   const handleAddDutyLog = (e) => {

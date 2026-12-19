@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Minus, Plus, Sparkles, X } from 'lucide-react-native';
 import { resolveImageSource } from '../utils/images';
+import { haptic } from '../utils/haptics';
 
 function extractVariants(item) {
   if (!item) return [];
@@ -185,7 +186,10 @@ export default function ProductCustomizeModal({
                     <TouchableOpacity
                       key={v.label}
                       style={[styles.optionRow, active && styles.optionActive]}
-                      onPress={() => setSelectedVariant(v)}
+                      onPress={() => {
+                        haptic.selection();
+                        setSelectedVariant(v);
+                      }}
                     >
                       <Text style={styles.optLabel}>{v.label}</Text>
                       <Text style={styles.optPrice}>€{Number(v.price).toFixed(2)}</Text>
@@ -209,7 +213,10 @@ export default function ProductCustomizeModal({
                     <TouchableOpacity
                       key={opt.id || opt.label}
                       style={[styles.optionRow, active && styles.optionActive]}
-                      onPress={() => toggleAddon(grp, opt)}
+                      onPress={() => {
+                        haptic.selection();
+                        toggleAddon(grp, opt);
+                      }}
                     >
                       <Text style={styles.optLabel}>{opt.label}</Text>
                       <Text style={styles.optPrice}>
@@ -229,7 +236,10 @@ export default function ProductCustomizeModal({
             <View style={styles.stepper}>
               <TouchableOpacity
                 style={styles.stepBtn}
-                onPress={() => setQty((q) => Math.max(1, q - 1))}
+                onPress={() => {
+                  haptic.selection();
+                  setQty((q) => Math.max(1, q - 1));
+                }}
               >
                 <Minus size={15} color="#0f172a" />
               </TouchableOpacity>
@@ -237,7 +247,10 @@ export default function ProductCustomizeModal({
               <TouchableOpacity
                 style={[styles.stepBtn, qty >= maxLimit && { opacity: 0.35 }]}
                 disabled={qty >= maxLimit}
-                onPress={() => setQty((q) => Math.min(maxLimit, q + 1))}
+                onPress={() => {
+                  haptic.selection();
+                  setQty((q) => Math.min(maxLimit, q + 1));
+                }}
               >
                 <Plus size={15} color="#0f172a" />
               </TouchableOpacity>
@@ -329,6 +342,15 @@ const styles = StyleSheet.create({
   stepBtn: { padding: 10 },
   qtyVal: { fontWeight: '900', fontSize: 15, minWidth: 22, textAlign: 'center', color: '#0f172a' },
   maxHint: { fontSize: 11, fontWeight: '700', color: '#64748b' },
-  confirmBtn: { flex: 1, backgroundColor: '#16A34A', paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
+  confirmBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(22, 163, 74, 0.92)',
+    borderWidth: 1.2,
+    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderColor: 'rgba(74, 222, 128, 0.45)',
+    paddingVertical: 14,
+    borderRadius: 999,
+    alignItems: 'center',
+  },
   confirmText: { color: '#FFF', fontWeight: '900', fontSize: 15 },
 });

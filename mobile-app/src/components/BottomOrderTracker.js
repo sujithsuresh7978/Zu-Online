@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -7,10 +7,37 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, Ellipse, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { Bell, ChevronDown, ChevronUp, X, XCircle } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { haptic } from '../utils/haptics';
+
+const ACK_DELIVERED_KEY = 'zu_mobile_ack_delivered_orders';
+const DELIVERED_SHOW_WINDOW_MS = 120000;
+const DELIVERED_AUTO_HIDE_MS = 6000;
+const CANCELLED_CONFIRM_WINDOW_MS = 3800;
+
+function matchesCustomer(order, user) {
+  if (!order) return false;
+  if (!user) return true;
+  if (user.id && order.customerId && order.customerId === user.id) return true;
+  if (user.phone && order.customerPhone && order.customerPhone === user.phone) return true;
+  if (
+    user.email &&
+    order.customerEmail &&
+    String(order.customerEmail).toLowerCase() === String(user.email).toLowerCase()
+  ) {
+    return true;
+  }
+  if (user.contact && order.customer && order.customer === user.contact) return true;
+  const uname = String(user.name || '').trim().toLowerCase();
+  const cname = String(order.customerName || '').trim().toLowerCase();
+  const isGeneric = !uname || uname === 'customer' || uname === 'zu customer' || uname === 'guest';
+  if (!isGeneric && !user.phone && !user.email && !user.contact && uname === cname) return true;
+  return false;
+}
 
 export const TRACK_STEPS = [
   { id: 'preparing', label: 'Preparing', pct: 8 },
@@ -84,30 +111,92 @@ export function FlyingSupermanSvg({ isDelivered }) {
 
 export default function BottomOrderTracker({ bottomOffset = 8 }) {
   const router = useRouter();
-  const { user, orders, cart, cancelCustomerOrder, showDialog } = useApp();
+  const { user, orders, cart, cancelCustomerOrder, showDialog, isDark } = useApp();
   const [minimized, setMinimized] = useState(false);
   const [dismissedSig, setDismissedSig] = useState('');
+  const [ackDeliveredIds, setAckDeliveredIds] = useState([]);
+  const [ackHydrated, setAckHydrated] = useState(false);
   const [liveToast, setLiveToast] = useState(null);
+  const [cancelledNotice, setCancelledNotice] = useState(null);
   const [trackWidth, setTrackWidth] = useState(0);
   const lastSeenSigRef = useRef('');
+  const lastSeenOrderIdRef = useRef('');
+  const prevNonDeliveredIdsRef = useRef(new Set());
+  const cancelTimerRef = useRef(null);
   const floatAnim = useRef(new Animated.Value(0)).current;
   const progressAnim = useRef(new Animated.Value(8)).current;
 
+  useEffect(() => {
+    AsyncStorage.getItem(ACK_DELIVERED_KEY)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setAckDeliveredIds(parsed);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setAckHydrated(true));
+  }, []);
+
+  const acknowledgeDelivered = useCallback((orderId) => {
+    if (!orderId) return;
+    setAckDeliveredIds((prev) => {
+      if (prev.includes(orderId)) return prev;
+      const next = [orderId, ...prev].slice(0, 40);
+      AsyncStorage.setItem(ACK_DELIVERED_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
   const trackedOrder = useMemo(() => {
-    if (!orders || orders.length === 0) return null;
-    const pool = orders.filter(
-      (o) => !o.customerHidden && o.status !== 'Cancelled' && o.status !== 'Rejected'
-    );
-    if (pool.length === 0) return null;
-    const userMatch = pool.filter(
+    if (!ackHydrated || !orders || orders.length === 0) return null;
+    const list = orders.filter(
       (o) =>
-        (user?.phone && o.customerPhone === user.phone) ||
-        (user?.contact && o.customer === user.contact) ||
-        (user?.name && o.customerName === user.name)
+        !o.customerHidden &&
+        o.status !== 'Cancelled' &&
+        o.status !== 'Rejected' &&
+        matchesCustomer(o, user)
     );
-    const list = userMatch.length > 0 ? userMatch : pool;
-    return list.find((o) => o.status !== 'Delivered') || list[0];
-  }, [orders, user]);
+    if (list.length === 0) return null;
+
+    // Sort newest first so active order is deterministic
+    const sorted = [...list].sort((a, b) => {
+      const ta = new Date(a.createdAt || a.statusUpdatedAt || 0).getTime() || 0;
+      const tb = new Date(b.createdAt || b.statusUpdatedAt || 0).getTime() || 0;
+      return tb - ta;
+    });
+
+    // Track any currently active order first
+    const active = sorted.find((o) => o.status !== 'Delivered');
+    if (active) {
+      prevNonDeliveredIdsRef.current.add(active.id);
+      return active;
+    }
+
+    // For Delivered orders: only display briefly if just delivered and not yet acknowledged
+    const now = Date.now();
+    const recentDelivered = sorted.find((o) => {
+      if (o.status !== 'Delivered') return false;
+      if (ackDeliveredIds.includes(o.id)) return false;
+      const ts = new Date(o.deliveredAt || o.settledAt || o.statusUpdatedAt || o.createdAt || 0).getTime();
+      const isFresh = Number.isFinite(ts) && ts > 0 && now - ts < DELIVERED_SHOW_WINDOW_MS;
+      return isFresh || prevNonDeliveredIdsRef.current.has(o.id);
+    });
+    return recentDelivered || null;
+  }, [ackHydrated, ackDeliveredIds, orders, user]);
+
+  // Auto-hide Delivered popup cleanly after brief confirmation so Order History holds it
+  useEffect(() => {
+    if (!trackedOrder || trackedOrder.status !== 'Delivered') return;
+    const orderId = trackedOrder.id;
+    const orderSig = `${orderId}:Delivered`;
+    const timer = setTimeout(() => {
+      setDismissedSig(orderSig);
+      acknowledgeDelivered(orderId);
+      setLiveToast(null);
+    }, DELIVERED_AUTO_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [trackedOrder, acknowledgeDelivered]);
 
   const stepIdx = trackedOrder ? getTrackerStepIndex(trackedOrder.status) : 0;
   const activeStep = TRACK_STEPS[stepIdx];
@@ -143,11 +232,22 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
     }).start();
   }, [activeStep.pct, progressAnim]);
 
-  // Live toast when status changes
   useEffect(() => {
-    if (!trackedOrder) return;
+    return () => {
+      if (cancelTimerRef.current) clearTimeout(cancelTimerRef.current);
+    };
+  }, []);
+
+  // Live toast ONLY when the SAME order updates its status (never when switching orders)
+  useEffect(() => {
+    if (!trackedOrder) {
+      lastSeenOrderIdRef.current = '';
+      lastSeenSigRef.current = '';
+      return;
+    }
     const sig = `${trackedOrder.id}:${trackedOrder.status}:${trackedOrder.statusUpdatedAt || ''}`;
-    if (!lastSeenSigRef.current) {
+    if (!lastSeenOrderIdRef.current || lastSeenOrderIdRef.current !== trackedOrder.id) {
+      lastSeenOrderIdRef.current = trackedOrder.id;
       lastSeenSigRef.current = sig;
       return;
     }
@@ -163,25 +263,76 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
     }
   }, [trackedOrder]);
 
-  if (!trackedOrder) return null;
+  const effectiveBottom = cart?.length > 0 ? bottomOffset + 74 : bottomOffset;
+
+  if (!trackedOrder && !cancelledNotice) return null;
+  if (!trackedOrder && cancelledNotice) {
+    return (
+      <View
+        style={[
+          styles.card,
+          {
+            bottom: effectiveBottom,
+            backgroundColor: isDark ? '#1F1316' : '#FEF2F2',
+            borderColor: isDark ? '#7F1D1D' : '#FECACA',
+          },
+        ]}
+      >
+        <View style={styles.headRow}>
+          <XCircle size={20} color="#DC2626" />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headline, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>
+              Order {cancelledNotice.id} Cancelled
+            </Text>
+            <Text style={[styles.sub, { color: isDark ? '#FECACA' : '#B91C1C' }]}>
+              {cancelledNotice.refunded > 0
+                ? `€${cancelledNotice.refunded.toFixed(2)} refunded to zu Wallet.`
+                : `${cancelledNotice.shopName || 'Order'} cancelled successfully.`}
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => setCancelledNotice(null)}>
+            <X size={14} color="#64748b" />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   const sig = `${trackedOrder.id}:${trackedOrder.status}`;
   if (dismissedSig === sig && !liveToast) return null;
 
-  const effectiveBottom = cart?.length > 0 ? bottomOffset + 66 : bottomOffset;
   const canCancel =
     trackedOrder.status !== 'Delivered' &&
     trackedOrder.status !== 'Cancelled' &&
     trackedOrder.status !== 'Rejected';
 
   const confirmCancelOrder = () => {
+    const cancellingId = trackedOrder.id;
+    const cancellingShop = trackedOrder.shopName;
+    const cancellingWallet = Number(trackedOrder.walletUsed || 0);
     showDialog({
       title: 'Cancel Order?',
-      message: `Are you sure you want to cancel order ${trackedOrder.id} (${trackedOrder.shopName})?`,
-      highlightNote: 'Any zu Wallet balance used will be refunded automatically.',
+      message: `Are you sure you want to cancel order ${cancellingId} (${cancellingShop})?`,
+      highlightNote:
+        cancellingWallet > 0
+          ? `€${cancellingWallet.toFixed(2)} used from zu Wallet will be refunded automatically.`
+          : 'Any zu Wallet balance used will be refunded automatically.',
       tone: 'danger',
       cancelText: 'Keep Order',
       confirmText: 'Yes, Cancel',
-      onConfirm: () => cancelCustomerOrder(trackedOrder.id),
+      onConfirm: async () => {
+        setLiveToast(null);
+        await cancelCustomerOrder(cancellingId);
+        setCancelledNotice({
+          id: cancellingId,
+          shopName: cancellingShop,
+          refunded: cancellingWallet,
+        });
+        if (cancelTimerRef.current) clearTimeout(cancelTimerRef.current);
+        cancelTimerRef.current = setTimeout(() => {
+          setCancelledNotice(null);
+        }, CANCELLED_CONFIRM_WINDOW_MS);
+      },
     });
   };
 
@@ -218,7 +369,10 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
             <View style={styles.actionsRow}>
               <TouchableOpacity
                 style={styles.detailsPill}
-                onPress={() => router.push(`/order/${trackedOrder.id}`)}
+                onPress={() => {
+                  haptic.light();
+                  router.push(`/order/${trackedOrder.id}`);
+                }}
               >
                 <Text style={styles.detailsText}>Details</Text>
               </TouchableOpacity>
@@ -235,7 +389,10 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
 
               <TouchableOpacity
                 style={styles.iconBtn}
-                onPress={() => setMinimized((m) => !m)}
+                onPress={() => {
+                  haptic.selection();
+                  setMinimized((m) => !m);
+                }}
               >
                 {minimized ? (
                   <ChevronUp size={15} color="#475569" />
@@ -246,7 +403,13 @@ export default function BottomOrderTracker({ bottomOffset = 8 }) {
 
               <TouchableOpacity
                 style={styles.iconBtn}
-                onPress={() => setDismissedSig(sig)}
+                onPress={() => {
+                  haptic.light();
+                  setDismissedSig(sig);
+                  if (trackedOrder.status === 'Delivered') {
+                    acknowledgeDelivered(trackedOrder.id);
+                  }
+                }}
               >
                 <X size={14} color="#64748b" />
               </TouchableOpacity>

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { AlertTriangle, CheckCircle2, Info, Sparkles, X } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { haptic } from '../utils/haptics';
 
 export default function GlassDialogModal() {
   const { dialogState, hideDialog, isDark } = useApp();
@@ -18,6 +19,13 @@ export default function GlassDialogModal() {
 
   useEffect(() => {
     if (dialogState?.visible) {
+      if (dialogState.tone === 'danger' || dialogState.tone === 'warning') {
+        haptic.warning();
+      } else if (dialogState.tone === 'success') {
+        haptic.success();
+      } else {
+        haptic.light();
+      }
       scaleAnim.setValue(0.92);
       opacityAnim.setValue(0);
       Animated.parallel([
@@ -87,11 +95,14 @@ export default function GlassDialogModal() {
     : Info;
 
   const handleCancel = () => {
+    haptic.light();
     hideDialog();
     if (typeof onCancel === 'function') onCancel();
   };
 
   const handleConfirm = () => {
+    if (isDanger) haptic.medium();
+    else haptic.light();
     hideDialog();
     if (typeof onConfirm === 'function') onConfirm();
   };
@@ -308,13 +319,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
-    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderWidth: 1.2,
-    borderTopColor: 'rgba(255, 255, 255, 0.65)',
-    borderColor: 'rgba(56, 189, 248, 0.45)',
-    shadowColor: '#0284C7',
+    borderTopColor: 'rgba(255, 255, 255, 0.72)',
+    borderColor: 'rgba(56, 189, 248, 0.50)',
+    shadowColor: '#007AFF',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.26,
+    shadowOpacity: 0.28,
     shadowRadius: 12,
     elevation: 5,
   },

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, useLocation } from 'react-router-dom';
+import SectionErrorBoundary from './shared/components/SectionErrorBoundary';
 
 const CustomerApp = lazy(() => import('./customer-website/CustomerApp'));
 const AdminApp = lazy(() => import('./admin-panel/AdminApp'));
@@ -29,6 +30,8 @@ import {
   getSavedZones,
   getStaffSession,
   isStaffSessionExpired,
+  mergeAndSaveOrder,
+  prependAndSaveOrder,
   saveBanners,
   saveCoupons,
   saveCategories,
@@ -56,6 +59,7 @@ import {
   syncWithSharedServer,
 } from './shared/services/storage';
 import { isShopCurrentlyOpen } from './shared/services/timeSort';
+import { syncDeliveredScratchCards } from './shared/services/walletRewards';
 
 function AppCoordinator() {
   const { pathname } = useLocation();
@@ -251,6 +255,22 @@ function AppCoordinator() {
     syncCustomerToDirectory(updatedUser);
   };
 
+  // Auto-issue scratch cards for Delivered orders meeting Admin threshold & auto-expire lapsed cards
+  useEffect(() => {
+    if (!user) return undefined;
+    const runScratchSync = () => {
+      const res = syncDeliveredScratchCards(user, orders, appFeatures, Date.now());
+      if (res.changed) {
+        saveUser(res.nextUser);
+        setUser(res.nextUser);
+        syncCustomerToDirectory(res.nextUser);
+      }
+    };
+    runScratchSync();
+    const timer = setInterval(runScratchSync, 60000);
+    return () => clearInterval(timer);
+  }, [user, orders, appFeatures]);
+
   const handleLogout = () => {
     clearUser();
     setUser(null);
@@ -367,9 +387,8 @@ function AppCoordinator() {
       adminMessages: [],
       createdAt: new Date().toISOString(),
     };
-    const updated = [newOrder, ...orders];
+    const updated = prependAndSaveOrder(newOrder);
     setOrders(updated);
-    saveOrders(updated);
 
     if (bill.walletUsed > 0 && user) {
       const updatedUser = {
@@ -531,56 +550,61 @@ function AppCoordinator() {
     }
 
     const nowIso = new Date().toISOString();
-    const statusChanged = Boolean(patch.status && patch.status !== existing.status);
+    let notifToAdd = null;
 
-    const statusMsgMap = {
-      Pending: `🕒 Order ${orderId} placed at ${existing.shopName}.`,
-      Preparing: `🍳 ${existing.shopName} is preparing your food (${orderId})!`,
-      'Shop Accept': `🍳 ${existing.shopName} accepted & is preparing ${orderId}!`,
-      Ready: `📦 Order ${orderId} is packed & ready for pickup!`,
-      'Boy Accept': `📦 Rider accepted & ${orderId} is ready for pickup!`,
-      Pickup: `🛍️ Rider picked up your order ${orderId} from ${existing.shopName}!`,
-      Flying: `🦸‍♂️ Super Rider is flying with your food (${orderId})!`,
-      Delivered: `✅ Order ${orderId} delivered! Enjoy your meal!`,
-      Rejected: `⚠️ Order ${orderId} was rejected by the shop/admin.`,
-      Cancelled: `❌ Order ${orderId} has been cancelled.`,
-    };
+    const { updated } = mergeAndSaveOrder(orderId, (latestExisting) => {
+      if (
+        latestExisting.status === 'Delivered' &&
+        (patch.status === 'Cancelled' || patch.status === 'Rejected')
+      ) {
+        return latestExisting;
+      }
 
-    const nextPatch = { ...patch };
-    if (patch.status === 'Delivered') {
-      nextPatch.accountsSettled = true;
-      nextPatch.settledAt = existing.settledAt || nowIso;
-    }
+      const statusChanged = Boolean(patch.status && patch.status !== latestExisting.status);
+      const nextPatch = { ...patch };
+      if (patch.status === 'Delivered') {
+        nextPatch.deliveredAt = latestExisting.deliveredAt || nowIso;
+        nextPatch.accountsSettled = true;
+        nextPatch.settledAt = latestExisting.settledAt || nowIso;
+      }
 
-    if (statusChanged) {
-      const msgText =
-        statusMsgMap[patch.status] ||
-        `Order ${orderId} status updated to ${patch.status}.`;
-      const msgEntry = {
-        id: `STAT-${Date.now()}`,
-        text: msgText,
-        sentAt: nowIso,
-      };
-      nextPatch.adminMessages = [msgEntry, ...(existing.adminMessages || [])];
-      nextPatch.statusUpdatedAt = nowIso;
+      if (statusChanged) {
+        const msgText =
+          statusMsgMap[patch.status] ||
+          `Order ${orderId} status updated to ${patch.status}.`;
+        const msgEntry = {
+          id: `STAT-${Date.now()}`,
+          text: msgText,
+          sentAt: nowIso,
+        };
+        nextPatch.adminMessages = [msgEntry, ...(latestExisting.adminMessages || [])];
+        nextPatch.statusUpdatedAt = nowIso;
 
-      const customerNotif = {
-        id: `NOTIF-${Date.now()}`,
-        orderId,
-        target: existing.customerPhone || existing.customer || existing.customerName || 'Customer',
-        status: patch.status,
-        title: `Order ${orderId} • ${patch.status}`,
-        message: msgText,
-        createdAt: nowIso,
-      };
-      const updatedNotifs = [customerNotif, ...pushNotifications];
+        notifToAdd = {
+          id: `NOTIF-${Date.now()}`,
+          orderId,
+          target:
+            latestExisting.customerPhone ||
+            latestExisting.customer ||
+            latestExisting.customerName ||
+            'Customer',
+          status: patch.status,
+          title: `Order ${orderId} • ${patch.status}`,
+          message: msgText,
+          createdAt: nowIso,
+        };
+      }
+
+      return { ...latestExisting, ...nextPatch };
+    });
+
+    if (notifToAdd) {
+      const updatedNotifs = [notifToAdd, ...pushNotifications];
       setPushNotifications(updatedNotifs);
       savePushNotifications(updatedNotifs);
     }
 
-    const updated = orders.map((o) => (o.id === orderId ? { ...o, ...nextPatch } : o));
     setOrders(updated);
-    saveOrders(updated);
   };
 
   const handleAdminCreateOrder = (orderData) => {
@@ -1031,8 +1055,9 @@ function AppCoordinator() {
 
   if (pathname.startsWith('/superadmin') || pathname.startsWith('/staff') || pathname.startsWith('/vendor')) {
     return (
-      <Suspense fallback={<div className="route-loader">Loading zu online Portal...</div>}>
-        <AdminApp
+      <SectionErrorBoundary sectionName="Admin & Vendor Portal">
+        <Suspense fallback={<div className="route-loader">Loading zu online Portal...</div>}>
+          <AdminApp
         staffSession={staffSession}
         employees={employees}
         empWorkLogs={empWorkLogs}
@@ -1105,7 +1130,8 @@ function AppCoordinator() {
         pushNotifications={pushNotifications}
         onSendPushNotification={handleSendPushNotification}
       />
-      </Suspense>
+        </Suspense>
+      </SectionErrorBoundary>
     );
   }
 
@@ -1120,8 +1146,9 @@ function AppCoordinator() {
   const customerVisibleOrders = orders.filter((o) => !o.customerHidden);
 
   return (
-    <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>
-      <CustomerApp
+    <SectionErrorBoundary sectionName="Customer Storefront">
+      <Suspense fallback={<div className="route-loader">Loading zu online...</div>}>
+        <CustomerApp
       user={user}
       showSplash={showSplash}
       onFinishSplash={() => setShowSplash(false)}
@@ -1179,7 +1206,8 @@ function AppCoordinator() {
       onAddSupportTicket={handleAddSupportTicket}
       onAddReview={handleAddReview}
     />
-    </Suspense>
+      </Suspense>
+    </SectionErrorBoundary>
   );
 }
 

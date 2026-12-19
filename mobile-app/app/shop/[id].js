@@ -33,6 +33,7 @@ import { isTimeWindowActive } from '../../src/utils/timeSort';
 import { resolveImageSource } from '../../src/utils/images';
 import ProductCustomizeModal from '../../src/components/ProductCustomizeModal';
 import BottomCartBar from '../../src/components/BottomCartBar';
+import { haptic } from '../../src/utils/haptics';
 
 function parseArrayField(val) {
   if (Array.isArray(val)) return val;
@@ -486,11 +487,14 @@ export default function ShopDetailPage() {
           <View style={styles.sectionBlock}>
             <TouchableOpacity
               style={styles.offersHeader}
-              onPress={() => setOffersExpanded((e) => !e)}
+              onPress={() => {
+                haptic.selection();
+                setOffersExpanded((e) => !e);
+              }}
               activeOpacity={0.8}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Tag size={15} color="#EA580C" />
+                <Tag size={15} color="#007AFF" />
                 <Text style={styles.offersHeading}>Special Offers</Text>
               </View>
               {offersExpanded ? (
@@ -507,6 +511,10 @@ export default function ShopDetailPage() {
                 contentContainerStyle={{ gap: 12, marginTop: 10 }}
               >
                 {specialOfferItems.map((item) => {
+                  const variants = getItemVariants(item);
+                  const addons = parseArrayField(item.addonGroups);
+                  const hasCustom = variants.length > 0 || addons.length > 0;
+                  const qty = getItemQty(item.id);
                   const img = resolveImageSource(item.image);
                   const orig = Number(item.originalPrice || 0);
                   const curr = Number(item.price || 0);
@@ -535,9 +543,10 @@ export default function ShopDetailPage() {
                         </View>
                         <TouchableOpacity
                           style={styles.dishHeartBtn}
-                          onPress={() =>
-                            setFavDishes((p) => ({ ...p, [item.id]: !p[item.id] }))
-                          }
+                          onPress={() => {
+                            haptic.light();
+                            setFavDishes((p) => ({ ...p, [item.id]: !p[item.id] }));
+                          }}
                         >
                           <Heart
                             size={14}
@@ -557,12 +566,32 @@ export default function ShopDetailPage() {
                               <Text style={styles.offerDishOrig}>€{orig.toFixed(2)}</Text>
                             )}
                           </View>
-                          <TouchableOpacity
-                            style={styles.miniAddBtn}
-                            onPress={() => handleAddPress(item)}
-                          >
-                            <Text style={styles.miniAddText}>ADD</Text>
-                          </TouchableOpacity>
+                          {!hasCustom && qty > 0 ? (
+                            <View style={styles.recStepper}>
+                              <TouchableOpacity
+                                onPress={() => updateCartQty(`${item.id}::::`, -1)}
+                                style={styles.recStepBtn}
+                              >
+                                <Text style={styles.recStepText}>-</Text>
+                              </TouchableOpacity>
+                              <Text style={styles.recStepVal}>{qty}</Text>
+                              <TouchableOpacity
+                                onPress={() => handleAddPress(item)}
+                                style={styles.recStepBtn}
+                              >
+                                <Text style={styles.recStepText}>+</Text>
+                              </TouchableOpacity>
+                            </View>
+                          ) : (
+                            <TouchableOpacity
+                              style={styles.miniAddBtn}
+                              onPress={() => handleAddPress(item)}
+                            >
+                              <Text style={styles.miniAddText}>
+                                {qty > 0 ? `ADD (${qty})` : 'ADD'}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       </View>
                     </View>
@@ -722,10 +751,13 @@ export default function ShopDetailPage() {
       </ScrollView>
 
       {/* Transparent Floating "↑ Back to top" Pill (Screenshot 3) */}
-      {showBackToTop && (
+      {Boolean(showBackToTop) && (
         <TouchableOpacity
           style={[styles.backToTopBtn, { bottom: floatingBottom + 6 }]}
-          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+          onPress={() => {
+            haptic.light();
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+          }}
           activeOpacity={0.82}
         >
           <View style={styles.backToTopArrow}>
@@ -739,7 +771,10 @@ export default function ShopDetailPage() {
       {menuSections.length > 0 && (
         <TouchableOpacity
           style={[styles.menuFab, { bottom: floatingBottom }]}
-          onPress={() => setMenuPopupOpen(true)}
+          onPress={() => {
+            haptic.medium();
+            setMenuPopupOpen(true);
+          }}
           activeOpacity={0.88}
         >
           <BookOpen size={18} color="#FFFFFF" />
@@ -864,14 +899,14 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#EA580C',
+    backgroundColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   offerBadgePercent: { color: '#FFFFFF', fontWeight: '900', fontSize: 16 },
   offerTitle: { fontSize: 14, fontWeight: '900', color: '#111827' },
   offerSub: { fontSize: 11.5, color: '#6B7280', marginTop: 1 },
-  offerCounter: { fontSize: 12, fontWeight: '800', color: '#EA580C' },
+  offerCounter: { fontSize: 12, fontWeight: '800', color: '#007AFF' },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -978,7 +1013,7 @@ const styles = StyleSheet.create({
   recStepText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
   recStepVal: { color: '#FFFFFF', fontWeight: '900', fontSize: 12, minWidth: 14, textAlign: 'center' },
   offersHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  offersHeading: { fontSize: 16, fontWeight: '900', color: '#EA580C' },
+  offersHeading: { fontSize: 16, fontWeight: '900', color: '#007AFF' },
   offerDishCard: {
     width: 164,
     backgroundColor: '#FFFFFF',
@@ -994,7 +1029,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: '#EA580C',
+    backgroundColor: '#007AFF',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,

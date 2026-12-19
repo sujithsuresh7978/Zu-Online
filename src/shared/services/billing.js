@@ -266,3 +266,34 @@ export function calculateBill(
     unlockedFreeDelivery: roundedDeliveryFee === 0 && itemSubtotal > 0,
   };
 }
+
+export function recalculateOrderTotalsFromItems(order, nextItems = [], shops = []) {
+  const cleanItems = Array.isArray(nextItems) ? nextItems : [];
+  const subtotal = round2(
+    cleanItems.reduce(
+      (sum, it) => sum + sanitizeMoney(it.price) * Math.max(0, Number(it.qty || 0)),
+      0
+    )
+  );
+  const discount = sanitizeMoney(order?.discount || 0);
+  const taxable = round2(Math.max(0, subtotal - discount));
+  const matchedShop = shops.find(
+    (s) => s.id === order?.shopId || (order?.shopName && s.name === order.shopName)
+  );
+  const gstEnabled = matchedShop ? matchedShop.gstEnabled !== false : Number(order?.gst || 0) > 0 || true;
+  const gstPercentValue = gstEnabled ? Math.max(0, Number(matchedShop?.gstPercent ?? 5)) : 0;
+  const gst = round2(taxable * (gstPercentValue / 100));
+  const deliveryFee = sanitizeMoney(order?.deliveryFee || 0);
+  const platformFee = order?.platformFee !== undefined ? sanitizeMoney(order.platformFee) : 0.5;
+  const tip = sanitizeMoney(order?.tip || 0);
+  const walletUsed = sanitizeMoney(order?.walletUsed || 0);
+  const beforeWalletTotal = round2(taxable + gst + deliveryFee + platformFee + tip);
+  const total = round2(Math.max(0, beforeWalletTotal - Math.min(walletUsed, beforeWalletTotal)));
+
+  return {
+    items: cleanItems,
+    subtotal,
+    gst,
+    total,
+  };
+}

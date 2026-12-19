@@ -10,7 +10,7 @@ const DEFAULT_HOST =
 export const DEFAULT_API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_HOST;
 export let API_BASE_URL = DEFAULT_API_BASE_URL;
 
-const API_URL_KEY = 'zu_mobile_api_url';
+const API_URL_KEY = 'zu_mobile_api_url_v217';
 const TOKEN_KEY = 'zu_mobile_auth_token';
 const USER_KEY = 'zu_mobile_user';
 

@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Send, XCircle } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
 import { mobileApi } from '../../src/services/api';
+import { haptic } from '../../src/utils/haptics';
 import {
   FlyingSupermanSvg,
   getHeadlineByStep,
@@ -122,7 +123,14 @@ export default function OrderTrackerScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} style={{ padding: 4 }}>
+        <TouchableOpacity
+          onPress={() => {
+            haptic.light();
+            router.back();
+          }}
+          hitSlop={8}
+          style={{ padding: 4 }}
+        >
           <ArrowLeft size={21} color="#0f172a" />
         </TouchableOpacity>
         <Text style={styles.topTitle}>Order Tracking</Text>
@@ -281,7 +289,7 @@ export default function OrderTrackerScreen() {
           {Number(order.walletUsed || 0) > 0 && (
             <View style={styles.itemRow}>
               <Text style={styles.metaLabel}>zu Wallet Used</Text>
-              <Text style={[styles.itemPrice, { color: '#ea580c' }]}>
+              <Text style={[styles.itemPrice, { color: '#0284C7' }]}>
                 -€{Number(order.walletUsed).toFixed(2)}
               </Text>
             </View>
@@ -305,7 +313,10 @@ export default function OrderTrackerScreen() {
               <TouchableOpacity
                 key={t.id}
                 style={[styles.threadTab, thread === t.id && styles.threadTabActive]}
-                onPress={() => setThread(t.id)}
+                onPress={() => {
+                  haptic.selection();
+                  setThread(t.id);
+                }}
               >
                 <Text style={[styles.threadText, thread === t.id && { color: '#fff' }]}>{t.label}</Text>
               </TouchableOpacity>

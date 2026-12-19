@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AlertTriangle } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { haptic } from '../utils/haptics';
 
 export default function ShopSwitchModal() {
   const { pendingShopSwitch, confirmShopSwitch, cancelShopSwitch, isDark } = useApp();
@@ -23,12 +24,22 @@ export default function ShopSwitchModal() {
           <View style={styles.row}>
             <TouchableOpacity
               style={[styles.cancelBtn, isDark && styles.cancelBtnDark]}
-              onPress={cancelShopSwitch}
+              onPress={() => {
+                haptic.light();
+                cancelShopSwitch();
+              }}
               activeOpacity={0.82}
             >
               <Text style={[styles.cancelText, isDark && { color: '#E2E8F0' }]}>Keep Current</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.confirmBtn} onPress={confirmShopSwitch} activeOpacity={0.85}>
+            <TouchableOpacity
+              style={styles.confirmBtn}
+              onPress={() => {
+                haptic.medium();
+                confirmShopSwitch();
+              }}
+              activeOpacity={0.85}
+            >
               <Text style={styles.confirmText}>Yes, Replace</Text>
             </TouchableOpacity>
           </View>
@@ -89,13 +100,13 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 999,
-    backgroundColor: 'rgba(2, 132, 199, 0.90)',
+    backgroundColor: 'rgba(0, 122, 255, 0.92)',
     borderWidth: 1.2,
-    borderTopColor: 'rgba(255, 255, 255, 0.65)',
+    borderTopColor: 'rgba(255, 255, 255, 0.72)',
     borderColor: 'rgba(56, 189, 248, 0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0284C7',
+    shadowColor: '#007AFF',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
     shadowRadius: 12,

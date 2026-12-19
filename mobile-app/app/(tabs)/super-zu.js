@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Bot, Send, Sparkles } from 'lucide-react-native';
 import { useApp } from '../../src/context/AppContext';
+import { haptic } from '../../src/utils/haptics';
 
 const QUICK_PROMPTS = [
   'Best Biryani near me',
@@ -143,7 +144,10 @@ export default function SuperZuScreen() {
                     <TouchableOpacity
                       key={lk.label}
                       style={styles.linkChip}
-                      onPress={() => router.push(lk.route)}
+                      onPress={() => {
+                        haptic.light();
+                        router.push(lk.route);
+                      }}
                     >
                       <Sparkles size={12} color="#0284c7" />
                       <Text style={styles.linkChipText}>{lk.label} →</Text>
@@ -157,7 +161,14 @@ export default function SuperZuScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
           {QUICK_PROMPTS.map((qp) => (
-            <TouchableOpacity key={qp} style={styles.quickChip} onPress={() => sendMessage(qp)}>
+            <TouchableOpacity
+              key={qp}
+              style={styles.quickChip}
+              onPress={() => {
+                haptic.selection();
+                sendMessage(qp);
+              }}
+            >
               <Text style={styles.quickText}>{qp}</Text>
             </TouchableOpacity>
           ))}
@@ -169,9 +180,18 @@ export default function SuperZuScreen() {
             placeholder="Ask Super Zu anything..."
             value={input}
             onChangeText={setInput}
-            onSubmitEditing={() => sendMessage()}
+            onSubmitEditing={() => {
+              haptic.light();
+              sendMessage();
+            }}
           />
-          <TouchableOpacity style={styles.sendBtn} onPress={() => sendMessage()}>
+          <TouchableOpacity
+            style={styles.sendBtn}
+            onPress={() => {
+              haptic.medium();
+              sendMessage();
+            }}
+          >
             <Send size={18} color="#fff" />
           </TouchableOpacity>
         </View>
